@@ -13,6 +13,9 @@ namespace FacilityEscape
         public int[] code = { 4, 7, 2 }, entry = { 0, 0, 0 };
         public bool swarmHit, gateOpen, ropeDown;
         public float killerDistance;
+        public int powerRelays, distractions, activeDistraction = -1;
+        public double distractionUntil, gateBreach;
+        public bool gateForced;
         public double liftAtA = -10, liftAtB = -10;
         public int feedbackSequence, feedbackRole;
         public string feedback = "";
@@ -22,7 +25,12 @@ namespace FacilityEscape
     // All timers and cooperative decisions run on the host. The client receives a replica.
     public sealed class MultiEscapeCampaignRules
     {
-        public const double SearchDuration = 180, ChaseDuration = 100;
+        public const double SearchDuration = 180, ChaseDuration = 120;
+        public const double PursuitHeadStart = 12, GateBreachDuration = 7, DistractionDuration = 5;
+        public bool Distracted => State.chapter == EscapeChapter.Chase && State.chaseElapsed < State.distractionUntil;
+        public double PursuitPhase => Math.Max(0, State.chaseElapsed - PursuitHeadStart) % 9;
+        public bool WindingUp => State.chaseElapsed >= PursuitHeadStart && !Distracted && PursuitPhase >= 4 && PursuitPhase < 5.5;
+        public bool Rushing => State.chaseElapsed >= PursuitHeadStart && !Distracted && PursuitPhase >= 5.5 && PursuitPhase < 7;
         public CampaignState State { get; private set; } = new CampaignState();
         public bool Terminal => State.chapter == EscapeChapter.Won || State.chapter == EscapeChapter.Failed;
         public double Remaining => Math.Max(0, State.chapter == EscapeChapter.Search
@@ -36,7 +44,7 @@ namespace FacilityEscape
                 code = new[] { random.Next(1, 10), random.Next(1, 10), random.Next(1, 10) } };
         }
         public void Restore(CampaignState state) => State = state ?? new CampaignState();
-        public void Advance(double dt)
+        public void Advance(double dt, float gateDistance = float.PositiveInfinity)
         {
             if (dt < 0 || double.IsNaN(dt) || double.IsInfinity(dt)) throw new ArgumentOutOfRangeException(nameof(dt));
             if (State.chapter == EscapeChapter.Search)
@@ -55,12 +63,13 @@ namespace FacilityEscape
             {
                 double before = State.chaseElapsed;
                 State.chaseElapsed = Math.Min(ChaseDuration, before + dt);
-                if (!State.gateOpen)
+                if (!State.gateOpen && State.powerRelays == 3)
                 {
                     double overlap = Math.Max(0, Math.Min(State.chaseElapsed, Math.Min(State.holdAUntil, State.holdBUntil)) - before);
                     State.gateProgress = overlap > 0 ? State.gateProgress + overlap : 0;
                     if (State.gateProgress >= 2 - 0.000001) State.gateOpen = true;
                 }
+                AdvancePursuer(before, State.chaseElapsed, gateDistance);
                 if (State.chaseElapsed >= ChaseDuration) Fail("출구가 봉쇄되었습니다. 두 사람이 함께 탈출해야 합니다.");
             }
         }
@@ -79,6 +88,20 @@ namespace FacilityEscape
             }
             else if (State.chapter == EscapeChapter.Chase)
             {
+                if (action == 13 && role == EscapeRole.Blindfolded && (State.powerRelays & 1) == 0)
+                { State.powerRelays |= 1; return true; }
+                if (action == 14 && role == EscapeRole.Observer && (State.powerRelays & 2) == 0)
+                { State.powerRelays |= 2; return true; }
+                if ((action == 15 || action == 16) && !Distracted)
+                {
+                    int device = 1 << (action - 15);
+                    if ((State.distractions & device) != 0) return false;
+                    State.distractions |= device; State.activeDistraction = action;
+                    State.distractionUntil = State.chaseElapsed + DistractionDuration;
+                    return true;
+                }
+                if (State.gateOpen && (action == 7 || action == 8)) return false;
+                if (State.powerRelays != 3 && (action == 7 || action == 8)) return false;
                 if (action == 7 && role == EscapeRole.Blindfolded) { State.holdAUntil = State.chaseElapsed + .5; return true; }
                 if (action == 8 && role == EscapeRole.Observer) { State.holdBUntil = State.chaseElapsed + .5; return true; }
                 if (action == 9 && State.gateOpen && State.lifted == 0)
@@ -96,6 +119,42 @@ namespace FacilityEscape
                 { State.exited |= bit; if (State.exited == 3) State.chapter = EscapeChapter.Won; return true; }
             }
             return false;
+        }
+        private void AdvancePursuer(double from, double to, float gateDistance)
+        {
+            double time = Math.Max(from, PursuitHeadStart);
+            while (time < to - 0.0000001)
+            {
+                double phase = (time - PursuitHeadStart) % 9;
+                double boundary = phase < 4 ? 4 : phase < 5.5 ? 5.5 : phase < 7 ? 7 : 9;
+                double end = Math.Min(to, time + boundary - phase);
+                double speed = phase < 4 ? 2.35 : phase < 5.5 ? 1.1 : phase < 7 ? 3.8 : 1.8;
+                if (time < State.distractionUntil)
+                { end = Math.Min(end, State.distractionUntil); speed = .45; }
+                double duration = end - time;
+                if (!State.gateOpen)
+                {
+                    double approach = Math.Max(0, gateDistance - State.killerDistance) / speed;
+                    if (approach < duration)
+                    {
+                        State.killerDistance = gateDistance;
+                        double blocked = duration - approach;
+                        if (time >= State.distractionUntil)
+                        {
+                            double needed = Math.Max(0, GateBreachDuration - State.gateBreach);
+                            State.gateBreach = Math.Min(GateBreachDuration, State.gateBreach + blocked);
+                            if (blocked >= needed)
+                            {
+                                State.gateOpen = State.gateForced = true;
+                                State.killerDistance += (float)((blocked - needed) * speed);
+                            }
+                        }
+                    }
+                    else State.killerDistance += (float)(duration * speed);
+                }
+                else State.killerDistance += (float)(duration * speed);
+                time = end;
+            }
         }
         public void Fail(string reason)
         {

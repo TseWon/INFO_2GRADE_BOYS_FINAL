@@ -16,6 +16,8 @@ namespace FacilityEscape
         private Vector3 previousPosition;
         private float footDistance;
         private bool hitPlayed;
+        private AudioSource lure, gateImpact;
+        private int lastBreachBeat;
 
         private void Start()
         {
@@ -26,6 +28,10 @@ namespace FacilityEscape
             swarm = Source("InsectSwarm", 4, 2, true);
             impact = Source("TableImpact", 5, .6f, false);
             drone = Source("BasementDrone", 6, 4, true);
+            lure = Source("NoiseLure", 3, 1, true);
+            lure.spatialBlend = 1; lure.minDistance = 3; lure.maxDistance = 30; lure.pitch = 1.7f;
+            gateImpact = Source("GateImpact", 5, .6f, false);
+            gateImpact.spatialBlend = 1; gateImpact.minDistance = 3; gateImpact.maxDistance = 30;
             cameraRest[0] = campaign.playerA.ViewCamera.transform.localPosition;
             cameraRest[1] = campaign.playerB.ViewCamera.transform.localPosition;
             var obj = new GameObject("InsectSwarm_PooledParticles");
@@ -107,7 +113,14 @@ namespace FacilityEscape
             saw.volume = chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0;
             saw.transform.position = campaign.killer.position + Vector3.up;
             saw.spatialBlend = 1; saw.minDistance = 2; saw.maxDistance = 35;
-            saw.pitch = chase ? 1 + Mathf.Sin(Time.unscaledTime * 2) * .08f : 1;
+            saw.pitch = chase ? campaign.Rules.WindingUp ? 1.5f : campaign.Rules.Rushing ? 1.8f : campaign.Rules.Distracted ? .75f : 1 + Mathf.Sin(Time.unscaledTime * 2) * .08f : 1;
+            lure.volume = chase && campaign.Rules.Distracted ? .65f : 0;
+            if (state.activeDistraction >= 0 && state.activeDistraction < campaign.targets.Length)
+                lure.transform.position = campaign.targets[state.activeDistraction].transform.position;
+            int breachBeat = Mathf.CeilToInt((float)state.gateBreach);
+            if (chase && breachBeat > lastBreachBeat)
+            { gateImpact.transform.position = campaign.teamGate.position; gateImpact.volume = .8f; gateImpact.Play(); }
+            lastBreachBeat = breachBeat;
             swarm.volume = bugs ? .7f : 0;
             if (bugs)
             {

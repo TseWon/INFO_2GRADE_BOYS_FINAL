@@ -32,7 +32,10 @@ namespace FacilityEscape.Editor
             r=Search();r.Advance(150);Check(r.State.heartsA==2,"long frame still applies ambush once");
             r=Search(1);r.Advance(139);Check(r.Terminal,"last heart bruise fails team");
             r=Search();OpenDoor(r);
-            Check(r.State.chapter==EscapeChapter.Chase&&r.Remaining==100,"chase start");
+            Check(r.State.chapter==EscapeChapter.Chase&&r.Remaining==120,"chase start");
+            Check(!r.Act(EscapeRole.Blindfolded,7),"gate needs restored power");
+            Check(!r.Act(EscapeRole.Observer,13),"wrong relay role rejected");
+            Check(r.Act(EscapeRole.Blindfolded,13)&&r.Act(EscapeRole.Observer,14),"both relays restored");
             Check(!r.Act(EscapeRole.Observer,7),"B cannot hold A switch");
             Check(!r.Act(EscapeRole.Blindfolded,8),"A cannot hold B switch");
             r.Act(EscapeRole.Blindfolded,7);r.Advance(.3);Check(!r.State.gateOpen&&r.State.gateProgress==0,"one player cannot open gate");
@@ -55,9 +58,24 @@ namespace FacilityEscape.Editor
             r.Advance(1000);Check(r.State.chapter==EscapeChapter.Won,"win stays final");
             var replica=new MultiEscapeCampaignRules();replica.Restore(JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(r.State)));
             Check(replica.State.ropeDown&&replica.State.lifted==3&&replica.State.chapter==EscapeChapter.Won,"wire snapshot preserves campaign");
-            r=Search();OpenDoor(r);r.Act(EscapeRole.Blindfolded,7);r.Act(EscapeRole.Observer,8);r.Advance(10);
+            r=Search();OpenDoor(r);r.Act(EscapeRole.Blindfolded,13);r.Act(EscapeRole.Observer,14);r.Act(EscapeRole.Blindfolded,7);r.Act(EscapeRole.Observer,8);r.Advance(10);
             Check(!r.State.gateOpen,"long frame cannot invent held switches");
-            r.Advance(100);Check(r.Terminal,"chase timeout");
+            r.Advance(120);Check(r.Terminal,"chase timeout");
+            r=Search();OpenDoor(r);r.Advance(12,10);
+            Check(r.State.killerDistance==0,"pursuit head start");
+            Check(r.Act(EscapeRole.Observer,15),"either role can distract");
+            Check(!r.Act(EscapeRole.Blindfolded,16),"cannot waste second lure during distraction");
+            r.Advance(5,10);Check(Math.Abs(r.State.killerDistance-2.25)<.001,"five seconds of slowed pursuit");
+            Check(!r.Act(EscapeRole.Blindfolded,15),"lure is single use");
+            r.Advance(20,10);Check(r.State.gateForced&&r.State.gateOpen&&r.State.killerDistance>10,"killer breaches closed gate and continues");
+            var fine=Search();OpenDoor(fine);var coarse=Search();OpenDoor(coarse);
+            for(int i=0;i<400;i++)fine.Advance(.1,20);
+            coarse.Advance(40,20);
+            Check(Math.Abs(fine.State.killerDistance-coarse.State.killerDistance)<.002&&fine.State.gateForced==coarse.State.gateForced,"frame partition preserves pursuit and breach");
+            var wire=JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(r.State));
+            Check(wire.distractions==1&&wire.gateForced&&wire.gateBreach==7,"new chase state survives replication");
+            r.Begin(3,3,new System.Random(5));
+            Check(r.State.distractions==0&&r.State.powerRelays==0&&r.State.gateBreach==0&&!r.State.gateForced,"restart clears chase devices");
             var chair=new MultiEscapeRules(new[]{LockColor.Red},new[]{DialSymbol.Circle,DialSymbol.Circle,DialSymbol.Circle},120,3,20,3,true);
             chair.StartRound();chair.Advance(20);Check(chair.HeartsA==3,"mistake mode has no periodic damage");
             for(int i=0;i<3;i++){chair.PressColor(EscapeRole.Blindfolded,1);if(i<2)chair.Advance(3);}

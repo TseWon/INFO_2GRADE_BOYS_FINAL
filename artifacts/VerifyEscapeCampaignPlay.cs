@@ -61,6 +61,8 @@ public static class VerifyEscapeCampaignPlay
             if(to.z>42)break;
             Check(!Physics.SphereCast(from,.28f,(to-from).normalized,out var hit,Vector3.Distance(from,to),~0,QueryTriggerInteraction.Ignore),"Pursuit route segment "+i+(hit.collider!=null?" blocked by "+hit.collider.name:""));
         }
+        Act(c.playerA,13,new Vector3(-1.8f,.05f,25.2f));
+        Act(c.playerB,14,new Vector3(-3.5f,.05f,37.1f));
         Warp(c.playerA,new Vector3(-1.25f,.05f,41));Warp(c.playerB,new Vector3(1.25f,.05f,41));
         for(int i=0;i<24;i++)
         {c.Act(EscapeRole.Blindfolded,7);c.Act(EscapeRole.Observer,8);await Task.Delay(120);}
@@ -88,7 +90,7 @@ public static class VerifyEscapeCampaignPlay
     }
     public static async Task<string> Caught()
     {
-        Setup();c.State.chapter=EscapeChapter.Chase;c.State.chaseElapsed=9;
+        Setup();c.State.chapter=EscapeChapter.Chase;c.State.chaseElapsed=13;
         Warp(c.playerA,c.RoutePosition(0)+new Vector3(.5f,.05f,0));Warp(c.playerB,new Vector3(0,.05f,22));
         await Task.Delay(500);
         Check(c.State.chapter==EscapeChapter.Failed&&c.State.failure.Contains("붙잡"),"killer contact fails team through actual scene geometry");
