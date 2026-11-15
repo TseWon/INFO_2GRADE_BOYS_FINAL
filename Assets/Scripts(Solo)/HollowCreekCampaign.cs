@@ -125,6 +125,13 @@ namespace HollowCreek
             if (Busy || hud.IsOpen || Rules.stage == Stage.Rescue || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending) return;
             var cam = player.viewCamera;
             if (!Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 3.5f, ~0, QueryTriggerInteraction.Ignore)) return;
+            var document = hit.collider.GetComponentInParent<HollowCreekDocument>();
+            if (document != null && document.Available)
+            {
+                hud.SetPrompt("E  " + document.interactionLabel);
+                if (Input.GetKeyDown(KeyCode.E)) document.Use();
+                return;
+            }
             var target = hit.collider.GetComponentInParent<HollowCreekTarget>();
             if (target == null || !target.Available) return;
             hud.SetPrompt("E  " + target.label);
@@ -152,6 +159,18 @@ namespace HollowCreek
                 case Interaction.Cabinet: return sceneNumber == 3 && !Rules.cabinetOpened;
                 default: return sceneNumber == 3 || target.interaction == Interaction.Guide;
             }
+        }
+        public bool IsAvailable(HollowCreekDocument document)
+        {
+            if (document == null || loading || Busy || InPursuit || hud.IsOpen) return false;
+            if (Rules.stage == Stage.Rescue || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending) return false;
+            if (sceneNumber < document.minimumScene || sceneNumber > document.maximumScene) return false;
+            return document.route == Route.Undecided || document.route == Rules.route;
+        }
+        public void ReadDocument(HollowCreekDocument document)
+        {
+            if (!IsAvailable(document)) return;
+            hud.ResearchDocument(document.heading, document.metadata, document.pages);
         }
         public void Interact(HollowCreekTarget target)
         {

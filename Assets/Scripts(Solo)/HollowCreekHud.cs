@@ -79,6 +79,26 @@ namespace HollowCreek
         }
         public void Document(string heading, string text)
         { Open(heading, text); campaign.Speak(text); Button(actions, "닫기 · ESC", Close); }
+        public void ResearchDocument(string heading, string metadata, string[] pages)
+        {
+            var safePages = pages != null && pages.Length > 0 ? pages : new[] { "문서 내용이 훼손되어 판독할 수 없습니다." };
+            int page = 0;
+            Open(heading, safePages[0]);
+            Button previous = null;
+            Button next = null;
+            Action refresh = () =>
+            {
+                body.text = safePages[page];
+                feedback.text = (string.IsNullOrWhiteSpace(metadata) ? "PROJECT NULL" : metadata) +
+                    "   ·   PAGE " + (page + 1) + " / " + safePages.Length;
+                previous?.SetEnabled(page > 0);
+                next?.SetEnabled(page + 1 < safePages.Length);
+            };
+            previous = Button(actions, "이전 페이지", () => { if (page > 0) { page--; refresh(); } });
+            next = Button(actions, "다음 페이지", () => { if (page + 1 < safePages.Length) { page++; refresh(); } });
+            Button(actions, "닫기 · ESC", Close);
+            refresh();
+        }
         public void Dialogue(string heading, string[] lines, Action finished = null)
         {
             int index = 0;

@@ -23,6 +23,23 @@ Meshy 7.1 이미지 기반 PBR 생성 결과를 Blender 5.2.2에 불러와 실�
 4. SpecimenTank는 극저온 보관 구역에 배치하고, 내부가 보이는 관찰형 탱크는 별도 제작한다.
 5. ExperimentBench의 높이를 0.9 m 전후로 조정한다.
 
+## GameReady 최적화 결과
+
+원본은 유지하고 동일 폴더에 `<AssetName>_GameReady.blend`를 추가했다. UV와 PBR 재질을 유지한 채 지오메트리를 감산했다.
+
+| 에셋 | 원본 면 수 | GameReady 면 수 |
+|---|---:|---:|
+| LaboratoryMicroscope | 792,478 | 80,000 |
+| ReceptionCounter | 3,512,479 | 99,999 |
+| IsolationFence | 1,151,385 | 80,000 |
+| DamagedVentDuct | 2,684,552 | 100,000 |
+| RescueEquipment | 881,998 | 79,999 |
+| SpecimenTank | 445,489 | 79,999 |
+| ExperimentBench | 86,124 | 49,999 |
+| ControlConsole | 529,718 | 80,000 |
+
+최적화본은 원본보다 훨씬 가볍지만, 한 장면에 여러 개를 반복 배치할 에셋은 Unity에서 추가 LOD 제작을 권장한다.
+
 ## 저장 위치
 
 - Blender 원본: `Assets/Blender/LabProps/<AssetName>/<AssetName>_Textured.blend`
