@@ -67,6 +67,11 @@ public static class TestEscapeCampaignLan
         for(int i=0;i<3;i++)for(int n=0;n<c.State.code[i];n++)Check(c.Act(EscapeRole.Blindfolded,3+i),"code dial");
         Check(c.Act(EscapeRole.Blindfolded,6),"host opens evidence door");
         await Wait(r=>r.state.campaign.chapter==EscapeChapter.Chase,"client enters chase");
+        MoveA(new Vector3(-1.8f,.05f,25.2f));Check(c.Act(EscapeRole.Blindfolded,13),"A restores relay");
+        await MoveB(new Vector3(-3.5f,.05f,37.1f));await ClientAction(14);
+        await Wait(r=>r.state.campaign.powerRelays==3&&c.State.powerRelays==3,"both power relays replicated");
+        await MoveB(new Vector3(3.6f,.05f,32.1f));await ClientAction(15);
+        await Wait(r=>r.state.campaign.distractions==1&&r.state.campaign.activeDistraction==15,"client lure replicated");
         await MoveB(new Vector3(1.25f,.05f,41));MoveA(new Vector3(-1.25f,.05f,41));
         Send("campaign-hold",8);
         for(int i=0;i<32;i++){c.Act(EscapeRole.Blindfolded,7);await Task.Delay(120);}

@@ -89,7 +89,7 @@ namespace FacilityEscape
             transport.SetConnectionData(address, port, "0.0.0.0");
             manager.NetworkConfig = new NetworkConfig {
                 NetworkTransport = transport, EnableSceneManagement = false,
-                ConnectionApproval = true, ForceSamePrefabs = false, ProtocolVersion = 5,
+                ConnectionApproval = true, ForceSamePrefabs = false, ProtocolVersion = 6,
                 ConnectionData = Encoding.UTF8.GetBytes(Protocol), TickRate = 20
             };
             manager.ConnectionApprovalCallback = Approve;

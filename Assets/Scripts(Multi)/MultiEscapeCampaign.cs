@@ -28,6 +28,7 @@ namespace FacilityEscape
         private Transform rope;
         private int seenFeedback;
         private Transform killerTorso, killerMask;
+        private float gateRouteDistance = float.PositiveInfinity;
         private Transform[] killerLegs;
         private Vector3 torsoRest, maskRest;
 
@@ -44,6 +45,16 @@ namespace FacilityEscape
             var legs = new System.Collections.Generic.List<Transform>();
             foreach (Transform part in killer) if (part.name == "Boot") legs.Add(part);
             killerLegs = legs.ToArray();
+            float travelled = 0;
+            for (int i = 1; i < pursuitRoute.Length; i++)
+            {
+                Vector3 a = pursuitRoute[i - 1].position, b = pursuitRoute[i].position;
+                float length = Vector3.Distance(a, b);
+                float stopZ = teamGate.position.z - .9f;
+                if (a.z <= stopZ && b.z > stopZ)
+                { gateRouteDistance = travelled + length * (stopZ - a.z) / (b.z - a.z); break; }
+                travelled += length;
+            }
         }
         private void OnEnable()
         {
@@ -101,12 +112,9 @@ namespace FacilityEscape
             double now = Time.realtimeSinceStartupAsDouble;
             double dt = Math.Max(0, now - lastTick); lastTick = now;
             if (!game.HasAuthority || State.chapter == EscapeChapter.Chair || Rules.Terminal) return;
-            Rules.Advance(dt);
+            Rules.Advance(dt, gateRouteDistance);
             if (State.chapter == EscapeChapter.Chase)
             {
-                // Eight seconds of head start before the killer leaves the evidence room.
-                if (State.chaseElapsed > 8 && (State.gateOpen || RoutePosition(State.killerDistance).z < 42.4f))
-                    State.killerDistance += (float)Math.Min(dt, State.chaseElapsed - 8) * 2.35f;
                 Vector3 position = RoutePosition(State.killerDistance);
                 CheckCaught(playerA, position); CheckCaught(playerB, position);
             }
@@ -114,7 +122,7 @@ namespace FacilityEscape
         }
         private void CheckCaught(MultiEscapePlayer player, Vector3 position)
         {
-            if ((State.exited & (1 << (int)player.Role)) != 0 || State.chaseElapsed <= 8) return;
+            if ((State.exited & (1 << (int)player.Role)) != 0 || State.chaseElapsed <= MultiEscapeCampaignRules.PursuitHeadStart) return;
             Vector3 target = player.transform.position + Vector3.up;
             Vector3 source = position + Vector3.up;
             if (Vector3.Distance(source, target) < 1.2f &&
@@ -171,6 +179,12 @@ namespace FacilityEscape
             { Reply(role, "두 사람이 문 앞에 모여야 합니다."); return false; }
             bool accepted = Rules.Act(role, action);
             if (action == 6 && !accepted) Reply(role, "증거 3개를 확인하고, 심장 → 눈 → 손 순서로 암호를 맞추세요. 동료도 문 앞으로 와야 합니다.");
+            if ((action == 7 || action == 8) && !accepted && State.powerRelays != 3)
+                Reply(role, "전원이 끊겼습니다. A는 첫 구역 왼쪽, B는 두 번째 구역 왼쪽 배전반을 복구하세요.");
+            if ((action == 13 || action == 14) && !accepted) Reply(role, "자기 역할의 배전반만 복구할 수 있습니다. 이미 켠 전원은 유지됩니다.");
+            if ((action == 13 || action == 14) && accepted) Reply(role, "전원을 복구했습니다. 동료의 전원도 확인한 뒤 철문으로 가세요.");
+            if ((action == 15 || action == 16) && accepted) Reply(role, "소음 장치 작동! 5초 동안 추격이 느려집니다.");
+            if ((action == 15 || action == 16) && !accepted) Reply(role, "이미 사용했거나 다른 소음 장치가 작동 중입니다.");
             if (action == 10 && !accepted) Reply(role, "한 사람은 발판에서 E를 계속 누르고, 다른 사람은 담장의 E를 누르세요.");
             if (accepted && action < 3) Reply(role, "증거를 기록했습니다. 왼쪽 수첩을 확인하세요.");
             ApplyLifts();
@@ -187,6 +201,8 @@ namespace FacilityEscape
             bool afterSearch = State.chapter == EscapeChapter.Chase || State.chapter == EscapeChapter.Won || State.chapter == EscapeChapter.Failed && State.chaseElapsed > 0;
             searchDoor.localPosition = Vector3.MoveTowards(searchDoor.localPosition, doorClosed + (afterSearch ? Vector3.up * 3.8f : Vector3.zero), Time.unscaledDeltaTime * 3);
             teamGate.localPosition = Vector3.MoveTowards(teamGate.localPosition, gateClosed + (State.gateOpen ? Vector3.up * 3.8f : Vector3.zero), Time.unscaledDeltaTime * 4);
+            if (!State.gateOpen && State.gateBreach > 0)
+                teamGate.localPosition = gateClosed + Vector3.right * Mathf.Sin((float)State.chaseElapsed * 45) * .035f;
             killer.gameObject.SetActive(State.chapter == EscapeChapter.Chase);
             if (rope != null) rope.gameObject.SetActive(State.ropeDown);
             if (killer.gameObject.activeSelf)
@@ -208,6 +224,8 @@ namespace FacilityEscape
                 if (targets[i].display == null) continue;
                 if (i < 3) targets[i].display.text = new[] { "HEART", "EYE", "HAND" }[i] + "\n" + State.code[i];
                 else if (i < 6) targets[i].display.text = State.entry[i - 3].ToString();
+                else if (i == 13 || i == 14) targets[i].display.text = (i == 13 ? "A / " : "B / ") + ((State.powerRelays & (1 << (i - 13))) != 0 ? "POWER ON" : "RESTORE POWER / E");
+                else if (i == 15 || i == 16) targets[i].display.text = (State.distractions & (1 << (i - 15))) != 0 ? "USED" : "NOISE LURE / E";
             }
             UpdateHud();
         }
@@ -233,7 +251,7 @@ namespace FacilityEscape
                 if (game.Rules.Stage == EscapeStage.Ready)
                 {
                     root.Q<Label>("modalTitle").text = "연쇄살인마의 집";
-                    root.Q<Label>("modalBody").text = "01 전기의자: B가 벽의 단서를 읽고 A가 색상·기호를 조작합니다. 오답은 둘 다 -1 HP, 세 번 틀리면 감전사합니다.\n02 증거실: 3분 안에 증거 3개로 암호를 푸세요.\n03 추격전: 함께 철문을 열고 담장을 넘어 둘 다 탈출하세요.\n\nE / 클릭: 상호작용 · 마우스: 시점\nWASD: 이동 · Shift: 달리기 · Esc: 커서 해제\n같은 Wi-Fi에서 방 만들기 / 호스트 IPv4로 참가";
+                    root.Q<Label>("modalBody").text = "01 전기의자: B가 벽의 단서를 읽고 A가 색상·기호를 조작합니다. 오답은 둘 다 -1 HP, 세 번 틀리면 감전사합니다.\n02 증거실: 3분 안에 증거 3개로 암호를 푸세요.\n03 추격전: A·B 전원을 복구하고 함께 철문을 여세요. 소음 장치로 추격을 늦추고 담장을 넘어 둘 다 탈출하세요.\n\nE / 클릭: 상호작용 · 마우스: 시점\nWASD: 이동 · Shift: 달리기 · Esc: 커서 해제\n같은 Wi-Fi에서 방 만들기 / 호스트 IPv4로 참가";
                     root.Q<Label>("statusLabel").text = "게임 시작 전 역할과 조작법을 확인하세요";
                 }
                 else if (game.Rules.Stage == EscapeStage.Failed)
@@ -250,9 +268,12 @@ namespace FacilityEscape
             journal.text = "증거 수첩\n" + Evidence(0, "심장") + "\n" + Evidence(1, "눈") + "\n" + Evidence(2, "손") +
                 "\n문 옆 메모: 심장 → 눈 → 손";
             if (State.chapter == EscapeChapter.Chase)
-                journal.text = "협동 탈출\n" + (State.gateOpen ? "✓ 철문 개방" : "A / B 스위치에서 E를 함께 2초 유지") +
-                    "\n" + (State.lifted == 3 ? "✓ 두 사람 모두 담장 통과" : State.ropeDown ? "밧줄이 내려왔습니다. 남은 사람은 담장에서 E" : State.lifted != 0 ? "올라간 사람: E로 밧줄 내리기" : "한 명은 발판 E 유지 · 다른 한 명은 담장 E") +
-                    "\n마지막 출구는 두 사람이 모두 사용하세요.";
+                journal.text = "협동 탈출\n" +
+                    ((State.powerRelays & 1) != 0 ? "✓ A 전원" : "□ A 전원: 첫 구역 왼쪽") + "\n" +
+                    ((State.powerRelays & 2) != 0 ? "✓ B 전원" : "□ B 전원: 두 번째 구역 왼쪽") + "\n" +
+                    (State.gateOpen ? State.gateForced ? "철문 파괴됨 · 즉시 이동!" : "✓ 철문 개방" : "A / B 스위치 E 함께 2초") +
+                    "\n" + (State.lifted == 3 ? "✓ 두 사람 모두 담장 통과" : State.ropeDown ? "밧줄이 내려왔습니다. 남은 사람은 담장에서 E" : State.lifted != 0 ? "올라간 사람: E로 밧줄 내리기" : "발판 E 유지 → 동료가 담장 E") +
+                    "\n둘 다 마지막 출구에서 E";
             var timer = root.Q<Label>("timerLabel");
             timer.RemoveFromClassList("hidden");
             int seconds = Mathf.CeilToInt((float)Rules.Remaining);
@@ -268,6 +289,13 @@ namespace FacilityEscape
             root.Q<Label>("statusLabel").text = State.chapter == EscapeChapter.Search
                 ? Rules.Swarming ? "벌레 떼가 덮쳐옵니다!" : Rules.Silent ? "…숨소리가 멈췄다." : State.swarmHit ? "탁자에 부딪혀 둘 다 -1 HP. 서둘러 문을 여세요!" : "단서를 찾아 암호를 입력하고, 동료와 문 앞에 모이세요."
                 : "살인마가 쫓아옵니다. 노란 유도선을 따라 함께 탈출하세요!";
+            if (State.chapter == EscapeChapter.Chase)
+                root.Q<Label>("statusLabel").text = Rules.Distracted ? "소음에 주의가 분산됐습니다. 지금 이동하세요!" :
+                    State.gateBreach > 0 && !State.gateOpen ? $"철문이 부서집니다! {Math.Ceiling(MultiEscapeCampaignRules.GateBreachDuration - State.gateBreach):0}초 남음" :
+                    Rules.WindingUp ? "전기톱 소리가 커집니다… 곧 돌진합니다!" :
+                    Rules.Rushing ? "살인마 돌진! 모퉁이를 돌고 동료와 함께 이동하세요!" :
+                    State.chaseElapsed < MultiEscapeCampaignRules.PursuitHeadStart ? "추격이 시작되기 전 전원을 찾아 이동하세요!" :
+                    "소음 장치는 각 1회 사용 가능 · 갈림길에서 동료의 위치를 확인하세요.";
             if (State.chapter == EscapeChapter.Chase && !State.gateOpen && State.gateProgress > 0)
                 root.Q<Label>("statusLabel").text = $"철문 개방 중… {Mathf.Clamp01((float)State.gateProgress / 2) * 100:0}% · 두 사람 모두 E 유지";
             if (Time.realtimeSinceStartupAsDouble < messageUntil) prompt.text = Message;
