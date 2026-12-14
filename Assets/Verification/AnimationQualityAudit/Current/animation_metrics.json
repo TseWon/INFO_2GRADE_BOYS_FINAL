@@ -1,0 +1,284 @@
+{
+  "Soldiers": {
+    "Idle": {
+      "frame_start": 2,
+      "frame_end": 92,
+      "duration_seconds": 3.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "LeftFoot": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.0207
+        },
+        "RightFoot": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.0215
+        }
+      }
+    },
+    "Walk": {
+      "frame_start": 1,
+      "frame_end": 32,
+      "duration_seconds": 1.067,
+      "loop_location_delta": 1.5e-05,
+      "loop_rotation_delta_radians": 3e-06,
+      "foot_slide": {
+        "LeftFoot": {
+          "contact_pairs": 14,
+          "horizontal_slide": 0.69137
+        },
+        "RightFoot": {
+          "contact_pairs": 16,
+          "horizontal_slide": 0.74444
+        }
+      }
+    },
+    "Run": {
+      "frame_start": 1,
+      "frame_end": 20,
+      "duration_seconds": 0.667,
+      "loop_location_delta": 8e-06,
+      "loop_rotation_delta_radians": 2e-06,
+      "foot_slide": {
+        "LeftFoot": {
+          "contact_pairs": 7,
+          "horizontal_slide": 0.84871
+        },
+        "RightFoot": {
+          "contact_pairs": 7,
+          "horizontal_slide": 0.92062
+        }
+      }
+    },
+    "DocumentIdle": {
+      "frame_start": 2,
+      "frame_end": 92,
+      "duration_seconds": 3.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "LeftFoot": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.00778
+        },
+        "RightFoot": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.00806
+        }
+      }
+    },
+    "DocumentInspect": {
+      "frame_start": 2,
+      "frame_end": 62,
+      "duration_seconds": 2.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.043453,
+      "foot_slide": {
+        "LeftFoot": {
+          "contact_pairs": 60,
+          "horizontal_slide": 0.00438
+        },
+        "RightFoot": {
+          "contact_pairs": 60,
+          "horizontal_slide": 0.00442
+        }
+      }
+    },
+    "LookAround": {
+      "frame_start": 2,
+      "frame_end": 92,
+      "duration_seconds": 3.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "LeftFoot": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.00958
+        },
+        "RightFoot": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.00977
+        }
+      }
+    }
+  },
+  "ProjectNull": {
+    "Idle": {
+      "frame_start": 1,
+      "frame_end": 91,
+      "duration_seconds": 3.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.02837
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.01832
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.0
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.0
+        }
+      }
+    },
+    "Walk": {
+      "frame_start": 1,
+      "frame_end": 37,
+      "duration_seconds": 1.233,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 36,
+          "horizontal_slide": 0.08038
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 36,
+          "horizontal_slide": 0.09551
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 36,
+          "horizontal_slide": 0.0
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 36,
+          "horizontal_slide": 0.0
+        }
+      }
+    },
+    "Run": {
+      "frame_start": 1,
+      "frame_end": 25,
+      "duration_seconds": 0.833,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 17,
+          "horizontal_slide": 0.14807
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 15,
+          "horizontal_slide": 0.15949
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 24,
+          "horizontal_slide": 0.24
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 24,
+          "horizontal_slide": 0.24
+        }
+      }
+    },
+    "Attack": {
+      "frame_start": 1,
+      "frame_end": 43,
+      "duration_seconds": 1.433,
+      "loop_location_delta": 0.150997,
+      "loop_rotation_delta_radians": 0.251715,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 9,
+          "horizontal_slide": 0.28205
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 6,
+          "horizontal_slide": 0.16195
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 42,
+          "horizontal_slide": 0.90435
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 42,
+          "horizontal_slide": 0.90435
+        }
+      }
+    },
+    "VentCrawl": {
+      "frame_start": 1,
+      "frame_end": 31,
+      "duration_seconds": 1.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 16,
+          "horizontal_slide": 0.27363
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 24,
+          "horizontal_slide": 0.31166
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 9,
+          "horizontal_slide": 0.07671
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 10,
+          "horizontal_slide": 0.07339
+        }
+      }
+    },
+    "Roar": {
+      "frame_start": 1,
+      "frame_end": 61,
+      "duration_seconds": 2.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.34379,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 41,
+          "horizontal_slide": 0.14731
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 35,
+          "horizontal_slide": 0.07945
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 60,
+          "horizontal_slide": 0.18164
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 60,
+          "horizontal_slide": 0.18164
+        }
+      }
+    },
+    "Stagger": {
+      "frame_start": 1,
+      "frame_end": 46,
+      "duration_seconds": 1.533,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.397996,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 35,
+          "horizontal_slide": 0.40572
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 7,
+          "horizontal_slide": 0.08168
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 10,
+          "horizontal_slide": 0.11022
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 10,
+          "horizontal_slide": 0.11022
+        }
+      }
+    }
+  },
+  "fps": 30
+}

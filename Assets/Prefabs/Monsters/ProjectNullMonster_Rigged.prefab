@@ -461,6 +461,8 @@ GameObject:
   m_Component:
   - component: {fileID: 26210261498645641}
   - component: {fileID: 688824605464058728}
+  - component: {fileID: 2012939238002763294}
+  - component: {fileID: 2644292132580924639}
   m_Layer: 0
   m_Name: ProjectNullMonster_Rigged
   m_TagString: Untagged
@@ -507,6 +509,35 @@ CapsuleCollider:
   m_Height: 3
   m_Direction: 1
   m_Center: {x: 0, y: 1.5, z: 0}
+--- !u!114 &2012939238002763294
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3718032932959393846}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5fe67951d0482a4291ed2ccae772472, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HollowCreek.ProjectNullAnimationDriver
+  animator: {fileID: 0}
+  speedDamping: 8
+  attackDistance: 1.8
+--- !u!114 &2644292132580924639
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3718032932959393846}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c963c5452a211f24c942fb046ffd47d8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HollowCreek.ProjectNullVentPursuitFX
+  warningColor: {r: 0.48, g: 0.025, b: 0.015, a: 1}
+  maximumAudibleDistance: 13
 --- !u!1 &3797155886442379691
 GameObject:
   m_ObjectHideFlags: 0
@@ -901,6 +932,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8466064092509870207}
+  - component: {fileID: 1748131476462626503}
   m_Layer: 0
   m_Name: ProjectNullMonster_Rig
   m_TagString: Untagged
@@ -924,6 +956,28 @@ Transform:
   - {fileID: 2641000615672036561}
   m_Father: {fileID: 7406582772155611896}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &1748131476462626503
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6446470845546693737}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 3989c25130a1682488738b31a46edc41, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &6775526190425583703
 GameObject:
   m_ObjectHideFlags: 0
@@ -1215,7 +1269,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7406582772155611896}
-  - component: {fileID: 4358979438517316996}
   m_Layer: 0
   m_Name: ProjectNullMonster_Model
   m_TagString: Untagged
@@ -1240,28 +1293,6 @@ Transform:
   - {fileID: 8466064092509870207}
   m_Father: {fileID: 26210261498645641}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!95 &4358979438517316996
-Animator:
-  serializedVersion: 7
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7891053555907076162}
-  m_Enabled: 1
-  m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 3989c25130a1682488738b31a46edc41, type: 2}
-  m_CullingMode: 0
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_AnimatePhysics: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &8076442443802022324
 GameObject:
   m_ObjectHideFlags: 0

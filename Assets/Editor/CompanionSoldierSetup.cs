@@ -119,6 +119,10 @@ public static class CompanionSoldierSetup
             instance.transform.localPosition = soldier.LocalPosition;
             instance.transform.localRotation = Quaternion.identity;
             instance.transform.localScale = Vector3.one;
+            if (instance.GetComponent<SoldierLocomotion>() == null)
+            {
+                instance.AddComponent<SoldierLocomotion>();
+            }
             ApplyMaterials(
                 instance,
                 soldierMaterials[soldier.Name],
@@ -134,9 +138,7 @@ public static class CompanionSoldierSetup
         IReadOnlyDictionary<string, Material> soldierMaterials)
     {
         var targets = new List<SoldierLocomotion>();
-        foreach (var locomotion in UnityEngine.Object.FindObjectsByType<SoldierLocomotion>(
-                     FindObjectsInactive.Include,
-                     FindObjectsSortMode.None))
+        foreach (var locomotion in Resources.FindObjectsOfTypeAll<SoldierLocomotion>())
         {
             if (locomotion.gameObject.scene == scene && IsCampaignSoldier(locomotion.transform))
             {

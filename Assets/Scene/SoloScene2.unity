@@ -2163,6 +2163,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: Companion - Modern Soldier
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: f485d874362d95c4db8fb5e73cf954b5, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 6eda7b40a18e44a4db91d744412c25d9, type: 2}
+    - target: {fileID: 5866666021909216657, guid: f485d874362d95c4db8fb5e73cf954b5, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: f485d874362d95c4db8fb5e73cf954b5, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8111781155169087978, guid: f485d874362d95c4db8fb5e73cf954b5, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -2170,13 +2182,56 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: f485d874362d95c4db8fb5e73cf954b5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 178378528}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: f485d874362d95c4db8fb5e73cf954b5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 178378529}
   m_SourcePrefab: {fileID: 100100000, guid: f485d874362d95c4db8fb5e73cf954b5, type: 3}
 --- !u!4 &178378526 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: f485d874362d95c4db8fb5e73cf954b5, type: 3}
   m_PrefabInstance: {fileID: 178378525}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &178378527 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: f485d874362d95c4db8fb5e73cf954b5, type: 3}
+  m_PrefabInstance: {fileID: 178378525}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &178378528
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 178378527}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72e05ae4945f3f145a2066e37cfc51d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoldierLocomotion
+  motor: {fileID: 0}
+  walkStride: 1.35
+  runStride: 1.9
+  motionSharpness: 10
+  poseSharpness: 18
+--- !u!114 &178378529
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 178378527}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41a1dc418d0c439438b08d62bfcb67d0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HollowCreek.SoldierAnimationDriver
+  animator: {fileID: 0}
+  clipboardPrefab: {fileID: 376688259653026975, guid: ae514dd1770e40e46b7990b7f2e07560, type: 3}
+  speedDamping: 9
 --- !u!1001 &201805803
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4649,6 +4704,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: Companion - Tactical Soldier
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: fe66fb8d93cabd242ae5773ff7dcfc27, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 6eda7b40a18e44a4db91d744412c25d9, type: 2}
+    - target: {fileID: 5866666021909216657, guid: fe66fb8d93cabd242ae5773ff7dcfc27, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: fe66fb8d93cabd242ae5773ff7dcfc27, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8111781155169087978, guid: fe66fb8d93cabd242ae5773ff7dcfc27, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -4656,13 +4723,56 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fe66fb8d93cabd242ae5773ff7dcfc27, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 472586271}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fe66fb8d93cabd242ae5773ff7dcfc27, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 472586272}
   m_SourcePrefab: {fileID: 100100000, guid: fe66fb8d93cabd242ae5773ff7dcfc27, type: 3}
 --- !u!4 &472586269 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: fe66fb8d93cabd242ae5773ff7dcfc27, type: 3}
   m_PrefabInstance: {fileID: 472586268}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &472586270 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: fe66fb8d93cabd242ae5773ff7dcfc27, type: 3}
+  m_PrefabInstance: {fileID: 472586268}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &472586271
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 472586270}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72e05ae4945f3f145a2066e37cfc51d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoldierLocomotion
+  motor: {fileID: 0}
+  walkStride: 1.35
+  runStride: 1.9
+  motionSharpness: 10
+  poseSharpness: 18
+--- !u!114 &472586272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 472586270}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41a1dc418d0c439438b08d62bfcb67d0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HollowCreek.SoldierAnimationDriver
+  animator: {fileID: 0}
+  clipboardPrefab: {fileID: 376688259653026975, guid: ae514dd1770e40e46b7990b7f2e07560, type: 3}
+  speedDamping: 9
 --- !u!1001 &476509667
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8817,6 +8927,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: Companion - Call of Duty Soldier
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: e0290f14bf81acb408d047d804ed0a34, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 6eda7b40a18e44a4db91d744412c25d9, type: 2}
+    - target: {fileID: 5866666021909216657, guid: e0290f14bf81acb408d047d804ed0a34, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: e0290f14bf81acb408d047d804ed0a34, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8111781155169087978, guid: e0290f14bf81acb408d047d804ed0a34, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -8824,13 +8946,56 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e0290f14bf81acb408d047d804ed0a34, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 814136738}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e0290f14bf81acb408d047d804ed0a34, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 814136739}
   m_SourcePrefab: {fileID: 100100000, guid: e0290f14bf81acb408d047d804ed0a34, type: 3}
 --- !u!4 &814136736 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: e0290f14bf81acb408d047d804ed0a34, type: 3}
   m_PrefabInstance: {fileID: 814136735}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &814136737 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: e0290f14bf81acb408d047d804ed0a34, type: 3}
+  m_PrefabInstance: {fileID: 814136735}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &814136738
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 814136737}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72e05ae4945f3f145a2066e37cfc51d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoldierLocomotion
+  motor: {fileID: 0}
+  walkStride: 1.35
+  runStride: 1.9
+  motionSharpness: 10
+  poseSharpness: 18
+--- !u!114 &814136739
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 814136737}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41a1dc418d0c439438b08d62bfcb67d0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HollowCreek.SoldierAnimationDriver
+  animator: {fileID: 0}
+  clipboardPrefab: {fileID: 376688259653026975, guid: ae514dd1770e40e46b7990b7f2e07560, type: 3}
+  speedDamping: 9
 --- !u!1 &829024522
 GameObject:
   m_ObjectHideFlags: 0
@@ -12702,16 +12867,71 @@ PrefabInstance:
       propertyPath: m_Name
       value: Companion - Grey Mask Soldier
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: fb6c10f13a914894b9a449e906174595, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 6eda7b40a18e44a4db91d744412c25d9, type: 2}
+    - target: {fileID: 5866666021909216657, guid: fb6c10f13a914894b9a449e906174595, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: fb6c10f13a914894b9a449e906174595, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fb6c10f13a914894b9a449e906174595, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1329702936}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fb6c10f13a914894b9a449e906174595, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1329702937}
   m_SourcePrefab: {fileID: 100100000, guid: fb6c10f13a914894b9a449e906174595, type: 3}
 --- !u!4 &1329702934 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: fb6c10f13a914894b9a449e906174595, type: 3}
   m_PrefabInstance: {fileID: 1329702933}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1329702935 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: fb6c10f13a914894b9a449e906174595, type: 3}
+  m_PrefabInstance: {fileID: 1329702933}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1329702936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1329702935}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72e05ae4945f3f145a2066e37cfc51d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoldierLocomotion
+  motor: {fileID: 0}
+  walkStride: 1.35
+  runStride: 1.9
+  motionSharpness: 10
+  poseSharpness: 18
+--- !u!114 &1329702937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1329702935}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41a1dc418d0c439438b08d62bfcb67d0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HollowCreek.SoldierAnimationDriver
+  animator: {fileID: 0}
+  clipboardPrefab: {fileID: 376688259653026975, guid: ae514dd1770e40e46b7990b7f2e07560, type: 3}
+  speedDamping: 9
 --- !u!1 &1330336427
 GameObject:
   m_ObjectHideFlags: 0

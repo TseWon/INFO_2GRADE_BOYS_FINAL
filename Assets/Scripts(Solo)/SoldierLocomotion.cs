@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Procedural locomotion for the skinned protagonist. The controller remains
-// authoritative for movement; this component only poses the visual bones.
+// Procedural locomotion for skinned soldiers. A CharacterController remains
+// authoritative when present; NPCs fall back to their Transform displacement.
 public class SoldierLocomotion : MonoBehaviour
 {
     public CharacterController motor;
@@ -17,11 +17,15 @@ public class SoldierLocomotion : MonoBehaviour
     float phase, amount, speed;
     Vector2 localMotion;
     Vector3 rootRestPosition;
+    Vector3 lastWorldPosition;
+    bool hasPositionSample;
 
     void Awake()
     {
         if (motor == null) motor = GetComponentInParent<CharacterController>();
         rootRestPosition = transform.localPosition;
+        lastWorldPosition = transform.position;
+        hasPositionSample = true;
         foreach (var t in GetComponentsInChildren<Transform>())
         { bones[t.name] = t; rest[t.name] = t.localRotation; }
 
@@ -57,11 +61,19 @@ public class SoldierLocomotion : MonoBehaviour
 
     void LateUpdate()
     {
-        if (motor == null) return;
         float dt = Time.deltaTime;
-        var worldVelocity = motor.velocity;
+        if (dt <= Mathf.Epsilon) return;
+
+        var worldVelocity = motor != null
+            ? motor.velocity
+            : hasPositionSample
+                ? (transform.position - lastWorldPosition) / dt
+                : Vector3.zero;
+        lastWorldPosition = transform.position;
+        hasPositionSample = true;
         worldVelocity.y = 0;
-        var localVelocity = motor.transform.InverseTransformDirection(worldVelocity);
+        var motionRoot = motor != null ? motor.transform : transform;
+        var localVelocity = motionRoot.InverseTransformDirection(worldVelocity);
         float targetSpeed = worldVelocity.magnitude;
         float motionBlend = 1f - Mathf.Exp(-motionSharpness * dt);
         float poseBlend = 1f - Mathf.Exp(-poseSharpness * dt);
@@ -104,11 +116,15 @@ public class SoldierLocomotion : MonoBehaviour
 
         float arm = Mathf.Lerp(13f, 22f, run) * Mathf.Lerp(1f, .72f, Mathf.Abs(side));
         // The source rig rests in an A-pose. Fold the arms toward the torso
-        // before layering the stride so the character does not run spread-eagle.
-        Pose("UpperArm_L", new Vector3(-wave * arm * travelSign, 0, 45f + side * 4f * amount), poseBlend);
-        Pose("UpperArm_R", new Vector3(wave * arm * travelSign, 0, -45f + side * 4f * amount), poseBlend);
-        Pose("Forearm_L", new Vector3(-8f - run * 8f - Mathf.Max(0, wave) * 10f, 0, 0), poseBlend);
-        Pose("Forearm_R", new Vector3(-8f - run * 8f - Mathf.Max(0, -wave) * 10f, 0, 0), poseBlend);
+        // and slightly forward before layering the stride. Meshy's forearm X
+        // axis bends forward in the positive direction on both sides.
+        const float idleArmFold = 68f;
+        const float idleArmForward = 12f;
+        const float idleElbowBend = 28f;
+        Pose("UpperArm_L", new Vector3(idleArmForward - wave * arm * travelSign, 0, idleArmFold + side * 4f * amount), poseBlend);
+        Pose("UpperArm_R", new Vector3(idleArmForward + wave * arm * travelSign, 0, -idleArmFold + side * 4f * amount), poseBlend);
+        Pose("Forearm_L", new Vector3(idleElbowBend + run * 8f + Mathf.Max(0, wave) * 10f, 0, 0), poseBlend);
+        Pose("Forearm_R", new Vector3(idleElbowBend + run * 8f + Mathf.Max(0, -wave) * 10f, 0, 0), poseBlend);
 
         float hipYaw = wave * Mathf.Lerp(3f, 6f, run);
         float lean = run * 5f * amount;
@@ -141,6 +157,7 @@ public class SoldierLocomotion : MonoBehaviour
 
     void OnDisable()
     {
+        hasPositionSample = false;
         transform.localPosition = rootRestPosition;
         foreach (var pair in bones)
             if (pair.Value != null && rest.TryGetValue(pair.Key, out var rotation))

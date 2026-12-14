@@ -1,0 +1,181 @@
+{
+  "Soldiers": {},
+  "ProjectNull": {
+    "Idle": {
+      "frame_start": 1,
+      "frame_end": 91,
+      "duration_seconds": 3.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 67,
+          "horizontal_slide": 0.06815
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.0667
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.0
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 90,
+          "horizontal_slide": 0.0
+        }
+      }
+    },
+    "Walk": {
+      "frame_start": 1,
+      "frame_end": 37,
+      "duration_seconds": 1.233,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 33,
+          "horizontal_slide": 0.18513
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 19,
+          "horizontal_slide": 0.13281
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 36,
+          "horizontal_slide": 0.0
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 36,
+          "horizontal_slide": 0.0
+        }
+      }
+    },
+    "Run": {
+      "frame_start": 1,
+      "frame_end": 25,
+      "duration_seconds": 0.833,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 9,
+          "horizontal_slide": 0.17288
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 10,
+          "horizontal_slide": 0.20567
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 24,
+          "horizontal_slide": 0.24
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 24,
+          "horizontal_slide": 0.24
+        }
+      }
+    },
+    "Attack": {
+      "frame_start": 1,
+      "frame_end": 43,
+      "duration_seconds": 1.433,
+      "loop_location_delta": 0.150997,
+      "loop_rotation_delta_radians": 0.251715,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 8,
+          "horizontal_slide": 0.26812
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 6,
+          "horizontal_slide": 0.17756
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 42,
+          "horizontal_slide": 0.90435
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 42,
+          "horizontal_slide": 0.90435
+        }
+      }
+    },
+    "VentCrawl": {
+      "frame_start": 1,
+      "frame_end": 31,
+      "duration_seconds": 1.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.0,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 16,
+          "horizontal_slide": 0.36404
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 23,
+          "horizontal_slide": 0.36776
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 9,
+          "horizontal_slide": 0.07671
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 10,
+          "horizontal_slide": 0.07339
+        }
+      }
+    },
+    "Roar": {
+      "frame_start": 1,
+      "frame_end": 61,
+      "duration_seconds": 2.033,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.34379,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 49,
+          "horizontal_slide": 0.18601
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 35,
+          "horizontal_slide": 0.08307
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 60,
+          "horizontal_slide": 0.18164
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 60,
+          "horizontal_slide": 0.18164
+        }
+      }
+    },
+    "Stagger": {
+      "frame_start": 1,
+      "frame_end": 46,
+      "duration_seconds": 1.533,
+      "loop_location_delta": 0.0,
+      "loop_rotation_delta_radians": 0.397996,
+      "foot_slide": {
+        "Leg.Thin.Foot": {
+          "contact_pairs": 35,
+          "horizontal_slide": 0.44739
+        },
+        "Leg.Massive.Foot": {
+          "contact_pairs": 9,
+          "horizontal_slide": 0.1438
+        },
+        "CTRL.Foot.Thin": {
+          "contact_pairs": 10,
+          "horizontal_slide": 0.11022
+        },
+        "CTRL.Foot.Massive": {
+          "contact_pairs": 10,
+          "horizontal_slide": 0.11022
+        }
+      }
+    }
+  },
+  "fps": 30
+}

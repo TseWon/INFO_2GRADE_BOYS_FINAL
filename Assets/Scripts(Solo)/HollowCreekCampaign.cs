@@ -124,15 +124,42 @@ namespace HollowCreek
             hud.SetPrompt("");
             if (Busy || hud.IsOpen || Rules.stage == Stage.Rescue || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending) return;
             var cam = player.viewCamera;
-            if (!Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 3.5f, ~0, QueryTriggerInteraction.Ignore)) return;
-            var document = hit.collider.GetComponentInParent<HollowCreekDocument>();
+            // Third-person places the camera up to 2.8 m behind the player.
+            // Preserve the player's 3.5 m interaction reach by compensating for
+            // that camera offset instead of forcing the player into the target.
+            float interactionDistance = player.thirdPerson ? 6.3f : 3.5f;
+            Collider focused = null;
+            float focusedDistance = float.MaxValue;
+            if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, interactionDistance, ~0, QueryTriggerInteraction.Ignore))
+            {
+                focused = hit.collider;
+                focusedDistance = hit.distance;
+            }
+
+            // Several scene targets use a very thin marker collider. Keep the
+            // crosshair interaction precise, but allow a small amount of aim
+            // tolerance so a visible marker does not feel unresponsive.
+            foreach (var candidate in Physics.SphereCastAll(cam.transform.position, .25f, cam.transform.forward,
+                         interactionDistance, ~0, QueryTriggerInteraction.Ignore))
+            {
+                var candidateDocument = candidate.collider.GetComponentInParent<HollowCreekDocument>();
+                var candidateTarget = candidate.collider.GetComponentInParent<HollowCreekTarget>();
+                if ((candidateDocument == null || !candidateDocument.Available) &&
+                    (candidateTarget == null || !candidateTarget.Available)) continue;
+                if (candidate.distance >= focusedDistance) continue;
+                focused = candidate.collider;
+                focusedDistance = candidate.distance;
+            }
+
+            if (focused == null) return;
+            var document = focused.GetComponentInParent<HollowCreekDocument>();
             if (document != null && document.Available)
             {
                 hud.SetPrompt("E  " + document.interactionLabel);
                 if (Input.GetKeyDown(KeyCode.E)) document.Use();
                 return;
             }
-            var target = hit.collider.GetComponentInParent<HollowCreekTarget>();
+            var target = focused.GetComponentInParent<HollowCreekTarget>();
             if (target == null || !target.Available) return;
             hud.SetPrompt("E  " + target.label);
             if (Input.GetKeyDown(KeyCode.E)) target.Use();
