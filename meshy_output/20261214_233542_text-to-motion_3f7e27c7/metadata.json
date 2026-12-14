@@ -1,0 +1,19 @@
+{
+  "project_name": "text-to-motion",
+  "folder": "20261214_233542_text-to-motion_3f7e27c7",
+  "root_task_id": "01a274fb-1014-767b-9a44-05c93f7e27c7",
+  "created_at": "2026-12-14T14:35:42.770Z",
+  "updated_at": "2026-12-14T14:37:10.209Z",
+  "tasks": [
+    {
+      "task_id": "01a274fb-1014-767b-9a44-05c93f7e27c7",
+      "task_type": "text-to-motion",
+      "stage": "motion",
+      "status": "SUCCEEDED",
+      "files": [
+        "motion.bvh"
+      ],
+      "created_at": "2026-12-14T14:37:10.208Z"
+    }
+  ]
+}

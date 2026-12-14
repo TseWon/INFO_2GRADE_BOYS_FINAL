@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "folder": "20261214_233542_text-to-motion_3f7e27c7",
+      "prompt": "",
+      "task_type": "text-to-motion",
+      "root_task_id": "01a274fb-1014-767b-9a44-05c93f7e27c7",
+      "created_at": "2026-12-14T14:35:42.770Z",
+      "updated_at": "2026-12-14T14:37:10.209Z",
+      "task_count": 1
+    },
+    {
+      "folder": "20261215_001007_text-to-motion_03b1eb7a",
+      "prompt": "",
+      "task_type": "text-to-motion",
+      "root_task_id": "01a2751a-9664-71b3-bb03-9e6603b1eb7a",
+      "created_at": "2026-12-14T15:10:07.306Z",
+      "updated_at": "2026-12-14T15:11:00.305Z",
+      "task_count": 1
+    },
+    {
+      "folder": "20261215_001004_text-to-motion_d1c16b9e",
+      "prompt": "",
+      "task_type": "text-to-motion",
+      "root_task_id": "01a2751a-828e-7758-a153-b124d1c16b9e",
+      "created_at": "2026-12-14T15:10:04.283Z",
+      "updated_at": "2026-12-14T15:11:02.329Z",
+      "task_count": 1
+    },
+    {
+      "folder": "20261215_001013_text-to-motion_423c4468",
+      "prompt": "",
+      "task_type": "text-to-motion",
+      "root_task_id": "01a2751a-ad2f-7517-8b18-3899423c4468",
+      "created_at": "2026-12-14T15:10:13.412Z",
+      "updated_at": "2026-12-14T15:11:04.351Z",
+      "task_count": 1
+    },
+    {
+      "folder": "20261215_001016_text-to-motion_140386ea",
+      "prompt": "",
+      "task_type": "text-to-motion",
+      "root_task_id": "01a2751a-b9fe-716a-b3e1-5ff5140386ea",
+      "created_at": "2026-12-14T15:10:16.681Z",
+      "updated_at": "2026-12-14T15:11:07.457Z",
+      "task_count": 1
+    },
+    {
+      "folder": "20261215_001010_text-to-motion_fff2d569",
+      "prompt": "",
+      "task_type": "text-to-motion",
+      "root_task_id": "01a2751a-a0f9-72a5-8fa3-9545fff2d569",
+      "created_at": "2026-12-14T15:10:10.493Z",
+      "updated_at": "2026-12-14T15:11:10.371Z",
+      "task_count": 1
+    }
+  ]
+}
