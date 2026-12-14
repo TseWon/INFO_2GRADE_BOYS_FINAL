@@ -18,9 +18,15 @@ namespace FacilityEscape
         private bool hitPlayed;
         private AudioSource lure, gateImpact;
         private int lastBreachBeat;
+        private Light flashlight;
+        private Color searchFogColor = new Color(.105f, .13f, .15f, 1f);
+        private Color chaseFogColor = new Color(.12f, .055f, .052f, 1f);
 
         private void Start()
         {
+            ApplyVisualPolish();
+            CreateFlashlight();
+            ApplyBrickWallMaterial();
             breath = Source("Breathing", 0, 3, true);
             footsteps = Source("MetalFootstep", 1, .3f, false);
             saw = Source("Chainsaw", 2, 2, true);
@@ -66,6 +72,63 @@ namespace FacilityEscape
             insectMaterial.mainTexture = insectTexture;
             insects.GetComponent<ParticleSystemRenderer>().sharedMaterial = insectMaterial;
         }
+
+        private void CreateFlashlight()
+        {
+            var camera = campaign.LocalPlayer.ViewCamera.transform;
+            var lightObject = new GameObject("Player_Flashlight");
+            lightObject.transform.SetParent(camera, false);
+            lightObject.transform.localPosition = new Vector3(0, -.08f, .18f);
+            flashlight = lightObject.AddComponent<Light>();
+            flashlight.type = LightType.Spot;
+            flashlight.color = new Color(.78f, .87f, 1f);
+            flashlight.intensity = 2.8f;
+            flashlight.range = 13f;
+            flashlight.spotAngle = 52f;
+            flashlight.innerSpotAngle = 34f;
+            flashlight.shadows = QualitySettings.GetQualityLevel() >= 3 && SystemInfo.graphicsShaderLevel >= 40
+                ? LightShadows.Soft : LightShadows.None;
+            flashlight.shadowStrength = .72f;
+            flashlight.shadowBias = .04f;
+            flashlight.renderMode = LightRenderMode.ForcePixel;
+            flashlight.enabled = campaign.LocalPlayer != campaign.playerA;
+        }
+
+        private static void ApplyBrickWallMaterial()
+        {
+            var brick = Resources.Load<Material>("MultiEscapeBrickWall");
+            if (brick == null) return;
+
+            var renderers = FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var wall in renderers)
+            {
+                string name = wall.gameObject.name;
+                if (name == "LeftWall" || name == "RightWall" || name == "BackWall" ||
+                    name == "OuterWall" || name == "Wall_L" || name == "Wall_R" ||
+                    name == "DoorWall" || name == "TurnWall_1" || name == "TurnWall_2" ||
+                    name == "TurnWall_3" || name == "EndWall" || name == "05_ObserverWall" ||
+                    name == "BoostWall")
+                    wall.sharedMaterial = brick;
+            }
+        }
+
+        private static void ApplyVisualPolish()
+        {
+            // Give the industrial corridors a little depth while keeping nearby
+            // clues and player silhouettes readable.
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(.105f, .13f, .15f, 1f);
+            RenderSettings.fogDensity = .012f;
+
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(.29f, .34f, .38f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(.12f, .14f, .15f, 1f);
+            RenderSettings.ambientGroundColor = new Color(.045f, .04f, .035f, 1f);
+            RenderSettings.ambientIntensity = 1.05f;
+            RenderSettings.reflectionIntensity = .8f;
+            RenderSettings.reflectionBounces = 2;
+        }
         private AudioSource Source(string name, int kind, float length, bool loop)
         {
             const int rate = 22050;
@@ -110,6 +173,27 @@ namespace FacilityEscape
             drone.volume = (search || chase) && !campaign.Rules.Silent && !bugs ? .17f : 0;
             siren.volume = chase ? .16f : 0;
             float distance = Vector3.Distance(campaign.LocalPlayer.transform.position, campaign.killer.position);
+            RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, chase ? chaseFogColor : searchFogColor, Time.unscaledDeltaTime * 1.8f);
+            RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor,
+                chase ? new Color(.22f, .12f, .12f, 1f) : new Color(.29f, .34f, .38f, 1f), Time.unscaledDeltaTime * 1.4f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor,
+                chase ? new Color(.105f, .055f, .052f, 1f) : new Color(.12f, .14f, .15f, 1f), Time.unscaledDeltaTime * 1.4f);
+            RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor,
+                chase ? new Color(.032f, .022f, .022f, 1f) : new Color(.045f, .04f, .035f, 1f), Time.unscaledDeltaTime * 1.4f);
+            RenderSettings.ambientIntensity = Mathf.Lerp(RenderSettings.ambientIntensity, chase ? .88f : 1.05f, Time.unscaledDeltaTime * 1.4f);
+            if (flashlight != null)
+            {
+                bool flashlightOn = campaign.LocalPlayer != campaign.playerA || state.chapter != EscapeChapter.Chair;
+                flashlight.enabled = flashlightOn;
+                if (flashlightOn)
+                {
+                    float threat = chase ? 1f - Mathf.Clamp01((distance - 3f) / 18f) : 0f;
+                    float flicker = chase && threat > .12f
+                        ? Mathf.Lerp(1f, .52f, threat * Mathf.Pow(Mathf.PerlinNoise(Time.unscaledTime * 19f, 4.7f), 5f))
+                        : 1f;
+                    flashlight.intensity = 2.8f * flicker;
+                }
+            }
             saw.volume = chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0;
             saw.transform.position = campaign.killer.position + Vector3.up;
             saw.spatialBlend = 1; saw.minDistance = 2; saw.maxDistance = 35;
@@ -145,7 +229,9 @@ namespace FacilityEscape
             for (int i = 0; i < 2; i++)
             {
                 var player = i == 0 ? campaign.playerA : campaign.playerB;
-                float trauma = bugs ? .055f : search && state.swarmHit && state.elapsed < 140 ? .1f * (float)(140 - state.elapsed) : 0;
+                float chaseTension = chase ? 1f - Mathf.Clamp01((distance - 3f) / 18f) : 0f;
+                float trauma = bugs ? .055f : search && state.swarmHit && state.elapsed < 140
+                    ? .1f * (float)(140 - state.elapsed) : chaseTension * .016f;
                 player.ViewCamera.transform.localPosition = cameraRest[i] + new Vector3(
                     Mathf.Sin(Time.unscaledTime * 47) * trauma, Mathf.Cos(Time.unscaledTime * 39) * trauma, 0);
             }
