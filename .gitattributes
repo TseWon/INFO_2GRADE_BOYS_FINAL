@@ -1,5 +1,7 @@
 meshy_output/Soldiers/Modular_2026/*.fbx filter=lfs diff=lfs merge=lfs -text
 Assets/Blender/ProjectNullMonster/*.blend filter=lfs diff=lfs merge=lfs -text
+Assets/Blender/ProjectNullMonsterRig/*.blend filter=lfs diff=lfs merge=lfs -text
+ArmedLab/*.blend filter=lfs diff=lfs merge=lfs -text
 Assets/Blender/LabProps/**/*.blend filter=lfs diff=lfs merge=lfs -text
 Assets/Blender/LabPropsBatch02/**/*.blend filter=lfs diff=lfs merge=lfs -text
 Assets/Blender/LabPropsBatch03/**/*.blend filter=lfs diff=lfs merge=lfs -text

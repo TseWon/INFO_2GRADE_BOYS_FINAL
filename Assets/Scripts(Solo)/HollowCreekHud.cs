@@ -112,7 +112,7 @@ namespace HollowCreek
         }
         public void Welcome(Action newGame, Action resume)
         {
-            Open("12월 24일 · 실종자 수색", "폐쇄된 연구시설, 다섯 명의 수색대.\n우리가 찾는 실종자 N은 아직 이곳에 있다.\n\n헤드폰을 착용하고 팀원에게 연구자 프로필을 받으세요.", false);
+            Open("12월 24일 · 실종자 수색", "폐쇄 시설에 단독 진입한다.\n우리가 찾는 실종자 N은 아직 이곳에 있다.\n\n헤드폰을 착용하고 트럭 옆 서류를 조사하세요.", false);
             Button(actions, "수색 시작", () => { canClose = true; Close(); newGame(); });
             if (HollowCreekSession.HasSave) Button(actions, "체크포인트 계속", resume);
         }
@@ -198,7 +198,7 @@ namespace HollowCreek
         public void EndScreen(bool escaped, Action retry, Action home)
         {
             Open(escaped ? "단 한 명의 생존자" : "수색 신호 소실", escaped ?
-                "지반이 내려앉고 HOLLOW CREEK가 눈 아래로 사라졌다.\n\n수색대 5명. 생존자 1명.\n실종자 N은 구조되지 못했다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— PROJECT NULL / END —" :
+                "지반이 내려앉고 HOLLOW CREEK가 눈 아래로 사라졌다.\n\n회수한 PROJECT NULL 기록은 기밀로 봉인됐다.\n연구원 N의 생사는 끝내 확인되지 않았다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— PROJECT NULL / END —" :
                 "N에게 붙잡혔습니다.\nSHIFT로 달리고 SPACE로 장애물을 넘으세요.\n닫힌 방에서는 환풍구를 찾아야 합니다.", false);
             if (!escaped) Button(actions, "체크포인트 재시작", retry);
             Button(actions, "연구소 앞으로", home);

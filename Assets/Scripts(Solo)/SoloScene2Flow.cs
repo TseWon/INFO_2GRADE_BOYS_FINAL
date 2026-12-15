@@ -14,7 +14,11 @@ namespace HollowCreek
         SnowFirstPerson player;
         bool loading;
 
-        void Awake() { player = GetComponent<SnowFirstPerson>(); }
+        void Awake() {
+            player = GetComponent<SnowFirstPerson>();
+            var companions = GameObject.Find("Companion Soldiers");
+            if (companions) companions.SetActive(false);
+        }
         void Update()
         {
             if (elevatorInteractionPoint == null) { if (interactionHint != null) interactionHint.SetVisible(false); return; }

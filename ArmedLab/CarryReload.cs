@@ -1,0 +1,1 @@
+public class CarryReload{public static string Run(){if(UnityEditor.EditorApplication.isPlaying){UnityEditor.EditorApplication.ExitPlaymode();return "stop";}UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation();return "refresh";}}

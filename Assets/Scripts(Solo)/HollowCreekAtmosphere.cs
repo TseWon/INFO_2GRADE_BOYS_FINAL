@@ -11,8 +11,13 @@ namespace HollowCreek
         readonly List<AudioClip> clips = new List<AudioClip>();
         Vector3 previous;
         float walked;
+        AudioSource staticNoise, alarm;
+        Color[] original;
         void Start()
         {
+            original = System.Array.ConvertAll(practicalLights ?? new Light[0], x => x ? x.color : Color.white);
+            staticNoise = Make("Receiver", 6, 1, false);
+            alarm = Make("Containment", 7, 2, true);
             ambience = Make("Facility ventilation", 0, 4, true);
             musicBox = Make("Detuned winter music box", 1, 12, true);
             footsteps = Make("Metal footstep", 2, .3f, false);
@@ -34,6 +39,8 @@ namespace HollowCreek
                 filtered = Mathf.Lerp(filtered, noise, .045f);
                 float wave;
                 switch (kind) {
+                    case 6: wave = noise * .18f + filtered * .4f; break;
+                    case 7: wave = Mathf.Sin(t * 2 * Mathf.PI * 440) * Mathf.Max(0, Mathf.Sin(t * Mathf.PI * 2)) * .23f; break;
                     case 0: wave = filtered * .5f + Mathf.Sin(t * 2 * Mathf.PI * 47) * .13f; break;
                     case 1:
                         float pitch = 440 * Mathf.Pow(2, (notes[(int)(t / .75f) % notes.Length] - 69) / 12f);
@@ -55,9 +62,10 @@ namespace HollowCreek
         {
             if (ambience == null) return;
             bool paused = campaign.hud.Paused;
-            if (paused) { ambience.Pause(); musicBox.Pause(); threat.Pause(); return; }
-            ambience.UnPause(); musicBox.UnPause(); threat.UnPause();
+            if (paused) { alarm.Pause(); staticNoise.Pause(); ambience.Pause(); musicBox.Pause(); threat.Pause(); return; }
+            alarm.UnPause(); staticNoise.UnPause(); ambience.UnPause(); musicBox.UnPause(); threat.UnPause();
             bool chasing = campaign.Rules.stage == Stage.Chase || campaign.Rules.stage == Stage.Vent;
+            alarm.volume = chasing ? .22f : 0;
             threat.volume = chasing ? Mathf.Lerp(.38f, .025f, Mathf.Clamp01(campaign.PursuerDistance / 28)) : 0;
             if (campaign.monster != null) threat.transform.position = campaign.monster.position + Vector3.up;
             threat.spatialBlend = 1; threat.minDistance = 2; threat.maxDistance = 35;
@@ -69,10 +77,11 @@ namespace HollowCreek
             if (practicalLights != null) for (int i = 0; i < practicalLights.Length; i++) {
                 var light = practicalLights[i]; if (light == null) continue;
                 // Low amplitude flicker retains navigable lighting without full-screen strobing.
+                light.color = chasing && i % 3 == 0 ? new Color(1,.17f,.09f) : original[i];
                 light.intensity = 1.7f + Mathf.Sin(Time.time * (chasing ? 7 : 2) + i * 3.2f) * (chasing ? .45f : .12f);
             }
         }
-        public void Cue(bool success) { if (feedback != null) { feedback.pitch = success ? 1.2f : .55f; feedback.volume = .22f; feedback.Play(); } }
+        public void Cue(bool success) { if (!success && campaign.Rules.stage == Stage.Radio && staticNoise) { staticNoise.volume=.36f; staticNoise.Play(); } if (feedback != null) { feedback.pitch = success ? 1.2f : .55f; feedback.volume = .22f; feedback.Play(); } }
         public void Impact(float amount) { if (impact != null) { impact.volume = Mathf.Clamp01(amount) * .55f; impact.Play(); } }
         void OnDestroy() { foreach (var clip in clips) if (clip != null) Destroy(clip); }
     }
