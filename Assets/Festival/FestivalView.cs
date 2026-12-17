@@ -66,7 +66,8 @@ namespace HollowCreek
             renderer.sharedMaterial=paint;
             var pivot=Child("Field pivot",root);
             field.transform.SetParent(pivot,false);
-            field.transform.localRotation=Quaternion.Euler(0,72,0)*field.transform.localRotation;
+            // Reverse the imported prop around its vertical axis before centering it.
+            field.transform.localRotation=Quaternion.Euler(0,72f+180f,0)*field.transform.localRotation;
             field.transform.localScale*=.68f/renderer.GetComponent<MeshFilter>().sharedMesh.bounds.size.magnitude/
                 Mathf.Max(.0001f,field.transform.lossyScale.x);
             field.transform.position+=pivot.position-renderer.bounds.center;
