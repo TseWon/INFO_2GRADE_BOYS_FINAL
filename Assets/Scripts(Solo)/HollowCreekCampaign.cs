@@ -157,6 +157,8 @@ namespace HollowCreek
                 if ((candidateDocument == null || !candidateDocument.Available) &&
                     (candidateTarget == null || !candidateTarget.Available)) continue;
                 if (candidate.distance >= focusedDistance) continue;
+                if (Physics.Linecast(cam.transform.position, candidate.point, out var barrier, ~0, QueryTriggerInteraction.Ignore)
+                    && barrier.collider != candidate.collider) continue;
                 focused = candidate.collider;
                 focusedDistance = candidate.distance;
             }
@@ -265,13 +267,14 @@ namespace HollowCreek
         {
             if (!Rules.StartLift()) yield break;
             Busy = true; player.InputBlocked = true;
-            Say("지하 버튼을 눌렀는데 승강기가 올라간다.", 4);
+            Say("지하 격리 구역으로 내려간다.", 2);
             Vector3 liftStart = lift != null ? lift.position : Vector3.zero;
             Vector3 playerStart = player.transform.position;
             for (float t = 0; t < 3; t += Time.deltaTime)
             {
-                if (lift != null) lift.position = liftStart + Vector3.up * Mathf.Min(t, 1.2f);
-                player.Teleport(playerStart + Vector3.up * Mathf.Min(t, 1.2f), player.transform.rotation);
+                var drop = Vector3.down * Mathf.SmoothStep(0,1.2f,t/2);
+                if (lift != null) lift.position = liftStart + drop;
+                player.Teleport(playerStart + drop, player.transform.rotation);
                 yield return null;
             }
             if (monster != null) { monster.position = player.transform.position + player.transform.forward * 2.2f + Vector3.up * 2; monster.gameObject.SetActive(true); }
@@ -279,6 +282,12 @@ namespace HollowCreek
             Say("천장에서 케이블이 끊어지는 소리가 난다.", 3); Impact();
             yield return new WaitForSeconds(1);
             if (cable != null) cable.gameObject.SetActive(false);
+            for(float t=0;t<.5f;t+=Time.deltaTime){
+                var drop=Vector3.down*(1.2f+9*t*t);
+                if(lift) lift.position=liftStart+drop;
+                player.Teleport(playerStart+drop,player.transform.rotation);
+                yield return null;
+            }
             if (lift != null) lift.position = liftStart;
             Busy = false;
             ResolveRescue(false);

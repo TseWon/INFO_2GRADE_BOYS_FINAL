@@ -121,6 +121,14 @@ namespace HollowCreek
             Open(heading, text);
             if (showSegments) SegmentDisplay();
             var input = new TextField { maxLength = numeric ? 4 : 8 }; input.AddToClassList("code-input"); content.Add(input);
+            if(numeric){
+                input.RegisterValueChangedCallback(e=>{
+                    var v=e.newValue;
+                    if(v.Length>(e.previousValue??"").Length && v[v.Length-1]>='0' && v[v.Length-1]<='9') Dial(v[v.Length-1]-'0');
+                });
+                input.style.borderBottomWidth=3;
+                input.schedule.Execute(()=>input.style.borderBottomColor=Time.unscaledTime%1<.5f?new Color(.5f,1,.84f):new Color(.2f,.36f,.34f)).Every(120);
+            }
             Action send = () => {
                 if (submit(input.value)) { Close(); campaign.AfterPuzzle(); }
                 else { feedback.text = "잠금이 풀리지 않습니다. 단서와 순서를 다시 확인하세요."; campaign.AudioCue(false); }
@@ -238,6 +246,19 @@ namespace HollowCreek
             Button(actions, "연구소 앞으로", home);
         }
         public void SetMission(string heading, string text) { chapter.text = heading; objective.text = text; }
+        AudioSource dial;
+        void Dial(int n){
+            if(!dial){dial=gameObject.AddComponent<AudioSource>();dial.playOnAwake=false;dial.spatialBlend=0;}
+            int key=n==0?10:n-1;
+            float low=new[]{697,770,852,941}[key/3],high=new[]{1209,1336,1477}[key%3];
+            var data=new float[2205];
+            for(int i=0;i<data.Length;i++){
+                float t=i*2*Mathf.PI/22050;
+                data[i]=.085f*(Mathf.Sin(low*t)+Mathf.Sin(high*t))*Mathf.Clamp01(Mathf.Min(i,2204-i)/110f);
+            }
+            var tone=AudioClip.Create("Key "+n,data.Length,1,22050,false);
+            tone.SetData(data,0);dial.PlayOneShot(tone);Destroy(tone,.3f);
+        }
         public void SetPrompt(string text) { prompt.text = text; prompt.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex; }
         public void Subtitle(string text) { subtitle.text = text; subtitle.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex; }
         public void Rescue(float remaining, float total)

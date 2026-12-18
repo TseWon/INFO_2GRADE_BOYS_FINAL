@@ -33,7 +33,7 @@ public class SnowFirstPerson : MonoBehaviour
         standingCenter = motor.center;
         if (visual != null)
             foreach (var r in visual.GetComponentsInChildren<Renderer>())
-                r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                r.forceRenderingOff = !thirdPerson;
     }
     void Start() { if (!InputBlocked) SetCapture(true); }
     void SetCapture(bool locked)
@@ -100,7 +100,7 @@ public class SnowFirstPerson : MonoBehaviour
         thirdPerson = value;
         if (visual != null)
             foreach (var r in visual.GetComponentsInChildren<Renderer>())
-                r.shadowCastingMode = value ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+                { r.forceRenderingOff = !value; r.shadowCastingMode = ShadowCastingMode.On; }
     }
     public bool Jump()
     {

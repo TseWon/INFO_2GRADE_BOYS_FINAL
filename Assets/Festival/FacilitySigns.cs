@@ -58,6 +58,7 @@ namespace HollowCreek
             mesh.characterSize = .023f;
             mesh.color = danger ? new Color(1,.62f,.32f) : new Color(.92f,.9f,.72f);
             mesh.text = caption;
+            plate.gameObject.AddComponent<SignSight>();
             var panel = new GameObject("Enamel");
             panel.transform.SetPositionAndRotation(plate.position+plate.forward*.012f,plate.rotation);
             panel.transform.localScale = new Vector3(mesh.GetComponent<Renderer>().localBounds.size.x+.14f,caption.Contains("\n")?.39f:.23f,.018f);

@@ -11,6 +11,7 @@ namespace HollowCreek
         readonly List<AudioClip> clips = new List<AudioClip>();
         Vector3 previous;
         float walked;
+        bool snowTrack;
         AudioSource staticNoise, alarm;
         Color[] original;
         void Start()
@@ -23,7 +24,11 @@ namespace HollowCreek
             alarm = Make("Containment", 7, 2, true);
             ambience = Make("Facility ventilation", 0, 4, true);
             musicBox = Make("Detuned winter music box", 1, 12, true);
-            footsteps = Make("Metal footstep", 2, .3f, false);
+            footsteps = Make("Footstep", campaign.sceneNumber==1?8:2, .3f, false);
+            if(campaign.sceneNumber==1){
+                var snow=Resources.Load<AudioClip>("D9/SnowSteps");
+                if(snow){snowTrack=true;footsteps.clip=snow;footsteps.loop=true;}
+            }
             threat = Make("N breathing", 3, 3, true);
             impact = Make("Metal crash", 4, 1.1f, false);
             feedback = Make("Terminal tone", 5, .15f, false);
@@ -42,6 +47,7 @@ namespace HollowCreek
                 filtered = Mathf.Lerp(filtered, noise, .045f);
                 float wave;
                 switch (kind) {
+                    case 8: wave=(filtered*1.7f+noise*.075f)*(Mathf.Exp(-t*18)+.52f*Mathf.Exp(-Mathf.Abs(t-.105f)*31)); break;
                     case 6: wave = noise * .18f + filtered * .4f; break;
                     case 7: wave = Mathf.Sin(t * 2 * Mathf.PI * (t<1 ? 392 : 494)) * Mathf.Max(0, Mathf.Sin(t * Mathf.PI * 2)) * .23f; break;
                     case 5: wave = noise*.32f*Mathf.Exp(-t*90) + Mathf.Sin(t*2*Mathf.PI*730)*.34f*Mathf.Exp(-t*20); break;
@@ -66,6 +72,7 @@ namespace HollowCreek
         {
             if (ambience == null) return;
             bool paused = campaign.hud.Paused;
+            if(paused)footsteps.Pause();
             if (paused) { alarm.Pause(); staticNoise.Pause(); ambience.Pause(); musicBox.Pause(); threat.Pause(); return; }
             alarm.UnPause(); staticNoise.UnPause(); ambience.UnPause(); musicBox.UnPause(); threat.UnPause();
             bool chasing = campaign.Rules.stage == Stage.Chase || campaign.Rules.stage == Stage.Vent;
@@ -76,8 +83,17 @@ namespace HollowCreek
             musicBox.volume = chasing ? .018f : .05f;
             var position = campaign.player.transform.position;
             float delta = Vector3.Distance(previous, position); previous = position;
-            if (delta < 1 && !campaign.player.InputBlocked) walked += delta;
-            if (walked > (campaign.player.IsCrawling ? 1.2f : 1.6f)) { walked = 0; footsteps.volume = .16f; footsteps.pitch = chasing ? 1.13f : .93f; footsteps.Play(); }
+            if(snowTrack){
+                float speed=Vector3.ProjectOnPlane(position-previousStep,Vector3.up).magnitude/Mathf.Max(.001f,Time.deltaTime);
+                previousStep=position;
+                bool moving=speed>.25f && speed<10 && !campaign.player.InputBlocked && campaign.player.GetComponent<CharacterController>().isGrounded;
+                footsteps.volume=Mathf.MoveTowards(footsteps.volume,moving?.105f:0,Time.deltaTime*1.2f);
+                footsteps.pitch=Mathf.Lerp(.95f,1.24f,Mathf.InverseLerp(2.8f,4.5f,speed));
+                if(moving&&!footsteps.isPlaying){footsteps.UnPause();if(!footsteps.isPlaying)footsteps.Play();}
+                if(!moving&&footsteps.volume==0)footsteps.Pause();
+            }
+            else if (delta < 1 && !campaign.player.InputBlocked) walked += delta;
+            if (walked > (campaign.player.IsCrawling ? 1.2f : 1.6f)) { walked = 0; footsteps.volume = .075f; footsteps.pitch = (chasing ? 1.08f : .94f)+.07f*Mathf.Sin(Time.time*7); footsteps.Play(); }
             if (practicalLights != null) for (int i = 0; i < practicalLights.Length; i++) {
                 var light = practicalLights[i]; if (light == null) continue;
                 // Low amplitude flicker retains navigable lighting without full-screen strobing.
@@ -86,6 +102,7 @@ namespace HollowCreek
             }
         }
         public void Cue(bool success) { if (!success && campaign.Rules.stage == Stage.Radio && staticNoise) { staticNoise.volume=.36f; staticNoise.Play(); } if (feedback != null) { feedback.pitch = success ? 1.2f : .55f; feedback.volume = .22f; feedback.Play(); } }
+        Vector3 previousStep;
         public void Impact(float amount) { if (impact != null) { impact.volume = Mathf.Clamp01(amount) * .55f; impact.Play(); } }
         void OnDestroy() { foreach (var clip in clips) if (clip != null) Destroy(clip); }
     }
