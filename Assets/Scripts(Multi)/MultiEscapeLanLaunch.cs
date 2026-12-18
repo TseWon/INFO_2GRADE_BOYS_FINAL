@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace FacilityEscape
 {
-    // Optional launch shortcuts: -escape-host or -escape-join 192.168.0.10.
+    // Optional launch shortcuts: -escape-host or -escape-join 123456.
     public static class MultiEscapeLanLaunch
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

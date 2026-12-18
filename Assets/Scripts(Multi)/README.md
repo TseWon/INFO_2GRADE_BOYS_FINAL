@@ -5,18 +5,20 @@
 
 솔로와 독립적으로 실행됩니다. **Game Builds → Multiplayer → Select Scene Group**으로 `MultiplayerWindows` 프로필을 선택합니다. 이 프로필은 전역 씬 목록을 덮어쓰고 `MultiScene1`만 포함합니다. **Game Builds → Multiplayer → Build Windows**로 `Builds/MultiEscape/MultiEscape.exe`를 생성합니다. 솔로 씬 진입이나 솔로 진행 데이터가 필요하지 않습니다.
 
-## 같은 Wi-Fi에서 두 노트북으로 실행
+## 인터넷으로 두 노트북에서 실행
 
-1. 두 노트북을 같은 Wi-Fi에 연결합니다. 최신 멀티 전용 `Builds/MultiEscape` 폴더 전체를 두 번째 노트북으로 복사하고, 각각 `MultiEscape.exe`를 실행합니다. exe 파일만 복사하면 실행되지 않습니다. 양쪽 모두 같은 최신 빌드를 사용하세요.
-2. 첫 번째 노트북은 **HOST / PLAYER A**를 누릅니다. 화면에 표시된 IP 중 Wi-Fi의 IPv4 주소를 친구에게 알려 줍니다. VPN/유선랜이 함께 연결되어 여러 주소가 보이면 Windows Wi-Fi 속성의 IPv4와 일치하는 주소를 사용하세요.
-3. 두 번째 노트북은 **Host IPv4** 칸에 그 주소를 입력하고 **JOIN / PLAYER B**를 누릅니다. `127.0.0.1`은 같은 컴퓨터에서 두 실행을 시험할 때만 사용합니다.
+1. 두 노트북을 각각 인터넷에 연결합니다. 서로 다른 Wi-Fi를 사용해도 됩니다. 최신 멀티 전용 `Builds/MultiEscape` 폴더 전체를 두 번째 노트북으로 복사하고, 각각 `MultiEscape.exe`를 실행합니다. exe 파일만 복사하면 실행되지 않습니다. 양쪽 모두 같은 최신 빌드를 사용하세요.
+2. 첫 번째 노트북은 **HOST / PLAYER A**를 누릅니다. 화면에 표시된 6자리 방 코드를 친구에게 알려 줍니다.
+3. 두 번째 노트북은 **Room code** 칸에 6자리 숫자를 입력하고 **JOIN / PLAYER B**를 누릅니다.
 4. 두 명이 연결되면 방장에게 START 버튼이 표시됩니다. 방장만 Space/START로 시작하고 R/RESTART로 새 라운드를 시작할 수 있습니다.
 5. A는 안대를 쓴 기존 흑백 화면에서 버튼·다이얼·레버를 조작하며 B의 음성을 듣습니다. B는 귀마개를 착용하고 컬러 화면과 벽 안내판을 보며 마이크로 설명합니다. B는 A의 음성을 들을 수 없습니다. 각 노트북은 자기 역할만 조종하며 Tab으로 바뀌지 않습니다.
 6. 마우스로 360도 둘러보고, 중앙 `+`를 조작할 장치에 맞춰 좌클릭합니다. Esc는 커서를 풀고, 방 안의 빈 화면을 클릭하면 시점 조작으로 돌아갑니다.
 7. 서로의 임시 캐릭터와 고개 방향을 볼 수 있습니다. 탈출하면 두 노트북 모두 타이머가 사라지고, WASD로 각자 열린 출구를 향해 이동합니다.
 8. LEAVE ROOM 또는 상대의 연결 종료 시 양쪽 모두 대기 상태로 초기화합니다. 다시 HOST/JOIN으로 연결할 수 있습니다. 접속 중 취소는 LEAVE / CANCEL입니다.
 
-Windows 방화벽이 첫 실행 시 묻는 경우 사용하는 사설 네트워크에서 게임의 통신을 허용하세요. 연결 포트는 UDP 7777이며 게임과 음성이 같은 연결을 사용합니다. 같은 Wi-Fi라도 게스트 네트워크나 AP 격리가 켜져 있으면 노트북끼리 통신할 수 없습니다. LAN 직접 접속용이며 인터넷 Relay는 포함하지 않습니다.
+서버 PC에서 `RoomServer/Start.cmd`를 한 번 실행하고 READY 표시를 기다립니다. 게임 중에는 창을 열어 두고 종료할 때 `RoomServer/Stop.cmd`를 실행합니다. 새 주소 등록에는 시간이 걸릴 수 있습니다. 서버를 다시 시작하면 기존 방이 사라지므로 새 코드를 발급받습니다. 게임과 음성이 임시 서버를 거치므로 방 코드는 상대방에게만 공유하세요.
+
+인터넷 없이 같은 네트워크에서만 이용하려면 양쪽 모두 실행 인자 `-escape-lan`을 지정합니다. 이 모드에서 Windows 방화벽이 첫 실행 시 묻는 경우 사용하는 사설 네트워크에서 게임의 통신을 허용하세요. 방 검색은 UDP 7778, 연결은 UDP 7777이며 게임과 음성이 같은 연결을 사용합니다. 같은 Wi-Fi라도 게스트 네트워크나 AP 격리가 켜져 있으면 노트북끼리 통신할 수 없습니다.
 
 ## 헤드셋 음성 채팅
 
@@ -28,7 +30,7 @@ Windows 방화벽이 첫 실행 시 묻는 경우 사용하는 사설 네트워�
 - 방을 나가거나 연결이 끊기면 마이크 녹음과 상대 음성 재생을 종료하고 버퍼를 비웁니다. 재접속하면 현재 음소거 설정을 유지합니다. 음성 파일을 저장하지 않습니다.
 - 마이크가 없다면 안내 문구를 표시하고 재시도합니다. 입력이 없으면 Windows 설정 → 개인정보 및 보안 → 마이크에서 데스크톱 앱 접근을 확인하고 헤드셋의 물리 음소거 버튼도 확인하세요.
 - 다른 앱의 통화나 같은 방에서 직접 들리는 목소리는 이 게임이 차단할 수 없습니다. 게임 안의 음성 제약을 시험할 때는 별도 음성 통화를 끄세요.
-- 구현: Unity Microphone → 16 kHz mono PCM16, 20 ms 패킷 → 기존 Netcode LAN 연결 → 수신 가능한 플레이어의 전용 AudioSource. 기본 80 ms 적응형 버퍼, 재생 전 패킷 재정렬, 손실 프레임 감쇠 보완, DSP 주기에 맞춘 OnAudioFilterRead 출력을 사용합니다. 입력 게인과 상대 음성 볼륨을 조절할 수 있습니다. 헤드셋 사용을 전제로 하며 별도 에코 제거·잡음 제거 코덱은 포함하지 않습니다.
+- 구현: Unity Microphone → 16 kHz mono PCM16, 20 ms 패킷 → Netcode 연결 → 수신 가능한 플레이어의 전용 AudioSource. 기본 80 ms 적응형 버퍼, 재생 전 패킷 재정렬, 손실 프레임 감쇠 보완, DSP 주기에 맞춘 OnAudioFilterRead 출력을 사용합니다. 입력 게인과 상대 음성 볼륨을 조절할 수 있습니다. 헤드셋 사용을 전제로 하며 별도 에코 제거·잡음 제거 코덱은 포함하지 않습니다.
 - 외형: B의 `Avatar_ReplaceVisuals/Head_LookPivot/EarDefenders`. 고개 회전을 따르며 조작을 가리는 Collider는 없습니다.
 - 검증 도구: `artifacts/TestMultiEscapeVoiceBuffer.cs`, `artifacts/TestMultiEscapeVoiceLan.cs`. 두 프로세스 검사는 Development 빌드의 명시적 `-escape-lan-probe`에서만 합성 테스트음을 사용합니다. 실제 두 PC의 헤드셋 음질·지연은 현장 확인이 필요합니다.
 
@@ -77,7 +79,7 @@ Unity에서는 `Assets/Scene/MultiScene1.unity`를 열고 Play하면 같은 접�
 | `MultiEscapeWalk.cs` | 성공 후 이동 허용, 일어나는 위치와 재시작 위치 복구 |
 | `MultiEscapeFeedback.cs` | 출구 문 열림, 레버 기울기, 양쪽 의자의 충격 플래시 |
 | `MultiEscapeWorldText.cs` | 벽 뒤의 글자가 비치지 않도록 TextMesh 깊이 검사 적용 |
-| `UI/MultiEscapeLocalSession.cs` | LAN 접속 UI, 역할별 로컬 카메라, 시작/재시작, 커서 관리 |
+| `UI/MultiEscapeLocalSession.cs` | 방 접속 UI, 역할별 로컬 카메라, 시작/재시작, 커서 관리 |
 | `Resources/MultiEscapeGrayscale.shader` | 빌드에 포함되는 흑백 셰이더 |
 
 ## 다른 씬에 수동으로 연결하는 경우
@@ -125,9 +127,9 @@ Unity에서는 `Assets/Scene/MultiScene1.unity`를 열고 Play하면 같은 접�
 - Screen Space Overlay Canvas는 카메라 후처리 대상이 아닙니다. A의 UI는 무채색으로 만들거나 카메라/월드 공간에서 렌더링하세요.
 - HUD 프레임워크를 사용한다면 Game의 `On Time Changed`, `On Player A/B Hearts Changed` 이벤트로 연결할 수 있습니다. 값은 상태 갱신 시 전달됩니다.
 
-## LAN 동기화 구조
+## 온라인 및 LAN 동기화 구조
 
-`MultiEscapeLanSession`은 Netcode for GameObjects와 Unity Transport로 두 명을 연결합니다. Unity 계정이나 클라우드 프로젝트 설정 없이 방장 IP로 직접 접속합니다. 방장은 A, 참가자는 B로 고정됩니다. 세 번째 참가자는 거부합니다.
+`MultiEscapeLanSession`은 Netcode for GameObjects와 Unity Transport로 두 명을 연결합니다. `InternetRoom.cs`는 로컬 UDP 패킷을 WebSocket으로 중계합니다. 방과 참가 정보는 서버 메모리에만 유지합니다. 무료 테스트용 Cloudflare Quick Tunnel을 통해 두 기기가 접속합니다. Vercel에는 현재 터널 주소만 배포합니다. 서버 PC에는 Node.js, 로그인된 Vercel CLI 및 RoomServer 폴더의 프로젝트 연결이 필요합니다. 다른 PC로 서버를 옮길 때는 RoomServer 폴더에서 `vercel link --project facility-rooms-9354`로 기존 프로젝트에 연결합니다. 게임 이용자는 별도 로그인 없이 참가합니다. 방장은 A, 참가자는 B이며 세 번째 참가자는 거부합니다.
 
 - 방장만 정답 생성, 시간/피해 계산, 퍼즐 판정, 재시작을 실행합니다. B의 화면은 방장이 보내는 스냅샷을 표시합니다.
 - 잠금 진행, 다이얼, HP, 타이머, 해제, 경고음, 충격, 탈출, 재시작 상태를 동기화합니다. 접속을 기다리는 동안 시간은 흐르지 않습니다.
@@ -144,7 +146,7 @@ Unity에서는 `Assets/Scene/MultiScene1.unity`를 열고 Play하면 같은 접�
 
 씬 생성 코드는 `artifacts/BuildMultiEscapePrototype.cs`, 초기 배치 조정은 `artifacts/TuneMultiEscapePrototype.cs`에 보관했습니다. 생성기는 중복 배치를 막기 위해 이미 프로토타입이 있는 씬에서는 실행을 거부합니다. 현재 씬에서 다시 실행할 필요는 없습니다.
 
-LAN 검증: `artifacts/TestMultiEscapeLan.cs`는 에디터 호스트와 별도 Development Player 클라이언트 사이에서 실제 네트워크 연결, 역할 제한, 정답/타이머/HP, 물리 버튼 레이캐스트, 다이얼, 탈출, 위치/고개 복제, 재시작, 실패, 양쪽 연결 종료와 재접속을 확인합니다. Development Player에 `-escape-join 127.0.0.1 -escape-lan-probe <절대 경로>/artifacts/lan-client.json`을 전달한 뒤 Play 모드 에디터에서 `TestMultiEscapeLan.Run`을 실행합니다. `MultiEscapeLanProbe`는 명시적 테스트 인자가 있을 때만 작동하며 Release 빌드에서는 제외됩니다. 이전 `TestMultiEscapePrototype`은 네트워크 연결 전의 로컬 프로토타입용 테스트입니다.
+LAN 검증: `artifacts/TestMultiEscapeLan.cs`는 에디터 호스트와 별도 Development Player 클라이언트 사이에서 실제 네트워크 연결, 역할 제한, 정답/타이머/HP, 물리 버튼 레이캐스트, 다이얼, 탈출, 위치/고개 복제, 재시작, 실패, 양쪽 연결 종료와 재접속을 확인합니다. Development Player에 `-escape-join <방 코드> -escape-lan-probe <절대 경로>/artifacts/lan-client.json`을 전달합니다. 방 코드는 호스트에서 먼저 발급받습니다. Play 모드 에디터에서 `TestMultiEscapeLan.Run`을 실행합니다. `MultiEscapeLanProbe`는 명시적 테스트 인자가 있을 때만 작동하며 Release 빌드에서는 제외됩니다. 이전 `TestMultiEscapePrototype`은 네트워크 연결 전의 로컬 프로토타입용 테스트입니다.
 
 ## electric_chair 에셋 적용 (2026-10-23)
 

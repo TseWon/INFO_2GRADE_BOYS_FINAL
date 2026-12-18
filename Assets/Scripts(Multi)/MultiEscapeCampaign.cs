@@ -251,7 +251,7 @@ namespace FacilityEscape
                 if (game.Rules.Stage == EscapeStage.Ready)
                 {
                     root.Q<Label>("modalTitle").text = "연쇄살인마의 집";
-                    root.Q<Label>("modalBody").text = "01 전기의자: B가 벽의 단서를 읽고 A가 색상·기호를 조작합니다. 오답은 둘 다 -1 HP, 세 번 틀리면 감전사합니다.\n02 증거실: 3분 안에 증거 3개로 암호를 푸세요.\n03 추격전: A·B 전원을 복구하고 함께 철문을 여세요. 소음 장치로 추격을 늦추고 담장을 넘어 둘 다 탈출하세요.\n\nE / 클릭: 상호작용 · 마우스: 시점\nWASD: 이동 · Shift: 달리기 · Esc: 커서 해제\n같은 Wi-Fi에서 방 만들기 / 호스트 IPv4로 참가";
+                    root.Q<Label>("modalBody").text = "01 전기의자: B가 벽의 단서를 읽고 A가 색상·기호를 조작합니다. 오답은 둘 다 -1 HP, 세 번 틀리면 감전사합니다.\n02 증거실: 3분 안에 증거 3개로 암호를 푸세요.\n03 추격전: A·B 전원을 복구하고 함께 철문을 여세요. 소음 장치로 추격을 늦추고 담장을 넘어 둘 다 탈출하세요.\n\nE / 클릭: 상호작용 · 마우스: 시점\nWASD: 이동 · Shift: 달리기 · Esc: 커서 해제\n방 만들기 / 6자리 방 코드로 참가";
                     root.Q<Label>("statusLabel").text = "게임 시작 전 역할과 조작법을 확인하세요";
                 }
                 else if (game.Rules.Stage == EscapeStage.Failed)

@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using System.Net;
-using System.Net.NetworkInformation;
+
 using System.Net.Sockets;
 using System.Text;
 using Unity.Collections;
@@ -11,6 +11,56 @@ using UnityEngine;
 
 namespace FacilityEscape
 {
+    internal sealed class RoomDiscovery : IDisposable
+    {
+        private readonly UdpClient socket;
+        private readonly bool host;
+        private readonly byte[] query, reply;
+        private readonly IPEndPoint broadcast, loopback;
+        private double nextQuery;
+
+        public RoomDiscovery(bool host, string code, int port)
+        {
+            this.host = host;
+            query = Encoding.ASCII.GetBytes("Facility.Find.1/" + code);
+            reply = Encoding.ASCII.GetBytes("Facility.Here.1/" + code);
+            broadcast = new IPEndPoint(IPAddress.Broadcast, port);
+            loopback = new IPEndPoint(IPAddress.Loopback, port);
+            socket = new UdpClient(host ? port : 0);
+            try
+            {
+                socket.EnableBroadcast = !host;
+                socket.Client.Blocking = false;
+            }
+            catch { Dispose(); throw; }
+        }
+
+        public string Poll(double now)
+        {
+            if (!host && now >= nextQuery)
+            {
+                nextQuery = now + 0.6;
+                socket.Send(query, query.Length, loopback);
+                try { socket.Send(query, query.Length, broadcast); }
+                catch (SocketException e) when (e.SocketErrorCode == SocketError.NetworkUnreachable) { }
+            }
+
+            IPEndPoint sender = null;
+            // Limit work per frame even on a busy network.
+            for (int i = 0; i < 16 && socket.Available > 0; i++)
+            {
+                var bytes = socket.Receive(ref sender);
+                if (host && bytes.SequenceEqual(query))
+                    socket.Send(reply, reply.Length, sender);
+                else if (!host && sender.Port == broadcast.Port && bytes.SequenceEqual(reply))
+                    return sender.Address.ToString();
+            }
+            return null;
+        }
+
+        public void Dispose() => socket.Close();
+    }
+
     // Direct LAN connection. Both peers load MultiScene1; only the host simulates the puzzles.
     [DefaultExecutionOrder(-50), DisallowMultipleComponent]
     public sealed class MultiEscapeLanSession : MonoBehaviour
@@ -38,13 +88,13 @@ namespace FacilityEscape
         private bool hasRemotePose;
         public event Action Changed;
         public bool IsHost => manager != null && manager.IsHost && !stopping;
-        public bool IsBusy => manager != null;
+        public bool IsBusy => manager != null || discovery != null || online != null;
         public bool Connected => manager != null && !stopping && (manager.IsHost
             ? manager.ConnectedClientsIds.Count == 2 : manager.IsConnectedClient && receivedState);
         public bool CanStartRound => IsHost && Connected;
         public EscapeRole LocalRole { get; private set; } = EscapeRole.Blindfolded;
-        public string Status { get; private set; } = "Create a room, or enter your friend's host IP.";
-        public string LocalAddresses { get; private set; }
+        public string Status { get; private set; } = "Create a room, or enter a 6-digit room code.";
+
         public ushort Port => port;
 
         private void Awake()
@@ -55,30 +105,99 @@ namespace FacilityEscape
             game.onRoundStarted.AddListener(ResetRemotePose);
             savedBackground = Application.runInBackground;
             Application.runInBackground = true;
-            try
-            {
-                LocalAddresses = string.Join(" / ", NetworkInterface.GetAllNetworkInterfaces()
-                    .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-                    .SelectMany(n => n.GetIPProperties().UnicastAddresses)
-                    .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
-                    .Select(a => a.Address.ToString()).Distinct());
-            }
-            catch (NetworkInformationException) { LocalAddresses = "Check IPv4 in Windows Wi-Fi settings"; }
-            if (string.IsNullOrEmpty(LocalAddresses)) LocalAddresses = "No Wi-Fi IPv4 address found";
         }
 
-        public void Host() => Begin(true, "127.0.0.1");
-        private void ResetRemotePose() => hasRemotePose = false;
-        public void Join(string address)
+
+        private readonly bool lanOnly = Environment.GetCommandLineArgs().Contains("-escape-lan");
+        private InternetRoom online;
+
+        private void OpenOnline(string code)
         {
-            if (!IPAddress.TryParse(address.Trim(), out var ip) || ip.AddressFamily != AddressFamily.InterNetwork)
-            { Status = "Enter the host's IPv4 address, for example 192.168.0.10."; Changed?.Invoke(); return; }
-            Begin(false, ip.ToString());
+            try { online = new InternetRoom(code == null, port, code); }
+            catch (SocketException) { Leave("Could not open local network socket."); return; }
+            Status = code == null ? "Creating online room..." : "Joining online room " + code + "...";
+            Changed?.Invoke();
+        }
+
+        private void CloseOnline()
+        {
+            online?.Dispose();
+            online = null;
+        }
+
+        private RoomDiscovery discovery;
+        public string RoomCode { get; private set; }
+        private string Handshake => Protocol + "/" + RoomCode;
+
+        public void Host()
+        {
+            if (IsBusy || !Application.isPlaying) return;
+            if (!lanOnly) { OpenOnline(null); return; }
+            RoomCode = UnityEngine.Random.Range(100000, 1000000).ToString();
+            if (OpenDiscovery(true)) Begin(true, "127.0.0.1");
+        }
+
+        private void ResetRemotePose() => hasRemotePose = false;
+
+        public void Join(string code)
+        {
+            if (IsBusy || !Application.isPlaying) return;
+            code = code?.Trim();
+            if (code == null || code.Length != 6 || code.Any(c => c < '0' || c > '9'))
+            {
+                Status = "Enter the 6-digit room code.";
+                Changed?.Invoke();
+                return;
+            }
+            if (!lanOnly) { OpenOnline(code); return; }
+            RoomCode = code;
+            if (!OpenDiscovery(false)) return;
+            connectingSince = Time.realtimeSinceStartupAsDouble;
+            Status = "Searching for room " + code + "...";
+            Changed?.Invoke();
+        }
+
+        private bool OpenDiscovery(bool host)
+        {
+            try
+            {
+                discovery = new RoomDiscovery(host, RoomCode, port + 1);
+                return true;
+            }
+            catch (SocketException)
+            {
+                Leave("Room search unavailable. Check UDP port " + (port + 1) + ".");
+                return false;
+            }
+        }
+
+        private void CloseDiscovery()
+        {
+            discovery?.Dispose();
+            discovery = null;
+        }
+
+        private void UpdateDiscovery()
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (manager == null && now - connectingSince > 6)
+            {
+                Leave("Room not found. Check the code and Wi-Fi.");
+                return;
+            }
+            string address;
+            try { address = discovery.Poll(now); }
+            catch (SocketException e) when (e.SocketErrorCode == SocketError.ConnectionReset ||
+                                            e.SocketErrorCode == SocketError.WouldBlock) { return; }
+            catch (SocketException) { Leave("Room search failed. Check Wi-Fi and firewall."); return; }
+            if (address == null) return;
+            CloseDiscovery();
+            Begin(false, address);
         }
 
         private void Begin(bool host, string address)
         {
-            if (IsBusy || !Application.isPlaying) return;
+            if (manager != null || !Application.isPlaying) return;
             LocalRole = host ? EscapeRole.Blindfolded : EscapeRole.Observer;
             receivedState = hasRemotePose = false;
             peerId = ulong.MaxValue;
@@ -86,17 +205,18 @@ namespace FacilityEscape
             var networkRoot = new GameObject("Facility_LAN_Runtime");
             manager = networkRoot.AddComponent<NetworkManager>();
             var transport = networkRoot.AddComponent<UnityTransport>();
-            transport.SetConnectionData(address, port, "0.0.0.0");
+            transport.SetConnectionData(address, online != null && !host ? online.Port : port,
+                online == null ? "0.0.0.0" : "127.0.0.1");
             manager.NetworkConfig = new NetworkConfig {
                 NetworkTransport = transport, EnableSceneManagement = false,
                 ConnectionApproval = true, ForceSamePrefabs = false, ProtocolVersion = 6,
-                ConnectionData = Encoding.UTF8.GetBytes(Protocol), TickRate = 20
+                ConnectionData = Encoding.UTF8.GetBytes(Handshake), TickRate = 20
             };
             manager.ConnectionApprovalCallback = Approve;
             manager.OnClientConnectedCallback += OnConnected;
             manager.OnClientDisconnectCallback += OnDisconnected;
             manager.OnTransportFailure += TransportFailed;
-            Status = host ? "Waiting for B. Host IP: " + LocalAddresses : "Connecting to " + address + "...";
+            Status = host ? "Room code: " + RoomCode + "  /  Waiting for B" : "Connecting to room " + RoomCode + "...";
             connectingSince = Time.realtimeSinceStartupAsDouble;
             bool started = host ? manager.StartHost() : manager.StartClient();
             if (!started) { Leave("Could not open the connection. Check port 7777 and try again."); return; }
@@ -109,7 +229,7 @@ namespace FacilityEscape
 
         private void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
-            bool matching = Encoding.UTF8.GetString(request.Payload) == Protocol;
+            bool matching = Encoding.UTF8.GetString(request.Payload) == Handshake;
             bool hostSelf = request.ClientNetworkId == NetworkManager.ServerClientId;
             response.Approved = matching && (hostSelf || peerId == ulong.MaxValue) && game.Rules.Stage == EscapeStage.Ready;
             if (response.Approved && !hostSelf) peerId = request.ClientNetworkId;
@@ -121,7 +241,10 @@ namespace FacilityEscape
         private void OnConnected(ulong id)
         {
             if (manager.IsHost && manager.ConnectedClientsIds.Count == 2)
+            {
+                CloseDiscovery();
                 Status = "A + B connected. Host can start the round.";
+            }
             else if (!manager.IsHost) Status = "Connected. Waiting for the host to start.";
             nextSend = 0;
             Changed?.Invoke();
@@ -137,11 +260,14 @@ namespace FacilityEscape
                 ? reason : "Connection lost. Both players return to the lobby. Create or join again.");
         }
 
-        private void TransportFailed() => Leave("Network connection failed. Check Wi-Fi, host IP and firewall access.");
+        private void TransportFailed() => Leave("Network connection failed. Check network, room code and firewall access.");
         public void Leave() => Leave("Left the room. Create a new room or join your friend.");
         private void Leave(string message)
         {
             if (stopping) return;
+            CloseDiscovery();
+            CloseOnline();
+            RoomCode = null;
             Status = message;
             stopping = manager != null;
             receivedState = hasRemotePose = false;
@@ -152,6 +278,16 @@ namespace FacilityEscape
 
         private void Update()
         {
+            if (online != null)
+            {
+                if (online.Error != null) { Leave(online.Error); return; }
+                if (manager == null && online.Code != null)
+                {
+                    RoomCode = online.Code;
+                    Begin(online.Host, "127.0.0.1");
+                }
+            }
+            if (discovery != null) UpdateDiscovery();
             if (manager == null) return;
             if (stopping)
             {
@@ -165,7 +301,7 @@ namespace FacilityEscape
                 return;
             }
             if (!manager.IsHost && !Connected && Time.realtimeSinceStartupAsDouble - connectingSince > 12)
-                Leave("Connection timed out. Check the host IP, same Wi-Fi, and Windows private-network firewall access.");
+                Leave("Connection timed out. Check the room code, network and firewall.");
         }
 
         private void LateUpdate()
@@ -296,6 +432,8 @@ namespace FacilityEscape
 
         private void OnDestroy()
         {
+            CloseOnline();
+            CloseDiscovery();
             stopping = true;
             if (manager != null) { manager.Shutdown(); Destroy(manager.gameObject); }
             if (game != null && game.Lan == this) game.Lan = null;

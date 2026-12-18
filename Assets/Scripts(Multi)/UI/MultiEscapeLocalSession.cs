@@ -276,7 +276,7 @@ namespace FacilityEscape
                 if (rules.Stage == EscapeStage.Ready)
                 {
                     modalTitle.text = "TWO-PLAYER LAN";
-                    modalBody.text = "Same Wi-Fi: host as A, join as B using the host's IPv4.\nA wears a blindfold and hears B. B wears earplugs: speak into your headset to guide A, but you cannot hear A.\nVoice starts when both players connect.";
+                    modalBody.text = "Host as A, join as B with A's 6-digit room code.\nA wears a blindfold and hears B. B wears earplugs: speak into your headset to guide A, but you cannot hear A.\nVoice starts when both players connect.";
                     statusLabel.text = lan.Connected ? "TWO PLAYERS CONNECTED / READY" : "WAITING FOR TWO PLAYERS";
                     if (MouseCaptured) SetMouseCaptured(false);
                 }
