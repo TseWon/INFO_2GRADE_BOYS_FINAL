@@ -14,6 +14,36 @@ namespace HollowCreek
         float smoothedSpeed;
         bool hasSample;
         bool attackArmed = true;
+        AnimatorOverrideController festivalController;
+
+        void ApplyFestivalMotion()
+        {
+            var source = animator.runtimeAnimatorController;
+            if (!source || source.name != "ProjectNullMonster" ||
+                !gameObject.scene.path.StartsWith("Assets/Scene/SoloScene")) return;
+            festivalController = new AnimatorOverrideController(source);
+            foreach (var clip in source.animationClips)
+            {
+                if (clip.name != "Run" && clip.name != "VentCrawl" && clip.name != "Stagger") continue;
+                var replacement = Resources.Load<AnimationClip>("D9/Null" + clip.name);
+                if (replacement) festivalController[clip] = replacement;
+            }
+            animator.runtimeAnimatorController = festivalController;
+            var skin = Resources.Load<Mesh>("D9/NullSkin");
+            if (!skin) return;
+            foreach (var renderer in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var original = renderer.sharedMesh;
+                if (original && original.name == "output" && original.vertexCount == skin.vertexCount &&
+                    original.bindposes.Length == skin.bindposes.Length)
+                    renderer.sharedMesh = skin;
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (festivalController) Destroy(festivalController);
+        }
 
         static readonly int Speed = Animator.StringToHash("Speed");
         static readonly int IsVent = Animator.StringToHash("IsVent");
@@ -29,6 +59,7 @@ namespace HollowCreek
             hasSample = true;
             if (animator != null)
             {
+                ApplyFestivalMotion();
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 animator.updateMode = AnimatorUpdateMode.Normal;

@@ -16,6 +16,9 @@ namespace HollowCreek
         void Start()
         {
             original = System.Array.ConvertAll(practicalLights ?? new Light[0], x => x ? x.color : Color.white);
+            for (int i=0;i<original.Length;i++)
+                if (campaign.sceneNumber>1 && original[i].r <= original[i].g*1.15f)
+                    original[i]=Color.Lerp(original[i],new Color(.54f,.84f,.87f),.32f);
             staticNoise = Make("Receiver", 6, 1, false);
             alarm = Make("Containment", 7, 2, true);
             ambience = Make("Facility ventilation", 0, 4, true);
@@ -40,7 +43,8 @@ namespace HollowCreek
                 float wave;
                 switch (kind) {
                     case 6: wave = noise * .18f + filtered * .4f; break;
-                    case 7: wave = Mathf.Sin(t * 2 * Mathf.PI * 440) * Mathf.Max(0, Mathf.Sin(t * Mathf.PI * 2)) * .23f; break;
+                    case 7: wave = Mathf.Sin(t * 2 * Mathf.PI * (t<1 ? 392 : 494)) * Mathf.Max(0, Mathf.Sin(t * Mathf.PI * 2)) * .23f; break;
+                    case 5: wave = noise*.32f*Mathf.Exp(-t*90) + Mathf.Sin(t*2*Mathf.PI*730)*.34f*Mathf.Exp(-t*20); break;
                     case 0: wave = filtered * .5f + Mathf.Sin(t * 2 * Mathf.PI * 47) * .13f; break;
                     case 1:
                         float pitch = 440 * Mathf.Pow(2, (notes[(int)(t / .75f) % notes.Length] - 69) / 12f);
@@ -65,7 +69,7 @@ namespace HollowCreek
             if (paused) { alarm.Pause(); staticNoise.Pause(); ambience.Pause(); musicBox.Pause(); threat.Pause(); return; }
             alarm.UnPause(); staticNoise.UnPause(); ambience.UnPause(); musicBox.UnPause(); threat.UnPause();
             bool chasing = campaign.Rules.stage == Stage.Chase || campaign.Rules.stage == Stage.Vent;
-            alarm.volume = chasing ? .22f : 0;
+            alarm.volume = Mathf.MoveTowards(alarm.volume, chasing ? (campaign.Rules.stage==Stage.Vent ? .09f : .22f) : 0, Time.deltaTime*.55f);
             threat.volume = chasing ? Mathf.Lerp(.38f, .025f, Mathf.Clamp01(campaign.PursuerDistance / 28)) : 0;
             if (campaign.monster != null) threat.transform.position = campaign.monster.position + Vector3.up;
             threat.spatialBlend = 1; threat.minDistance = 2; threat.maxDistance = 35;

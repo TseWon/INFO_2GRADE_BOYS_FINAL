@@ -29,6 +29,10 @@ Button:focus { border-color: rgb(241, 211, 144); }
 .tile { width: 98px; height: 98px; min-width: 98px; min-height: 98px; flex-shrink: 0; margin: 1px; padding: 0; border-width: 1px; border-color: rgb(37, 55, 59); }
 .tile.movable { border-width: 2px; border-color: rgb(176, 224, 205); }
 .tile.empty { background-color: rgb(3, 8, 11); border-color: rgb(18, 31, 35); }
+.index-tag { position: absolute; left: 4px; top: 4px; width: 25px; height: 25px; background-color: rgb(15,30,39); color: white; font-size: 16px; -unity-font-style: bold; -unity-text-align: middle-center; border-radius: 4px; border-width: 1px; border-color: rgb(208,211,191); }
+.index-tag.located { background-color: rgb(12,91,67); border-color: rgb(137,255,190); }
+.tile-board.unlocked { border-color: rgb(103,255,171); background-color: rgb(22,102,71); }
+.tile.movable:hover { border-color: rgb(255,208,106); }
 .segment-row { flex-direction: row; align-items: center; justify-content: center; margin: 14px 0; }
 .seven-segment { width: 54px; height: 86px; background-color: rgb(4, 12, 13); }
 .segment { position: absolute; background-color: rgb(17, 33, 32); }

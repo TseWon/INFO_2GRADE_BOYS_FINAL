@@ -146,12 +146,19 @@ namespace HollowCreek
         }
         public void Sliding(SlidingPuzzle puzzle, Action solved)
         {
-            Open("연구실 문 · 성조기 복원", "빈칸과 상하좌우로 맞닿은 조각을 눌러 성조기를 완성하세요.\n완성했을 때 빈칸은 오른쪽 아래에 위치합니다.");
+            Open("B2   /   04     기록실 보안 잠금", "빈칸 옆 조각을 눌러 왼쪽 도안과 같은 순서로 맞추세요.\n초록 번호는 제자리입니다. 오른쪽 아래는 비워 두세요.");
             var row = Element(content, "puzzle-row");
             var referencePanel = Element(row, "flag-reference-panel");
             Label(referencePanel, "완성 모습", "puzzle-caption");
             var reference = new UnityEngine.UIElements.Image { image = flagPreview, scaleMode = ScaleMode.ScaleToFit }; reference.AddToClassList("flag-reference"); referencePanel.Add(reference);
             var board = Element(row, "tile-board");
+            var badges = new Label[9];
+            bool moving = false;
+            for (int n=0;n<9;n++) {
+                var tag = Label(reference,n==8?"–":(n+1).ToString(),"index-tag");
+                tag.style.left = 4+74*(n%3);
+                tag.style.top = 4+74*(n/3);
+            }
             var tileRows = new VisualElement[3];
             for (int r = 0; r < tileRows.Length; r++) tileRows[r] = Element(board, "tile-board-row");
             var buttons = new Button[9];
@@ -160,6 +167,9 @@ namespace HollowCreek
                     int value = puzzle.Tiles[j]; var b = buttons[j]; b.text = "";
                     b.style.backgroundImage = value == 0 || flagTiles == null || flagTiles.Length < value ? StyleKeyword.None : new StyleBackground(flagTiles[value - 1]);
                     b.EnableInClassList("empty", value == 0);
+                    badges[j].text = value.ToString();
+                    badges[j].style.display = value==0 ? DisplayStyle.None : DisplayStyle.Flex;
+                    badges[j].EnableInClassList("located",value==j+1);
                     b.EnableInClassList("movable", puzzle.CanMove(j));
                     b.tooltip = value == 0 ? "빈칸" : puzzle.CanMove(j) ? "이동 가능한 조각" : "성조기 조각";
                 }
@@ -168,10 +178,34 @@ namespace HollowCreek
             for (int i = 0; i < 9; i++) {
                 int slot = i;
                 buttons[i] = Button(tileRows[i / 3], "", () => {
+                    if (moving) return;
+                    int gap = Array.IndexOf(puzzle.Tiles,0);
                     if (!puzzle.Move(slot)) { feedback.text = "빈칸과 상하좌우로 맞닿은 조각만 움직일 수 있습니다."; campaign.AudioCue(false); return; }
-                    refresh(); campaign.AudioCue(true);
-                    if (SlidingPuzzle.IsSolved(puzzle.Tiles)) { Close(); solved(); }
+                    moving = true;
+                    var piece = buttons[slot];
+                    buttons[gap].style.visibility = Visibility.Hidden;
+                    var offset = buttons[gap].worldBound.position-piece.worldBound.position;
+                    float start = Time.unscaledTime;
+                    campaign.AudioCue(true);
+                    bool done = SlidingPuzzle.IsSolved(puzzle.Tiles);
+                    if (done) canClose = false;
+                    IVisualElementScheduledItem tick = null;
+                    tick = board.schedule.Execute(() => {
+                        float t = Mathf.Clamp01((Time.unscaledTime-start)/.14f);
+                        Vector2 delta = offset*Mathf.SmoothStep(0,1,t);
+                        piece.style.translate = new Translate(delta.x,delta.y);
+                        if (t<1) return;
+                        tick.Pause();
+                        buttons[gap].style.visibility = Visibility.Visible;
+                        piece.style.translate = new Translate(0,0);
+                        refresh();
+                        if (!done) { moving=false; return; }
+                        board.AddToClassList("unlocked");
+                        feedback.text = "●   잠금 해제   /   무전 전원 복구";
+                        board.schedule.Execute(() => { canClose=true; Close(); solved(); }).StartingIn(550);
+                    }).Every(12);
                 }); buttons[i].AddToClassList("tile");
+                badges[i] = Label(buttons[i],"","index-tag");
             }
             refresh(); Button(actions, "나중에 풀기", Close);
         }
