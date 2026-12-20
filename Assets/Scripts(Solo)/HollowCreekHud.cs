@@ -31,18 +31,18 @@ namespace HollowCreek
             font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 22);
             root.style.unityFontDefinition = FontDefinition.FromFont(font);
             var top = Element(root, "mission");
-            chapter = Label(top, "HOLLOW CREEK / PROJECT NULL", "eyebrow");
+            chapter = Label(top, "SIGNAL : ZERO RESEARCH COMPLEX", "eyebrow");
             objective = Label(top, "", "objective");
             Label(root, "+", "reticle");
             prompt = Label(root, "", "prompt");
             subtitle = Label(root, "", "subtitle");
-            Label(root, "WASD 이동   SHIFT 달리기   SPACE 점프   E 상호작용   J 기록   ESC 일시정지", "controls");
+            if (PlayerPrefs.GetInt("HC.Help",1)!=0) Label(root, "WASD 이동   SHIFT 달리기   SPACE 점프   E 상호작용   J 기록   ESC 일시정지", "controls");
             qteBox = Element(root, "qte-box"); qte = Label(qteBox, "X  손을 잡으세요!", "qte");
             qteTimer = new ProgressBar { lowValue = 0, highValue = 1 }; qteBox.Add(qteTimer); qteBox.style.display = DisplayStyle.None;
             flash = Element(root, "flash"); flash.pickingMode = PickingMode.Ignore;
             modal = Element(root, "modal");
             card = Element(modal, "card");
-            Label(card, "HOLLOW CREEK RESEARCH COMPLEX", "eyebrow");
+            Label(card, "SIGNAL : ZERO RESEARCH COMPLEX", "eyebrow");
             title = Label(card, "", "title");
             body = Label(card, "", "body");
             content = Element(card, "content");
@@ -58,7 +58,7 @@ namespace HollowCreek
         { var b = new Button(clicked) { text = text }; parent.Add(b); return b; }
         void Open(string heading, string text, bool closeable = true)
         {
-            dismiss = null; canClose = closeable;
+            body.RemoveFromClassList("manuscript"); dismiss = null; canClose = closeable;
             title.text = heading; body.text = text; feedback.text = "";
             content.Clear(); actions.Clear(); modal.style.display = DisplayStyle.Flex;
             Capture(false);
@@ -78,12 +78,12 @@ namespace HollowCreek
             if (campaign != null && campaign.player != null) campaign.player.InputBlocked = !locked || campaign.Busy;
         }
         public void Document(string heading, string text)
-        { Open(heading, text); campaign.Speak(text); Button(actions, "닫기 · ESC", Close); }
+        { Open(heading, text); body.AddToClassList("manuscript"); campaign.Speak(text); Button(actions, "닫기 · ESC", Close); }
         public void ResearchDocument(string heading, string metadata, string[] pages)
         {
             var safePages = pages != null && pages.Length > 0 ? pages : new[] { "문서 내용이 훼손되어 판독할 수 없습니다." };
             int page = 0;
-            Open(heading, safePages[0]);
+            Open(heading, safePages[0]); body.AddToClassList("manuscript");
             Button previous = null;
             Button next = null;
             Action refresh = () =>
@@ -112,7 +112,7 @@ namespace HollowCreek
         }
         public void Welcome(Action newGame, Action resume)
         {
-            Open("12월 24일 · 실종자 수색", "폐쇄 시설에 단독 진입한다.\n우리가 찾는 실종자 N은 아직 이곳에 있다.\n\n헤드폰을 착용하고 트럭 옆 서류를 조사하세요.", false);
+            Open("12월 24일 · 실종자 수색", "1980년대, 1953년에 폐쇄된 연구소에 단독 진입한다.\n우리가 찾는 실종자 N은 아직 이곳에 있다.\n\n헤드폰을 착용하고 트럭 옆 서류를 조사하세요.", false);
             Button(actions, "수색 시작", () => { canClose = true; Close(); newGame(); });
             if (HollowCreekSession.HasSave) Button(actions, "체크포인트 계속", resume);
         }
@@ -220,7 +220,7 @@ namespace HollowCreek
         public void Journal(HollowCreekRules rules)
         {
             Open("수색 기록", "확보한 문서는 언제든 다시 읽을 수 있습니다.");
-            if (rules.profileRead) Button(content, "연구자 프로필", () => Document("연구자 프로필", HollowCreekCampaign.Profile));
+            body.AddToClassList("manuscript"); if (rules.profileRead) Button(content, "연구자 프로필", () => Document("연구자 프로필", HollowCreekCampaign.Profile));
             for (int i = 0; i < 4; i++) {
                 int note = i;
                 if (rules.HasNote(i)) Button(content, "연구일지 " + (i + 1), () => Document("연구일지 " + (note + 1), HollowCreekCampaign.Notes[note]));
@@ -240,7 +240,7 @@ namespace HollowCreek
         public void EndScreen(bool escaped, Action retry, Action home)
         {
             Open(escaped ? "단 한 명의 생존자" : "수색 신호 소실", escaped ?
-                "지반이 내려앉고 HOLLOW CREEK가 눈 아래로 사라졌다.\n\n회수한 PROJECT NULL 기록은 기밀로 봉인됐다.\n연구원 N의 생사는 끝내 확인되지 않았다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— PROJECT NULL / END —" :
+                "지반이 내려앉고 연구시설이 눈 아래로 사라졌다.\n\n회수한 PROJECT NULL 기록은 기밀로 봉인됐다.\n연구원 N의 생사는 끝내 확인되지 않았다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— SIGNAL : ZERO RESEARCH COMPLEX / END —" :
                 "N에게 붙잡혔습니다.\nSHIFT로 달리고 SPACE로 장애물을 넘으세요.\n닫힌 방에서는 환풍구를 찾아야 합니다.", false);
             if (!escaped) Button(actions, "체크포인트 재시작", retry);
             Button(actions, "연구소 앞으로", home);
@@ -267,3 +267,4 @@ namespace HollowCreek
         void OnDestroy() { if (paused) Time.timeScale = 1; if (font != null) Destroy(font); }
     }
 }
+

@@ -39,3 +39,41 @@ Button:focus { border-color: rgb(241, 211, 144); }
 .segment.segment-on { background-color: rgb(122, 230, 184); }
 .segment-arrow { margin: 0 16px; color: rgb(154, 175, 170); font-size: 24px; }
 .segment-question { color: rgb(240, 212, 154); font-size: 50px; }
+
+/* Hollow Creek field panels */
+.header, .footer, .card, .mission, .controls, .subtitle, .prompt, .qte-box {
+    background-color: rgba(26, 25, 24, 0.87);
+    border-width: 1px;
+    border-color: rgba(173, 150, 120, 0.84);
+    border-top-color: rgb(202, 179, 150);
+    border-radius: 3px;
+    color: rgb(244, 235, 216);
+}
+.mission, .header, .prompt { border-left-width: 4px; border-left-color: rgb(171, 67, 49); }
+.eyebrow { color: rgb(223, 189, 147); }
+.card { background-color: rgba(23, 23, 22, 0.97); border-width: 3px; }
+.title { border-bottom-width: 1px; border-bottom-color: rgb(128, 87, 67); padding-bottom: 8px; }
+Button, .control {
+    background-color: rgb(53, 49, 45);
+    border-color: rgb(133, 117, 98);
+    color: rgb(244, 235, 219);
+    border-radius: 2px;
+}
+Button:hover, Button:focus, .control:hover {
+    background-color: rgb(93, 35, 31);
+    border-color: rgb(205, 145, 110);
+}
+.objective, .title, .prompt, .subtitle, .body, .feedback, .controls, .eyebrow, .actions Button, .content Button {
+    -unity-font-definition: url("../../Meshy/Main_Font.ttf");
+}
+.body.manuscript {
+    -unity-font-definition: url("../../Meshy/Journal_font.ttf");
+    color: rgb(51, 37, 28);
+    background-color: rgb(220, 204, 172);
+    padding: 14px 18px;
+    border-width: 1px;
+    border-color: rgb(150, 123, 83);
+    font-size: 21px;
+}
+.controls { font-size: 15px; background-color: rgba(34, 30, 27, 0.78); }
+.subtitle { left: 20%; right: 20%; border-left-width: 0; border-right-width: 0; }

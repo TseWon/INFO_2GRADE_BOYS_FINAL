@@ -8,3 +8,5 @@ Assets/Blender/LabPropsBatch03/**/*.blend filter=lfs diff=lfs merge=lfs -text
 Assets/Blender/LabPropsBatch04/**/*.blend filter=lfs diff=lfs merge=lfs -text
 Assets/Meshy/LabPropsBatch02/**/*.fbx filter=lfs diff=lfs merge=lfs -text
 Assets/Meshy/LabPropsBatch02/**/*.glb filter=lfs diff=lfs merge=lfs -text
+meshy_output/Review71/ApprovedReview.blend filter=lfs diff=lfs merge=lfs -text
+meshy_output/Review71/Pair.glb filter=lfs diff=lfs merge=lfs -text

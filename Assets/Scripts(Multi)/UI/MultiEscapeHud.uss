@@ -112,3 +112,28 @@
 }
 .campaign-stamina { position: absolute; right: 26px; bottom: 170px; color: rgb(192, 221, 220); font-size: 16px; }
 .campaign-overlay { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+
+/* Hollow Creek field panels */
+.header, .footer, .card, .mission, .controls, .subtitle, .prompt, .qte-box {
+    background-color: rgba(26, 25, 24, 0.87);
+    border-width: 1px;
+    border-color: rgba(173, 150, 120, 0.84);
+    border-top-color: rgb(202, 179, 150);
+    border-radius: 3px;
+    color: rgb(244, 235, 216);
+}
+.mission, .header, .prompt { border-left-width: 4px; border-left-color: rgb(171, 67, 49); }
+.eyebrow { color: rgb(223, 189, 147); }
+.card { background-color: rgba(23, 23, 22, 0.97); border-width: 3px; }
+.title { border-bottom-width: 1px; border-bottom-color: rgb(128, 87, 67); padding-bottom: 8px; }
+Button, .control {
+    background-color: rgb(53, 49, 45);
+    border-color: rgb(133, 117, 98);
+    color: rgb(244, 235, 219);
+    border-radius: 2px;
+}
+Button:hover, Button:focus, .control:hover {
+    background-color: rgb(93, 35, 31);
+    border-color: rgb(205, 145, 110);
+}
+.title, .status, .role, .body, .control, .hint { -unity-font-definition: url("../../Meshy/Main_Font.ttf"); }

@@ -32,7 +32,7 @@ namespace HollowCreek
         bool loading, deathShown, ventReady;
         Vector3 monsterRestScale;
         string lastObjective;
-        public const string Profile = "극비 임무 서류 / 12월 24일\n\n단독으로 시설에 진입해 연구원 N의 행방을 확인하고 PROJECT NULL 기록을 회수하라.\n\n연구자 N · 약리 및 행동 연구부\n시설 창설년도 1953년\n정문 암호는 창설 연도 네 자리.\n\nJ 기록 열람 · F 장비 교체 · Shift 달리기 · Space 점프";
+        public const string Profile = "극비 임무 서류 / 12월 24일\n\n단독으로 시설에 진입해 연구원 N의 행방을 확인하고 PROJECT NULL 기록을 회수하라.\n\n연구자 N · 약리 및 행동 연구부\n시설 폐쇄 연도 1953년\n정문 암호는 폐쇄 연도 네 자리.\n\nJ 기록 열람 · F 장비 교체 · Shift 달리기 · Space 점프";
         public static readonly string[] Notes = {
             "실험 기록 01 / 피험자 N\n\n신종 약물 투약 후 극심한 폭력성이 나타났다. 여러 명이 붙잡아 겨우 진정시켰으나, 의식을 잃은 뒤에도 근육 경련은 계속됐다.\n\n피험자 명부에서 연구원 N의 서명을 확인했다. 자원 동의서의 날짜는 실종 이틀 뒤였다.",
             "실험 기록 02 / 광과민 반응\n\n새로운 조합을 투약하자 N은 빛을 피하기 시작했다. 항상 어두운 구석에 웅크리고 음식과 물을 거부한다.\n\n강한 빛은 짧은 지연만 유발한다. 격리 장벽을 대신할 수 없다.",
@@ -220,7 +220,7 @@ namespace HollowCreek
                 case Interaction.Entrance:
                     if (Rules.stage == Stage.Entrance) LoadLaboratory();
                     else if (!Rules.profileRead) Say("트럭 옆 임무 서류를 먼저 읽으세요.");
-                    else hud.Keypad("연구소 출입 인증", "힌트: 연구자 프로필에 기록된 시설 창설년도.\n프로필은 J 키로 다시 읽을 수 있습니다.", true, Rules.UnlockEntrance);
+                    else hud.Keypad("연구소 출입 인증", "힌트: 연구자 프로필에 기록된 시설 폐쇄 연도.\n프로필은 J 키로 다시 읽을 수 있습니다.", true, Rules.UnlockEntrance);
                     break;
                 case Interaction.Lift: StartCoroutine(LiftSequence()); break;
                 case Interaction.Acrostic: hud.Keypad("잠긴 정비실 · 벽면 서약", Acrostic, false, Rules.OpenPassage); break;
@@ -419,7 +419,7 @@ namespace HollowCreek
         {
             Busy = true; player.InputBlocked = true;
             hud.SetCinematicHidden(true);
-            Say("1953년 12월 24일 · 단독 조사 임무\nE 조사 · J 기록 · F 장비 교체 · Shift 달리기 · Space 점프", 10);
+            Say("1980년대 12월 24일 · 단독 조사 임무\nE 조사 · J 기록 · F 장비 교체 · Shift 달리기 · Space 점프", 10);
             if (openingCinematic != null) yield return openingCinematic.Play();
             hud.SetCinematicHidden(false);
             Busy = false; hud.Capture(true);
@@ -475,7 +475,7 @@ namespace HollowCreek
                 case Stage.Chase: text = "도망쳐! · SHIFT 달리기 / SPACE 장애물 넘기 / 끝의 문 잠그기"; break;
                 case Stage.Sealed: text = "비상구 붕괴 · 환풍구를 찾아 E로 진입"; break;
                 case Stage.Vent: text = "환풍구 탈출 · 출구의 빛을 따라 이동"; break;
-                case Stage.Ending: text = "HOLLOW CREEK · 지반 붕괴"; break;
+                case Stage.Ending: text = "SIGNAL : ZERO · 지반 붕괴"; break;
                 default: text = "수색 신호 소실"; break;
             }
             if (text == lastObjective) return;

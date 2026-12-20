@@ -35,7 +35,7 @@ public class SnowFirstPerson : MonoBehaviour
             foreach (var r in visual.GetComponentsInChildren<Renderer>())
                 r.forceRenderingOff = !thirdPerson;
     }
-    void Start() { if (!InputBlocked) SetCapture(true); }
+    void Start() { mouseSensitivity *= PlayerPrefs.GetFloat("HC.Look", 1f); if (!InputBlocked) SetCapture(true); }
     void SetCapture(bool locked)
     {
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
@@ -127,3 +127,4 @@ public class SnowFirstPerson : MonoBehaviour
     }
     void OnDisable() { SetCapture(false); }
 }
+

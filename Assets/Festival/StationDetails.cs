@@ -47,8 +47,9 @@ namespace HollowCreek
                 sign.transform.position=new Vector3(0,4.1f,-80.66f);
                 sign.anchor=TextAnchor.MiddleCenter;
                 sign.fontSize=72;
+                sign.gameObject.AddComponent<SignSight>();
                 sign.characterSize=.041f;
-                sign.text="HOLLOW  CREEK    /    RESTRICTED";
+                sign.text="SIGNAL : ZERO    /    RESTRICTED";
                 for(int i=-1;i<=1;i+=2){
                     Part(new Vector3(i*5.24f,2.1f,-80),new Vector3(.23f,4.2f,.36f),steel);
                     Part(new Vector3(i*5.24f,1.28f,-80.19f),new Vector3(.24f,.43f,.04f),ivory);
@@ -56,14 +57,14 @@ namespace HollowCreek
                 Part(new Vector3(1.5f,2.95f,-61.45f),new Vector3(1.55f,.11f,1.1f),steel);
             }
             if(scene.name=="SoloScene2"){
-                Part(new Vector3(0,2.64f,-18.4f),new Vector3(3.3f,.16f,.33f),steel);
-                Part(new Vector3(0,2.51f,-18.4f),new Vector3(2,.08f,.3f),ivory);
+                Part(new Vector3(0,2.81f,-18.4f),new Vector3(3.3f,.16f,.33f),steel);
+                Part(new Vector3(0,2.68f,-18.4f),new Vector3(2,.08f,.3f),ivory);
             }
             if(scene.name=="SoloScene4"){
                 // Archive folders on the prison route desks, away from the central cage.
                 foreach(float x in new[]{104f,84f,62f}){
-                    Part(new Vector3(x-.55f,.88f,x==62?0:2),new Vector3(.32f,.035f,.4f),oxide,12);
-                    Part(new Vector3(x-.53f,.903f,x==62?0:2),new Vector3(.28f,.009f,.36f),ivory,-7);
+                    Part(new Vector3(x-.55f,.8775f,x==62?0:2),new Vector3(.32f,.035f,.4f),oxide,12);
+                    Part(new Vector3(x-.53f,.8995f,x==62?0:2),new Vector3(.28f,.009f,.36f),ivory,-7);
                 }
             }
             if(scene.name=="SoloScene5"){

@@ -8,7 +8,9 @@ namespace HollowCreek
     {
         SnowFirstPerson player;
         Camera view;
-        Transform root, left, right;
+        Transform root;
+        Transform[] joints;
+        Quaternion[] rest;
         GameObject field, torch;
         Light beam;
         float phase, speed, swap;
@@ -58,16 +60,32 @@ namespace HollowCreek
             view.cullingMask=1<<Layer;cam.cullingMask &= ~(1<<Layer);
             view.nearClipPlane=.012f;view.farClipPlane=3;view.fieldOfView=57;view.useOcclusionCulling=false;
             root=Child("Viewmodel",t);
-            left=Arm("Left");right=Arm("Right");
-            field=Instantiate(Resources.Load<GameObject>("D9/Field"),root);
+            var arms=ReviewedProps.Create("Hands",root);
+            var skin=arms.GetComponentInChildren<SkinnedMeshRenderer>();
+            joints=skin.bones;
+            var holder=Child("Arm pose",root);
+            arms.transform.SetParent(holder,false);
+            holder.localRotation=Quaternion.Euler(-65,0,0);
+            holder.localScale=Vector3.one*1.45f;
+            holder.localPosition=new Vector3(.035f,-.245f,.41f);
+            // The imported armature uses mirrored side suffixes in camera space.
+            foreach(var bone in joints){
+                if(!bone.name.StartsWith("Forearm"))continue;
+                var palm=System.Array.Find(bone.GetComponentsInChildren<Transform>(),t0=>t0.name.StartsWith("Palm"));
+                if(!palm)continue;
+                bool left=bone.name.EndsWith(".R");
+                bone.RotateAround(palm.position,root.forward,left?52f:-42f);
+                bone.RotateAround(palm.position,root.up,left?18f:-8f);
+                var target=left?new Vector3(.018f,-.19f,.555f):new Vector3(.129f,-.205f,.36f);
+                bone.position+=root.TransformPoint(target)-palm.position;
+            }
+            skin.updateWhenOffscreen=true;
+            rest=System.Array.ConvertAll(joints,b=>b.localRotation);
+            field=ReviewedProps.Create("Carbine",root);
             var renderer=field.GetComponentInChildren<MeshRenderer>();
-            var paint=new Material(Resources.Load<Material>("D9/Sleeve"));
-            paint.mainTexture=Resources.Load<Texture2D>("D9/Patina");paint.color=Color.white;
-            renderer.sharedMaterial=paint;
             var pivot=Child("Field pivot",root);
             field.transform.SetParent(pivot,false);
-            // Reverse the imported prop around its vertical axis before centering it.
-            field.transform.localRotation=Quaternion.Euler(0,72f+180f,0)*field.transform.localRotation;
+            field.transform.localRotation=Quaternion.Euler(4,-100,0)*field.transform.localRotation;
             field.transform.localScale*=.68f/renderer.GetComponent<MeshFilter>().sharedMesh.bounds.size.magnitude/
                 Mathf.Max(.0001f,field.transform.lossyScale.x);
             field.transform.position+=pivot.position-renderer.bounds.center;
@@ -114,10 +132,14 @@ namespace HollowCreek
             phase+=Time.deltaTime*(1.9f+speed*9);
             root.localPosition=new Vector3(.012f*speed*Mathf.Sin(phase),-.42f*Mathf.SmoothStep(0,1,swap)+(.002f+.008f*speed)*Mathf.Sin(phase*2),0);
             root.localRotation=Quaternion.Euler(5*speed+swap*18,0,1.7f*speed*Mathf.Sin(phase));
-            right.localPosition=shown?new Vector3(.133f,-.17f,.255f):new Vector3(.16f,-.205f,.27f);
-            left.localPosition=shown?new Vector3(-.16f,-.25f,.31f):new Vector3(-.085f,-.215f,.43f);
-            left.localRotation=Quaternion.Euler(74,23,-85);
-            right.localRotation=Quaternion.Euler(76,-16,5);
+            for(int i=0;i<joints.Length;i++){
+                var joint=joints[i];
+                var n=joint.name;
+                float angle=n.StartsWith("Wrist")?2*Mathf.Sin(phase):
+                    n.StartsWith("Palm")||n.StartsWith("Twist")||n.StartsWith("Forearm")?0:
+                    (shown?6:12)+2*Mathf.Sin(phase);
+                joint.localRotation=rest[i]*Quaternion.Euler(angle,0,0);
+            }
         }
     }
 }

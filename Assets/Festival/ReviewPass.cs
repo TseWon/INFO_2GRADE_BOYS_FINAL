@@ -11,6 +11,68 @@ namespace HollowCreek
             SceneManager.sceneLoaded-=Install;
             SceneManager.sceneLoaded+=Install;
         }
+        static Material steel,book;
+        static Material Finish(bool metal){
+            var m=new Material(Resources.Load<Material>("D9/Sleeve"));
+            var tex=new Texture2D(256,256,TextureFormat.RGB24,true);
+            for(int y=0;y<256;y++)
+            for(int x=0;x<256;x++){
+                float tone=.7f+.5f*Mathf.PerlinNoise(x*(metal?.025f:.31f),y*.38f);
+                if(metal && (x<2||y<2))tone*=.45f;
+                if(!metal && x<19)tone*=.57f;
+                if(!metal && (x==22||x==246) && y%8<5)tone*=2;
+                tex.SetPixel(x,y,(metal?new Color(.51f,.56f,.57f):new Color(.38f,.22f,.11f))*tone);
+            }
+            tex.Apply(true,true);
+            m.mainTexture=tex;m.color=Color.white;
+            m.SetFloat("_Metallic",metal?.76f:0);
+            m.SetFloat("_Glossiness",metal?.41f:.17f);
+            return m;
+        }
+        static void DuctFinish(Transform t){
+            var filter=t.GetComponent<MeshFilter>();
+            if(!filter || !filter.sharedMesh || filter.sharedMesh.vertexCount!=24)return;
+            // Trim the overlapping inner corner on the visual mesh only.
+            var mesh=filter.mesh;
+            var points=mesh.vertices;
+            var normals=mesh.normals;
+            var uv=mesh.uv;
+            bool trim=t.name=="Duct floor B"||t.name=="Duct roof B";
+            for(int i=0;i<points.Length;i++){
+                if(trim && points[i].x<0)points[i].x+=2.1f/t.localScale.x;
+                if((t.name=="Duct floor A"||t.name=="Duct roof A") && points[i].z>0)
+                    points[i].z+=.1f/t.localScale.z;
+                var p=t.TransformPoint(points[i]);
+                var n=normals[i];
+                uv[i]=new Vector2(Mathf.Abs(n.x)>.5f?p.z:p.x,Mathf.Abs(n.y)>.5f?p.z:p.y)/1.5f;
+            }
+            mesh.vertices=points;
+            mesh.uv=uv;
+            mesh.RecalculateBounds();
+            t.gameObject.AddComponent<PropMaterialLifetime>().ownedMesh=mesh;
+        }
+        static void Fracture(Transform wall){
+            // The prison landing faces the positive X side of the barrier.
+            var mat=new Material(Resources.Load<Material>("D9/Sleeve"));
+            mat.mainTexture=Texture2D.whiteTexture;
+            mat.color=new Color(.045f,.038f,.031f);
+            wall.gameObject.AddComponent<PropMaterialLifetime>().owned=mat;
+            void Branch(float width,params Vector2[] path){
+                var stroke=new GameObject("Fracture").AddComponent<LineRenderer>();
+                stroke.transform.SetParent(wall,false);
+                stroke.useWorldSpace=false;
+                stroke.sharedMaterial=mat;
+                stroke.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                stroke.startWidth=width;stroke.endWidth=.0015f;
+                stroke.numCornerVertices=2;
+                stroke.positionCount=path.Length;
+                for(int i=0;i<path.Length;i++)
+                    stroke.SetPosition(i,new Vector3(.52f,path[i].y,path[i].x));
+            }
+            Branch(.011f,new Vector2(-.12f,.5f),new Vector2(-.06f,.35f),new Vector2(-.08f,.29f),new Vector2(.02f,.13f),new Vector2(-.015f,.04f),new Vector2(.08f,-.09f),new Vector2(.07f,-.18f),new Vector2(.14f,-.34f));
+            Branch(.006f,new Vector2(.02f,.13f),new Vector2(.14f,.19f),new Vector2(.19f,.16f),new Vector2(.31f,.24f));
+            Branch(.005f,new Vector2(-.015f,.04f),new Vector2(-.16f,-.03f),new Vector2(-.17f,-.1f),new Vector2(-.27f,-.17f));
+        }
         static void Install(Scene scene,LoadSceneMode mode){
             if(!scene.path.StartsWith("Assets/Scene/SoloScene"))return;
             var all=scene.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<Transform>(true)).ToArray();
@@ -18,6 +80,21 @@ namespace HollowCreek
                 if(t.TryGetComponent<TextMesh>(out _) && !t.GetComponent<SignSight>())
                     t.gameObject.AddComponent<SignSight>();
             var group=new GameObject("Festival | perimeter");
+            var desks=all.Where(t=>t.name=="Research desk").Select(t=>t.GetComponent<Renderer>()).Where(r=>r).ToArray();
+            foreach(var t in all)
+                if(t.TryGetComponent<HollowCreekTarget>(out var target))ReviewedProps.Dress(target,desks);
+            foreach(var t in all){
+                if(!t.TryGetComponent<MeshRenderer>(out var surface))continue;
+                if(scene.name=="SoloScene5" && t.name.StartsWith("Duct ")){
+                    surface.sharedMaterial=steel?steel:(steel=Finish(true));
+                    DuctFinish(t);
+                }
+                if(scene.name=="SoloScene3" && t.TryGetComponent<HollowCreekTarget>(out var wallTarget)
+                   && wallTarget.interaction==Interaction.WeakWall) Fracture(t);
+                if(t.TryGetComponent<HollowCreekTarget>(out var item) &&
+                   (item.interaction==Interaction.Profile || (int)item.interaction>=(int)Interaction.Note1 && (int)item.interaction<=(int)Interaction.Note4))
+                    surface.sharedMaterial=book?book:(book=Finish(false));
+            }
             SceneManager.MoveGameObjectToScene(group,scene);
             var wall=all.FirstOrDefault(t=>t.name.StartsWith("SI_02_Walls") || t.name=="Corridor wall");
             var mat=wall && wall.GetComponent<Renderer>()?wall.GetComponent<Renderer>().sharedMaterial:Resources.Load<Material>("D9/Sleeve");
