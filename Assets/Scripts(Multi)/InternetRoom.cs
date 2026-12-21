@@ -62,16 +62,19 @@ namespace FacilityEscape
             string secret = Guid.NewGuid().ToString("N");
             var buffer = new byte[4096];
             int failures = 0;
+            string detail = "Connection closed.";
             while (!token.IsCancellationRequested)
             {
                 using (var ws = new ClientWebSocket())
                 using (var limit = CancellationTokenSource.CreateLinkedTokenSource(token))
+                using (limit.Token.Register(ws.Abort))
                 {
                     try
                     {
-                        limit.CancelAfter(Code == null ? 12000 : 4000);
+                        limit.CancelAfter(Code == null ? 6000 : 4000);
                         var endpoint = await ResolveEndpoint(limit.Token);
                         await ws.ConnectAsync(endpoint, limit.Token);
+                        detail = "Room server did not reply.";
                         var hello = (Host ? "A " : "B ") + (Code == null ? "new " : "resume ")
                             + (Code ?? requested ?? "000000") + " " + secret;
                         await ws.SendAsync(new ArraySegment<byte>(Encoding.ASCII.GetBytes(hello)),
@@ -109,12 +112,27 @@ namespace FacilityEscape
                                 udp.Send(buffer, size, peer);
                         }
                     }
-                    catch (Exception) when (!token.IsCancellationRequested) { /* Retry a dropped relay connection. */ }
+                    catch (Exception ex) when (!token.IsCancellationRequested)
+                    {
+                        var cause = ex.GetBaseException();
+                        var socket = cause as SocketException;
+                        if (limit.IsCancellationRequested)
+                            detail = "Tunnel timed out. Check latest invite or try a hotspot.";
+                        else if (socket != null && (socket.SocketErrorCode == SocketError.HostNotFound ||
+                                 socket.SocketErrorCode == SocketError.TryAgain || socket.SocketErrorCode == SocketError.NoData))
+                            detail = "DNS lookup failed. Check invite or try another network.";
+                        else if (cause is System.Security.Authentication.AuthenticationException)
+                            detail = "TLS failed. Check device clock and network.";
+                        else
+                            detail = "Tunnel failed: " + (socket == null ? cause.GetType().Name : socket.SocketErrorCode.ToString());
+                        UnityEngine.Debug.LogWarning("Room relay: " + cause.GetType().Name + " " + cause.Message);
+                        if (Code == null && limit.IsCancellationRequested) { Error = detail; return; }
+                    }
                     finally { active = null; }
                 }
                 if (++failures >= (Code == null ? 2 : 4))
                 {
-                    Error = "Online server unavailable. Check your internet connection.";
+                    Error = detail;
                     return;
                 }
                 await Task.Delay(350 * failures, token);
