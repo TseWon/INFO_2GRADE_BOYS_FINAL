@@ -112,6 +112,13 @@ namespace FacilityEscape
         private InternetRoom online;
 
         private string tunnel;
+        private ushort onlineHostPort;
+
+        private static ushort FindLocalPort()
+        {
+            using (var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+                return (ushort)((IPEndPoint)probe.Client.LocalEndPoint).Port;
+        }
         private void OpenOnline(string code)
         {
             tunnel = "";
@@ -134,7 +141,9 @@ namespace FacilityEscape
                 Changed?.Invoke();
                 return;
             }
-            try { online = new InternetRoom(code == null, port, code, new Uri("wss://" + new Uri(tunnel).Host + "/play")); }
+            try {
+                onlineHostPort = code == null ? FindLocalPort() : port;
+                online = new InternetRoom(code == null, onlineHostPort, code, new Uri("wss://" + new Uri(tunnel).Host + "/play")); }
             catch (SocketException) { Leave("Could not open local network socket."); return; }
             Status = code == null ? "Creating online room..." : "Joining online room " + code + "...";
             Changed?.Invoke();
@@ -227,7 +236,7 @@ namespace FacilityEscape
             var networkRoot = new GameObject("Facility_LAN_Runtime");
             manager = networkRoot.AddComponent<NetworkManager>();
             var transport = networkRoot.AddComponent<UnityTransport>();
-            transport.SetConnectionData(address, online != null && !host ? online.Port : port,
+            transport.SetConnectionData(address, online == null ? port : (host ? onlineHostPort : online.Port),
                 online == null ? "0.0.0.0" : "127.0.0.1");
             manager.NetworkConfig = new NetworkConfig {
                 NetworkTransport = transport, EnableSceneManagement = false,
@@ -241,7 +250,7 @@ namespace FacilityEscape
             Status = host ? "Room code: " + RoomCode + "  /  Waiting for B" : "Connecting to room " + RoomCode + "...";
             connectingSince = Time.realtimeSinceStartupAsDouble;
             bool started = host ? manager.StartHost() : manager.StartClient();
-            if (!started) { Leave("Could not open the connection. Check port 7777 and try again."); return; }
+            if (!started || stopping) { if (!stopping) Leave("Could not start connection. Try again."); return; }
             manager.CustomMessagingManager.RegisterNamedMessageHandler(StateMessage, ReceiveState);
             manager.CustomMessagingManager.RegisterNamedMessageHandler(PoseMessage, ReceivePose);
             manager.CustomMessagingManager.RegisterNamedMessageHandler(VoiceMessage, ReceiveVoice);
@@ -308,7 +317,8 @@ namespace FacilityEscape
                     RoomCode = online.Code;
                     bool hosting = online.Host;
                     Begin(hosting, "127.0.0.1");
-                    if (hosting && manager != null)
+                    if (hosting && IsHost && manager.IsListening && online != null &&
+                        RoomCode != null && RoomCode.Length == 6 && RoomCode == online.Code)
                     {
                         GUIUtility.systemCopyBuffer = tunnel + "#" + RoomCode;
                         Status = "Invite copied / Room " + RoomCode + " / Waiting for B";
