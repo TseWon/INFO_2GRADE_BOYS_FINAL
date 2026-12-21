@@ -8,3 +8,5 @@ cloudflared.exe
 *.log
 endpoint.txt
 stop.flag
+FacilityTunnel.txt*
+relay.pid

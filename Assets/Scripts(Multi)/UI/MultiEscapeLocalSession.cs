@@ -224,7 +224,7 @@ namespace FacilityEscape
             bool observer = ActiveRole == EscapeRole.Observer;
             roleLabel.text = rules.Stage == EscapeStage.Escaped
                 ? (observer ? "B" : "A") + " / FREE / COLOR"
-                : observer ? "B / EARPLUGS / COLOR" : "A / BLINDFOLD / GRAYSCALE";
+                : observer ? "B / 매뉴얼 / 양방향 음성" : "A / 흑백 제어판 / 양방향 음성";
             timerLabel.text = Mathf.CeilToInt((float)rules.RemainingSeconds).ToString("00") + "s";
             timerLabel.EnableInClassList("hidden", rules.Stage == EscapeStage.Escaped);
             heartsA.text = "A  [ " + Hearts(rules.HeartsA) + " ]  " + rules.HeartsA + " HP";
@@ -248,7 +248,7 @@ namespace FacilityEscape
                     statusLabel.text = observer ? "READ THE SYMBOL ORDER / A MUST PULL THE LEVER" : "LOCK 02 / SET THREE DIALS, THEN PULL THE LEVER";
                     break;
                 case EscapeStage.Escaped:
-                    statusLabel.text = "ESCAPED / BLINDFOLD + EARPLUGS REMOVED / TWO-WAY VOICE";
+                    statusLabel.text = "구속 해제 / 양방향 음성";
                     hintLabel.text = "WASD: walk through the exit  |  Mouse: look  |  Esc: free cursor  |  Tab: role  |  R: restart";
                     break;
                 case EscapeStage.Failed:
@@ -276,7 +276,7 @@ namespace FacilityEscape
                 if (rules.Stage == EscapeStage.Ready)
                 {
                     modalTitle.text = "TWO-PLAYER LAN";
-                    modalBody.text = "Host as A, join as B with A's 6-digit room code.\nA wears a blindfold and hears B. B wears earplugs: speak into your headset to guide A, but you cannot hear A.\nVoice starts when both players connect.";
+                    modalBody.text = "Host as A, join as B with A's 6-digit room code.\nA reads the panel codes. B uses the manual to guide A. Both players can talk.\nVoice starts when both players connect.";
                     statusLabel.text = lan.Connected ? "TWO PLAYERS CONNECTED / READY" : "WAITING FOR TWO PLAYERS";
                     if (MouseCaptured) SetMouseCaptured(false);
                 }

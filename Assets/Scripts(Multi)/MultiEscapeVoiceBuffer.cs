@@ -26,7 +26,7 @@ namespace FacilityEscape
 
         public static bool CanHear(EscapeRole listener, EscapeRole speaker, EscapeStage stage = EscapeStage.Ready) =>
             (listener == EscapeRole.Blindfolded && speaker == EscapeRole.Observer) ||
-            (stage == EscapeStage.Escaped && listener == EscapeRole.Observer && speaker == EscapeRole.Blindfolded);
+            (listener == EscapeRole.Observer && speaker == EscapeRole.Blindfolded);
 
         public void Clear()
         {

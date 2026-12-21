@@ -13,7 +13,7 @@ if (!fs.existsSync('cloudflared.exe')) {
 if (createHash('sha256').update(fs.readFileSync('cloudflared.exe')).digest('hex') !== hash)
   throw Error('Tunnel checksum mismatch')
 await new Promise((resolve, reject) => server.once('error', reject).listen(34771, '127.0.0.1', resolve))
-fs.rmSync('stop.flag', {force:true})
+if (!process.env.FACILITY_SUPERVISED) fs.rmSync('stop.flag', {force:true})
 const tunnel = spawn('./cloudflared.exe', ['tunnel','--no-autoupdate','--protocol','http2','--url','http://127.0.0.1:34771'], {windowsHide:true})
 process.on('exit', () => tunnel.kill())
 process.on('SIGINT', () => process.exit())
@@ -39,6 +39,10 @@ for(let i=0;i<100;i++){
   await delay(2000)
 }
 const file = process.env.LOCALAPPDATA + '/FacilityTunnel.txt'
-fs.writeFileSync(file, url)
+const publish=process.env.FACILITY_RELAY_FILE || 'FacilityTunnel.txt'
+for(const dest of new Set([file,publish])){
+  fs.writeFileSync(dest+'.tmp',url)
+  fs.renameSync(dest+'.tmp',dest)
+}
 process.on('exit',()=>{if(fs.existsSync(file)&&fs.readFileSync(file,'utf8')===url)fs.unlinkSync(file)})
 console.log('READY',url,'Keep running during play.')

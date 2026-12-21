@@ -26,13 +26,13 @@ namespace FacilityEscape
         public readonly bool Host;
         public volatile string Code, Error;
 
-        public InternetRoom(bool host, ushort port, string code, Uri endpoint)
+        public InternetRoom(bool host, ushort port, string code, Uri endpoint, string hostKey = null)
         {
             serverUri = endpoint;
             Host = host;
             Port = (ushort)((IPEndPoint)udp.Client.LocalEndPoint).Port;
             if (host) peer = new IPEndPoint(IPAddress.Loopback, port);
-            _ = Task.Run(() => Connect(code, stop.Token));
+            _ = Task.Run(() => Connect(code, stop.Token, hostKey));
             _ = Task.Run(() => SendPackets(stop.Token));
         }
 
@@ -57,9 +57,9 @@ namespace FacilityEscape
             }
         }
 
-        private async Task Connect(string requested, CancellationToken token)
+        private async Task Connect(string requested, CancellationToken token, string hostKey)
         {
-            string secret = Guid.NewGuid().ToString("N");
+            string secret = hostKey ?? Guid.NewGuid().ToString("N");
             var buffer = new byte[4096];
             int failures = 0;
             string detail = "Connection closed.";
@@ -117,10 +117,10 @@ namespace FacilityEscape
                         var cause = ex.GetBaseException();
                         var socket = cause as SocketException;
                         if (limit.IsCancellationRequested)
-                            detail = "Tunnel timed out. Check latest invite or try a hotspot.";
+                            detail = "Tunnel timed out. Check room number or try a hotspot.";
                         else if (socket != null && (socket.SocketErrorCode == SocketError.HostNotFound ||
                                  socket.SocketErrorCode == SocketError.TryAgain || socket.SocketErrorCode == SocketError.NoData))
-                            detail = "DNS lookup failed. Check invite or try another network.";
+                            detail = "DNS lookup failed. Check room number or try another network.";
                         else if (cause is System.Security.Authentication.AuthenticationException)
                             detail = "TLS failed. Check device clock and network.";
                         else
