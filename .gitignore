@@ -110,3 +110,6 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Local Blender source retained outside Git uploads
+/artifacts/MultiScene1_Meshy_Assets.blend
