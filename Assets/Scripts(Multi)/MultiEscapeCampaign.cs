@@ -18,7 +18,47 @@ namespace FacilityEscape
         public CampaignState State => Rules.State;
         public MultiEscapePlayer LocalPlayer => playerA.LocalInput ? playerA : playerB;
         public string Message { get; private set; }
-        private Label roomPanel;
+        private Label roomPanel, roomTitle, roomHint, roomEntry;
+        private readonly Label[] cells = new Label[64];
+        private static readonly string[] numbers = {"3765182","9516274","8435961","2368145","5197382","7643512","4951826"};
+        private static readonly string[] maze = {"S.o#.o.","##.#.##","o..o..#",".###.##",".#...o.","##.###o","o..#..E"};
+        private Label RoomLabel(float top,float height)
+        {
+            var label = new Label();
+            label.style.position = Position.Absolute;
+            label.style.left = label.style.right = 0;
+            label.style.top = Length.Percent(top);
+            label.style.height = Length.Percent(height);
+            label.style.unityTextAlign = TextAnchor.MiddleCenter;
+            label.style.color = new Color(.96f,.89f,.75f);
+            roomPanel.Add(label);
+            return label;
+        }
+        private void ShowPuzzle(bool a, float width, float height)
+        {
+            float unit = Mathf.Min(height*.069f,width*.085f);
+            roomPanel.style.fontSize = Mathf.Min(width/48f,height/34f);
+            roomHint.text = a ? "숫자표   /   B가 말하는 좌표의 숫자를 순서대로 입력하세요." :
+                "미로   /   S에서 E까지 상하좌우로 이동하세요. 검은 칸은 벽입니다.\n탈출 경로의 원 4개를 열 문자와 행 번호 순서로 A에게 알려 주세요.";
+            for(int i=0;i<64;i++)
+            {
+                int x=i%8,y=i/8;
+                var cell=cells[i];
+                bool header=x==0||y==0;
+                char ch=header ? (x==0 ? (y==0?' ':(char)('0'+y)):(char)('A'+x-1)) : (a?numbers:maze)[y-1][x-1];
+                cell.style.left=(width-8*unit)*.5f+x*unit;
+                cell.style.top=height*.226f+y*unit;
+                cell.style.width=cell.style.height=unit-2;
+                cell.style.fontSize=unit*.55f;
+                cell.style.backgroundColor=header?Color.clear:ch=='#'?Color.black:
+                    ch=='o'?new Color(.98f,.63f,.25f):ch=='S'||ch=='E'?new Color(.36f,.84f,.73f):new Color(.85f,.84f,.76f);
+                cell.style.color=header?Color.white:new Color(.06f,.09f,.1f);
+                cell.text=ch=='#'||ch=='.'?"":ch=='o'?"○":ch.ToString();
+            }
+            roomEntry.text = "공동 암호    " + State.digits.PadRight(4,'_') +
+                (a ? "     숫자 키 입력 · Backspace 지우기" : "     A가 입력합니다") +
+                (State.mistakes>0 ? "\n오답 " + State.mistakes + "회 · 경로와 좌표를 다시 확인하세요." : "");
+        }
         private Label journal, prompt, stamina;
         private VisualElement overlay;
         private Vector3 doorClosed, gateClosed;
@@ -63,10 +103,97 @@ namespace FacilityEscape
         private static bool AtBend(Vector3 p) => p.x < -9.7f && p.x > -14.3f && p.z < 29 && p.z > 16;
         public static float ShutterDrop(double age) => Mathf.Clamp01((float)age / .58f) * Mathf.Clamp01((float)age / .58f);
         private int seenFeedback;
-        private Transform killerTorso, killerMask;
         private float gateRouteDistance = float.PositiveInfinity;
-        private Transform[] killerLegs;
-        private Vector3 torsoRest, maskRest;
+        private Transform[] joints;
+        private Mesh runnerMesh;
+        private float previousDistance, motion;
+        private void RigRunner()
+        {
+            var model = killer.Find("Meshy_Killer_Visual");
+            if(!model) return;
+            var body=model.Find("Meshy_Killer_Body");
+            var saw=model.Find("Meshy_Chainsaw_In_Hand");
+            if(!body) return;
+            var source=body.GetComponent<MeshFilter>().sharedMesh;
+            if(!source.isReadable) return;
+            runnerMesh=Instantiate(source);
+            var original=body.GetComponent<MeshRenderer>();
+            var skin=new GameObject("Pursuit skin").AddComponent<SkinnedMeshRenderer>();
+            skin.transform.SetParent(body,false);
+            joints=new Transform[9];
+            var bind=new Matrix4x4[joints.Length];
+            void Bone(int n,int parent,string label,float x,float y)
+            {
+                var bone=joints[n]=new GameObject(label).transform;
+                bone.SetParent(parent<0?model:joints[parent],false);
+                bone.position=model.TransformPoint(x,y,0);
+                bind[n]=bone.worldToLocalMatrix*skin.transform.localToWorldMatrix;
+            }
+            Bone(0,-1,"Hips",0,.92f);
+            Bone(1,0,"Spine",0,1.04f);
+            Bone(2,1,"Neck",0,1.62f);
+            for(int k=0;k<2;k++)
+            {
+                int side=k*2-1;
+                Bone(3+k,0,"Thigh",side*.16f,.88f);
+                Bone(5+k,3+k,"Shin",side*.16f,.49f);
+                Bone(7+k,1,"Shoulder",side*.31f,1.47f);
+            }
+            var vertices=source.vertices;
+            var weights=new BoneWeight[vertices.Length];
+            for(int i=0;i<vertices.Length;i++)
+            {
+                Vector3 p=model.InverseTransformPoint(body.TransformPoint(vertices[i]));
+                int side=p.x<0?0:1;
+                int first=0,second=1;
+                float t=Mathf.InverseLerp(.91f,1.15f,p.y);
+                if(p.y>1.54f){first=1;second=2;t=Mathf.InverseLerp(1.54f,1.72f,p.y);}
+                else if(p.y>.68f && Mathf.Abs(p.x)>.23f)
+                {
+                    first=p.y<1?0:1;second=7+side;
+                    t=Mathf.InverseLerp(.23f,.325f,Mathf.Abs(p.x))*Mathf.InverseLerp(.68f,.84f,p.y);
+                }
+                else if(p.y<.68f){first=5+side;second=3+side;t=Mathf.InverseLerp(.39f,.6f,p.y);}
+                else if(p.y<1){first=3+side;second=0;t=Mathf.InverseLerp(.72f,.97f,p.y);}
+                weights[i]=new BoneWeight{boneIndex0=first,boneIndex1=second,weight0=1-t,weight1=t};
+            }
+            runnerMesh.bindposes=bind;runnerMesh.boneWeights=weights;
+            skin.sharedMesh=runnerMesh;skin.bones=joints;skin.rootBone=joints[0];
+            skin.sharedMaterials=original.sharedMaterials;skin.updateWhenOffscreen=true;
+            original.enabled=false;
+            if(saw) saw.SetParent(joints[8],true);
+        }
+        private void OnDestroy(){if(runnerMesh)Destroy(runnerMesh);}
+        private void AnimateRunner()
+        {
+            if(joints==null)return;
+            float d=State.killerDistance;
+            float dt=Mathf.Max(Time.unscaledDeltaTime,.001f);
+            float rate=Mathf.Clamp01((d-previousDistance)/(dt*2.75f));
+            previousDistance=d;
+            motion=Mathf.Lerp(motion,rate,1-Mathf.Exp(-9*dt));
+            float phase=d*3.85f, swing=Mathf.Sin(phase)*motion;
+            float breath=Mathf.Sin((float)State.chaseElapsed*4);
+            float rush=Rules.Rushing?1:0;
+            float wind=Rules.WindingUp?1:0;
+            float blend=1-Mathf.Exp(-14*dt);
+            void Turn(int n,float pitch,float yaw,float roll)
+            {
+                joints[n].localRotation=Quaternion.Slerp(joints[n].localRotation,Quaternion.Euler(pitch,yaw,roll),blend);
+            }
+            joints[0].localPosition=new Vector3(.025f*swing,.92f+.036f*motion*Mathf.Abs(Mathf.Sin(phase)),0);
+            Turn(0,0,7*swing,2*swing);
+            Turn(1,6+7*motion+9*rush-4*wind+breath,-15*swing,3*swing);
+            Turn(2,-6-7*motion-6*rush,7*swing,-3*swing);
+            for(int k=0;k<2;k++)
+            {
+                float sign=k==0?1:-1;
+                Turn(3+k,-sign*swing*(30+9*rush)-7*motion,0,0);
+                Turn(5+k,Mathf.Max(0,sign*Mathf.Cos(phase))*(42+12*rush)*motion,0,0);
+            }
+            Turn(7,27*swing-5*motion,0,-5*motion);
+            Turn(8,-12*swing-24*wind-18*rush+1.2f*Mathf.Sin(Time.time*42),0,4*motion);
+        }
 
         private Vector3 shutterBase;
         private void ExtendBend()
@@ -136,12 +263,7 @@ namespace FacilityEscape
             atmosphere = gameObject.AddComponent<MultiEscapeAtmosphere>();
             atmosphere.campaign = this;
             rope = transform.Find("03_Pursuit/RescueRope");
-            killerTorso = killer.Find("Torso"); killerMask = killer.Find("Mask");
-            if (killerTorso != null) torsoRest = killerTorso.localPosition;
-            if (killerMask != null) maskRest = killerMask.localPosition;
-            var legs = new System.Collections.Generic.List<Transform>();
-            foreach (Transform part in killer) if (part.name == "Boot") legs.Add(part);
-            killerLegs = legs.ToArray();
+            RigRunner();
             float travelled = 0;
             for (int i = 1; i < pursuitRoute.Length; i++)
             {
@@ -176,6 +298,8 @@ namespace FacilityEscape
             roomPanel.style.color = new Color(.95f,.88f,.73f);
             roomPanel.style.display = DisplayStyle.None;
             root.Add(roomPanel);
+            roomTitle=RoomLabel(1,11); roomHint=RoomLabel(12,10); roomEntry=RoomLabel(80,17);
+            for(int i=0;i<64;i++){cells[i]=RoomLabel(0,1);cells[i].style.right=StyleKeyword.Auto;}
             journal = new Label { name = "campaignJournal", pickingMode = PickingMode.Ignore };
             journal.AddToClassList("campaign-journal"); root.Add(journal);
             prompt = new Label { name = "campaignPrompt", pickingMode = PickingMode.Ignore };
@@ -229,12 +353,12 @@ namespace FacilityEscape
             if (State.chapter == EscapeChapter.SafeRoom)
             {
                 int key = -1;
-                if (Input.GetKeyDown(KeyCode.E)) key = State.unlocked ? 21 : 20;
+                
                 if (Input.GetKeyDown(KeyCode.Backspace)) key = 22;
                 for (int i = 0; i < 10; i++)
                     if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha0+i)) ||
                         Input.GetKeyDown((KeyCode)((int)KeyCode.Keypad0+i))) key = 30+i;
-                if (key >= 0)
+                if (key >= 0 && LocalPlayer.Role == EscapeRole.Blindfolded)
                 {
                     if (game.HasAuthority) Act(LocalPlayer.Role, key);
                     else game.Lan.SendCampaignAction(key);
@@ -348,12 +472,9 @@ namespace FacilityEscape
                 killer.position = RoutePosition(State.killerDistance);
                 killer.localScale = Vector3.Scale(killerScale, new Vector3(1, AtVent(killer.position) ? .48f : 1, 1));
                 Vector3 direction = RoutePosition(State.killerDistance + .2f) - killer.position;
-                if (direction.sqrMagnitude > .001f) killer.rotation = Quaternion.LookRotation(direction);
-                float gait = Mathf.Sin(State.killerDistance * 5.5f);
-                if (killerTorso != null) killerTorso.localPosition = torsoRest + Vector3.up * Mathf.Abs(gait) * .045f;
-                if (killerMask != null) killerMask.localPosition = maskRest + Vector3.up * Mathf.Abs(gait) * .035f;
-                for (int i = 0; i < killerLegs.Length; i++)
-                    killerLegs[i].localRotation = Quaternion.Euler(gait * 18 * (i % 2 == 0 ? 1 : -1), 0, 0);
+                direction.y=0;
+                if(direction.sqrMagnitude>.001f) killer.rotation=Quaternion.Slerp(killer.rotation,Quaternion.LookRotation(direction),1-Mathf.Exp(-13*Time.unscaledDeltaTime));
+                AnimateRunner();
             }
             foreach (var light in alarmLights)
                 light.intensity = afterSearch ? 1.5f + Mathf.Sin(Time.unscaledTime * 5) * 1.1f :
@@ -384,27 +505,9 @@ namespace FacilityEscape
                 roomPanel.style.fontSize = Mathf.Clamp(root.resolvedStyle.width / 47f, 14, 32);
                 roomPanel.style.backgroundColor = cutting ? new Color(.22f+.04f*Mathf.Sin(Time.time*19),.035f,.025f) : new Color(.045f,.066f,.072f);
                 bool a = LocalPlayer.Role == EscapeRole.Blindfolded;
-                int bit = a ? 1 : 2;
-                string task;
-                if ((State.notes & bit) == 0)
-                    task = "책상 위 철제 상자   [ E ] 열기";
-                else if (State.unlocked)
-                    task = a ? "출구 잠금 해제   /   B에게 문을 열어 달라고 하세요." : "출구 잠금 해제   /   [ E ] 문 열기";
-                else if (State.cards != 3)
-                {
-                    task = (a ? "B 부스 자물쇠   7294" : "A 부스 자물쇠   1316") +
-                        "   →   상대에게 읽어 주세요.\n상대가 알려 준 번호로 내 부스의 실물 상자를 여세요.\n\n";
-                    task += (State.cards & bit) != 0 ? "내 카드 확인 완료   /   상대 카드 대기 중" :
-                        "내 카드 확인 번호   " + (a ? State.cardA : State.cardB).PadRight(2,'_') +
-                        "   /   숫자 키 입력 · Backspace 초기화";
-                }
-                else
-                    task = (a ? "숫자표   /   B가 읽는 좌표의 숫자를 순서대로 입력하세요.\n숫자 키 입력 · Backspace 초기화" :
-                        "미로   /   탈출 경로의 원 네 개를 찾아\nA에게 열 문자와 행 번호를 순서대로 읽어 주세요.") +
-                        "\n\n출구   " + State.digits.PadRight(4,'_');
-                roomPanel.text = $"<b>격리실   /   {(a ? "A" : "B")} 부스   /   {roomSeconds/60:00}:{roomSeconds%60:00}</b>\n\n" +
-                    (cutting ? "살인마가 전기톱으로 진입문을 자르고 있다\n[" + new string('#',cuts) + new string('-',20-cuts) + "]" : "진입문 잠금 완료") +
-                    "\n\n" + task + "\n\n팀 오입력   " + State.mistakes;
+                roomTitle.text = $"<b>격리실   /   {(a ? "A" : "B")} 부스   /   {roomSeconds/60:00}:{roomSeconds%60:00}</b>" +
+                    (cutting ? "    전기톱 침입 중  " + cuts*5 + "%" : "");
+                ShowPuzzle(a,root.resolvedStyle.width,root.resolvedStyle.height);
                 return;
             }
             // Keep microphone settings available with Esc, but give the room back to the player during movement.
@@ -425,7 +528,7 @@ namespace FacilityEscape
                 if (game.Rules.Stage == EscapeStage.Ready)
                 {
                     root.Q<Label>("modalTitle").text = "연쇄살인마의 집";
-                    root.Q<Label>("modalBody").text = "01 전기의자: 왼쪽 A는 흑백 화면의 코드를 읽고, 오른쪽 B는 매뉴얼로 조작법을 알려 주세요. 서로 대화할 수 있습니다. 오답은 둘 다 -1 HP, 세 번 틀리면 감전사합니다.\n02 증거실: 3분 안에 증거 3개로 암호를 푸세요.\n03 추격전: 셔터 옆 낮은 통로로 이동하면 자동으로 숙입니다. A·B 전원을 복구하고 함께 철문을 여세요. 소음 장치로 추격을 늦추고 담장을 함께 넘으세요.\n04 격리실: 서로 자물쇠 번호를 전달하고 실물 카드로 출구 암호를 푸세요.\n\nE / 클릭: 상호작용 · 마우스: 시점\nWASD: 이동 · Shift: 달리기 · Esc: 커서 해제\n방 만들기 / 6자리 방 코드로 참가";
+                    root.Q<Label>("modalBody").text = "01 전기의자: 왼쪽 A는 흑백 화면의 코드를 읽고, 오른쪽 B는 매뉴얼로 조작법을 알려 주세요. 서로 대화할 수 있습니다. 오답은 둘 다 -1 HP, 세 번 틀리면 감전사합니다.\n02 증거실: 3분 안에 증거 3개로 암호를 푸세요.\n03 추격전: 셔터 옆 낮은 통로로 이동하면 자동으로 숙입니다. A·B 전원을 복구하고 함께 철문을 여세요. 소음 장치로 추격을 늦추고 담장을 함께 넘으세요.\n04 격리실: 화면의 미로와 숫자표를 풀고 서로에게 실물 자물쇠 번호를 알려 주세요.\n\nE / 클릭: 상호작용 · 마우스: 시점\nWASD: 이동 · Shift: 달리기 · Esc: 커서 해제\n방 만들기 / 6자리 방 코드로 참가";
                     root.Q<Label>("statusLabel").text = "게임 시작 전 역할과 조작법을 확인하세요";
                 }
                 else if (game.Rules.Stage == EscapeStage.Failed)
@@ -458,7 +561,7 @@ namespace FacilityEscape
             root.Q<Label>("heartsA").text = "A  " + new string('♥', State.heartsA) + "  " + State.heartsA + " HP";
             root.Q<Label>("heartsB").text = "B  " + new string('♥', State.heartsB) + "  " + State.heartsB + " HP";
             root.Q<Label>("roleLabel").text = (LocalPlayer.Role == EscapeRole.Blindfolded ? "A" : "B") + " / " +
-                (State.chapter == EscapeChapter.Search ? "02  증거실" : "03  추격전");
+                (State.chapter == EscapeChapter.Search ? "02  증거실" : State.chapter == EscapeChapter.Won || State.roomTime > 0 ? "04  격리실" : "03  추격전");
             root.Q<Label>("hintLabel").text = "WASD 이동  ·  Shift 달리기  ·  E 상호작용 / 스위치 유지  ·  Esc 커서";
             root.Q<Label>("statusLabel").text = State.chapter == EscapeChapter.Search
                 ? Rules.Swarming ? "벌레 떼가 덮쳐옵니다!" : Rules.Silent ? "…숨소리가 멈췄다." : State.swarmHit ? "탁자에 부딪혀 둘 다 -1 HP. 서둘러 문을 여세요!" : "단서를 찾아 암호를 입력하고, 동료와 문 앞에 모이세요."
@@ -483,10 +586,10 @@ namespace FacilityEscape
             {
                 prompt.text = "";
                 UnityEngine.Cursor.lockState = CursorLockMode.None; UnityEngine.Cursor.visible = true;
-                root.Q<Label>("statusLabel").text = State.chapter == EscapeChapter.Won ? "탈출 성공 · 동료와 함께 살아남았습니다." : "팀 탈출 실패 · 다시 도전할 수 있습니다.";
+                root.Q<Label>("statusLabel").text = State.chapter == EscapeChapter.Won ? "상대에게 번호를 읽어 주고 내 부스의 자물쇠를 여세요." : "팀 탈출 실패 · 다시 도전할 수 있습니다.";
                 root.Q<Label>("hintLabel").text = "호스트가 재시작하거나 방을 나갈 수 있습니다.";
-                root.Q<Label>("modalTitle").text = State.chapter == EscapeChapter.Won ? "두 사람 모두 탈출했습니다" : "탈출 실패";
-                root.Q<Label>("modalBody").text = State.chapter == EscapeChapter.Won ? "서로의 목소리를 따라 지하실을 벗어났습니다.\n전기의자 → 증거실 → 협동 추격전 → 격리실 완료" : State.failure;
+                root.Q<Label>("modalTitle").text = State.chapter == EscapeChapter.Won ? (LocalPlayer.Role == EscapeRole.Blindfolded ? "B 부스 자물쇠    7 2 9 4" : "A 부스 자물쇠    1 3 1 6") : "탈출 실패";
+                root.Q<Label>("modalBody").text = State.chapter == EscapeChapter.Won ? "이 번호를 상대에게 읽어 주세요.\n상대에게 들은 번호로 내 부스의 실제 자물쇠를 여세요.\n게임에 더 입력할 번호는 없습니다." : State.failure;
                 root.Q<Button>("startButton").text = "처음부터 다시 도전";
                 root.Q<Button>("startButton").RemoveFromClassList("hidden");
                 root.Q<Button>("startButton").SetEnabled(game.Lan == null || game.Lan.CanStartRound);

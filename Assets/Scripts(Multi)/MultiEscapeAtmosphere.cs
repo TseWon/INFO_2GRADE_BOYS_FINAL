@@ -15,6 +15,7 @@ namespace FacilityEscape
         private readonly Vector3[] cameraRest = new Vector3[2];
         private Vector3 previousPosition;
         private float footDistance;
+        private int stepIndex;
         private bool hitPlayed;
         private AudioSource lure, gateImpact;
         private int lastBreachBeat;
@@ -30,7 +31,7 @@ namespace FacilityEscape
             CreateFlashlight();
             ApplyBrickWallMaterial();
             breath = Source("Breathing", 0, 3, true);
-            footsteps = Source("MetalFootstep", 1, .3f, false);
+            footsteps = Source("ConcreteSole", 1, .36f, false);
             saw = Source("Chainsaw", 2, 2, true);
             siren = Source("Alarm", 3, 4, true);
             swarm = Source("InsectSwarm", 4, 2, true);
@@ -149,7 +150,13 @@ namespace FacilityEscape
                 switch (kind)
                 {
                     case 0: wave = filtered * Mathf.Pow(Mathf.Max(0, Mathf.Sin(t / length * Mathf.PI * 2)), 1.3f); break;
-                    case 1: wave = (n * .35f + Mathf.Sin(t * 1800) * .35f) * Mathf.Exp(-t * 22); break;
+                    case 1:
+                        float toe = Mathf.Max(0,t-.072f);
+                        float heel = Mathf.Sin(6.283f*(64*t+.82f*(1-Mathf.Exp(-54*t))));
+                        wave = (heel*.68f+filtered*.82f)*Mathf.Exp(-t*24)
+                            + (Mathf.Sin(toe*343)*.41f+filtered*.58f)*Mathf.Min(1,toe*140)*Mathf.Exp(-toe*22)
+                            + n*.055f*Mathf.Exp(-Mathf.Abs(t-.113f)*28);
+                        break;
                     case 2: wave = (Mathf.PingPong(t * 87, 1) * 2 - 1) * .38f + n * .17f; break;
                     case 3: wave = Mathf.Sin(2 * Mathf.PI * 460 * t - 170 * Mathf.Cos(Mathf.PI * t)) * .35f; break;
                     case 4: wave = n * .35f + Mathf.Sin(t * 1450) * Mathf.Sin(t * 91) * .24f; break;
@@ -164,7 +171,7 @@ namespace FacilityEscape
                     case 5: wave = (Mathf.Sin(t * 260) * .65f + n * .25f) * Mathf.Exp(-t * 10); break;
                     default: wave = Mathf.Sin(2 * Mathf.PI * 48 * t) * .25f + filtered * .15f; break;
                 }
-                float envelope = Mathf.Min(1, t * (kind == 8 ? 1100 : 60)) * Mathf.Min(1, (length - t) * 60);
+                float envelope = Mathf.Min(1, t * (kind == 8 ? 1100 : kind == 1 ? 260 : 60)) * Mathf.Min(1, (length - t) * 60);
                 samples[i] = wave * envelope;
             }
             var clip = AudioClip.Create(name, samples.Length, 1, rate, false); clip.SetData(samples, 0); clips.Add(clip);
@@ -425,10 +432,15 @@ namespace FacilityEscape
             if ((search || chase) && delta < 1) footDistance += delta;
             previousPosition = position;
             // Approaching footsteps continue while the player is still during the final minute.
-            if (footDistance > 1.6f || search && tension > 0 && !campaign.Rules.Silent && !bugs &&
+            bool sprint = campaign.LocalPlayer.GetComponent<MultiEscapeWalk>().Sprinting;
+            bool crawl = MultiEscapeCampaign.AtVent(position);
+            if (footDistance > (crawl ? .62f : sprint ? 1.24f : .88f) || search && tension > 0 && !campaign.Rules.Silent && !bugs &&
                 Mathf.Repeat(Time.unscaledTime, Mathf.Lerp(1.1f, .4f, tension)) < Time.unscaledDeltaTime)
             {
-                footsteps.volume = .22f + tension * .18f; footsteps.pitch = chase ? 1.15f : .85f;
+                stepIndex++;
+                footsteps.volume = crawl ? .19f : sprint ? .48f : .34f;
+                footsteps.pitch = (sprint ? 1.06f : .96f) + .046f*Mathf.Sin(stepIndex*2.4f);
+                footsteps.panStereo = stepIndex%2==0 ? -.09f : .09f;
                 footsteps.Play(); footDistance = 0;
             }
             for (int i = 0; i < 2; i++)

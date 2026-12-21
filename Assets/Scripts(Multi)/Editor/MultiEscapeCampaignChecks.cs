@@ -56,14 +56,11 @@ namespace FacilityEscape.Editor
             r.Advance(1.5);
             r.Act(EscapeRole.Observer,12);Check(r.State.chapter==EscapeChapter.SafeRoom,"room");
             r.Advance(120);
-            Check(r.Remaining==60 && r.Act(EscapeRole.Observer,20),"box");
-            Check(r.Act(EscapeRole.Blindfolded,20) && r.State.notes==3,"two notes");
-            foreach(int digit in new[]{5,3}) r.Act(EscapeRole.Blindfolded,30+digit);
-            Check(!r.Act(EscapeRole.Blindfolded,37),"wait for B");
-            foreach(int digit in new[]{8,6}) r.Act(EscapeRole.Observer,30+digit);
-            Check(r.State.cards==3,"two physical cards");
+            Check(r.Remaining==60 && !r.Act(EscapeRole.Observer,36),"maze role cannot enter code");
+            foreach(int digit in new[]{1,3,1,6}) r.Act(EscapeRole.Blindfolded,30+digit);
+            Check(r.State.mistakes==1 && r.State.digits=="" && !r.Terminal,"physical lock is not puzzle answer");
             foreach(int digit in new[]{6,5,8,2}) r.Act(EscapeRole.Blindfolded,30+digit);
-            Check(r.Act(EscapeRole.Observer,21) && r.Terminal,"team win");
+            Check(r.State.chapter==EscapeChapter.Won,"team win without card prompts");
             r.Advance(1000);Check(r.State.chapter==EscapeChapter.Won,"win stays final");
             var replica=new MultiEscapeCampaignRules();replica.Restore(JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(r.State)));
             Check(replica.State.ropeDown&&replica.State.lifted==3&&replica.State.chapter==EscapeChapter.Won,"wire snapshot preserves campaign");

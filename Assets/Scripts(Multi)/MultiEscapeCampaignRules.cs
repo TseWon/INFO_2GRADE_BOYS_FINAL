@@ -9,9 +9,6 @@ namespace FacilityEscape
     {
         public EscapeChapter chapter;
         public double roomTime;
-        public bool unlocked;
-        public int notes, cards;
-        public string cardA = "", cardB = "";
         public string digits = "";
         public int mistakes;
         public double elapsed, chaseElapsed, holdAUntil, holdBUntil, braceUntil, gateProgress;
@@ -92,38 +89,14 @@ namespace FacilityEscape
             int bit = 1 << (int)role;
             if (State.chapter == EscapeChapter.SafeRoom)
             {
-                if (action == 20) { State.notes |= bit; return true; }
-                if ((State.notes & bit) == 0) return false;
-                if ((State.cards & bit) == 0)
-                {
-                    bool a = role == EscapeRole.Blindfolded;
-                    if (action != 22 && (action < 30 || action > 39)) return false;
-                    string input = action == 22 ? "" : (a ? State.cardA : State.cardB) + (action - 30);
-                    if (input.Length == 2)
-                    {
-                        if (input == (a ? "53" : "86")) State.cards |= bit;
-                        else State.mistakes++;
-                        input = "";
-                    }
-                    if (a) State.cardA = input;
-                    else State.cardB = input;
-                    return true;
-                }
-                if (State.cards != 3) return false;
-                if (State.unlocked)
-                {
-                    if (role != EscapeRole.Observer || action != 21) return false;
-                    State.chapter = EscapeChapter.Won;
-                    return true;
-                }
                 if (role != EscapeRole.Blindfolded) return false;
                 if (action == 22) { State.digits = ""; return true; }
                 if (action < 30 || action > 39) return false;
                 State.digits += (action - 30).ToString();
                 if (State.digits.Length == 4)
                 {
-                    State.unlocked = State.digits == "6582";
-                    if (!State.unlocked) { State.mistakes++; State.digits = ""; }
+                    if (State.digits == "6582") State.chapter = EscapeChapter.Won;
+                    else { State.mistakes++; State.digits = ""; }
                 }
                 return true;
             }
@@ -178,7 +151,7 @@ namespace FacilityEscape
                 double phase = (time - PursuitHeadStart) % 9;
                 double boundary = phase < 4 ? 4 : phase < 5.5 ? 5.5 : phase < 7 ? 7 : 9;
                 double end = Math.Min(to, time + boundary - phase);
-                double speed = phase < 4 ? 2.35 : phase < 5.5 ? 1.1 : phase < 7 ? 3.8 : 1.8;
+                double speed = phase < 4 ? 2.75 : phase < 5.5 ? 1.2 : phase < 7 ? 4.45 : 2.1;
                 if (time < State.distractionUntil)
                 { end = Math.Min(end, State.distractionUntil); speed = .45; }
                 double duration = end - time;
