@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 namespace HollowCreek
 {
     [DefaultExecutionOrder(-50)]
-    public sealed class HollowCreekCampaign : MonoBehaviour
+    public sealed partial class HollowCreekCampaign : MonoBehaviour
     {
         public int sceneNumber = 1;
         public SnowFirstPerson player;
@@ -82,8 +82,7 @@ namespace HollowCreek
             }
             else if (sceneNumber == 4)
             {
-                if (Rules.stage == Stage.Vent) { ventReady = true; BeginPursuit(true); }
-                else { StartCoroutine(FinalArrival()); }
+                StartEscape(true);
             }
             RefreshObjective();
         }
@@ -124,7 +123,10 @@ namespace HollowCreek
                 if (Input.GetKeyDown(KeyCode.X)) ResolveRescue(true);
                 else if (rescueRemaining <= 0) ResolveRescue(false);
             }
-            if (!Busy && !hud.IsOpen && InPursuit) UpdatePursuit();
+            if (!Busy && !hud.IsOpen && InPursuit) {
+                if(escape) EscapeTick(); else UpdatePursuit();
+            }
+            if(escape && Rules.stage==Stage.Sealed && (remaining-=Time.deltaTime)<=0) Die();
             RefreshObjective();
             UpdateInteraction();
         }
@@ -238,6 +240,7 @@ namespace HollowCreek
                 case Interaction.SealDoor:
                     if (Rules.Seal()) StartCoroutine(SealSequence()); break;
                 case Interaction.Vent:
+                    if(escape && Rules.EnterVent()){Load(4);break;}
                     if (Rules.EnterVent()) { player.Teleport(ventSpawn.position, ventSpawn.rotation); player.SetCrawling(true); BeginPursuit(true); Say("환풍구 안에서는 자동으로 몸을 낮춥니다. 빛이 보이는 출구로 이동하세요.", 7); } break;
                 case Interaction.Exit: if (Rules.Escape()) StartCoroutine(Ending()); break;
                 case Interaction.Guide: Say(Rules.route == Route.Upper ? "리드: 문서부터 읽어. 숫자의 값이 아니라 표시기에 켜진 막대를 세는 거야." : "밀러: 통신 규정은 벽에 붙은 서약서에 있을 거야."); break;
@@ -365,7 +368,7 @@ namespace HollowCreek
             AudioCue(false); yield return new WaitForSeconds(Mathf.Max(4, speech != null ? speech.Duration : 0));
             Impact(); Say("[녹음 종료] 바로 뒤에서 같은 목소리가 들린다.", 4);
             yield return new WaitForSeconds(Mathf.Max(3, speech != null ? speech.Duration : 0));
-            Busy = false; Load(4);
+            StartEscape(false);
         }
         IEnumerator FinalArrival()
         {
@@ -452,11 +455,18 @@ namespace HollowCreek
         }
         public void Die()
         {
-            if (!InPursuit || deathShown) return;
+            if ((!InPursuit && Rules.stage!=Stage.Sealed) || deathShown) return;
             deathShown = true; Rules.stage = Stage.Dead; Impact(); player.InputBlocked = true;
             hud.EndScreen(false, Retry, ReturnToStart);
         }
-        void Retry() { Rules.stage = Stage.Chase; Load(4, false); }
+        void Retry() {
+            if(sceneNumber==3 && escape){
+                Destroy(escape.gameObject);escape=null;coatings.Clear();practicals.Clear();
+                deathShown=falling=burst=sealedRoom=slidingUnder=ventReady=false;
+                Time.timeScale=1;
+                StartEscape(false);
+            }else Load(4,false);
+        }
         public void ReturnToStart() { HollowCreekSession.NewGame(); Load(1, false); }
         void LoadLaboratory()
         {
@@ -503,8 +513,8 @@ namespace HollowCreek
                 case Stage.WeakWall: text = Rules.passageOpen ? "연구실 통로로 탈출" : "감옥 탈출 · 균열 난 벽 밀기"; break;
                 case Stage.Search: text = Rules.route == Route.Upper ? "실종자 수색 · 디지털 표시기 규칙으로 전원 복구" : "지하 연구실 · 성조기 조각을 복원해 문 열기"; break;
                 case Stage.Radio: text = "연구일지 수집 / 통신 규정을 찾아 무전 채널 입력"; break;
-                case Stage.Chase: text = "도망쳐! · SHIFT 달리기 / SPACE 장애물 넘기 / 끝의 문 잠그기"; break;
-                case Stage.Sealed: text = "비상구 붕괴 · 환풍구를 찾아 E로 진입"; break;
+                case Stage.Chase: text = "SHIFT 달리기 · CTRL / C 슬라이딩"; break;
+                case Stage.Sealed: text = $"정전 · 환풍구 진입 [E]   {Mathf.CeilToInt(remaining)}초"; break;
                 case Stage.Vent: text = "환풍구 탈출 · 출구의 빛을 따라 이동"; break;
                 case Stage.Ending: text = "SIGNAL : ZERO · 지반 붕괴"; break;
                 default: text = "수색 신호 소실"; break;

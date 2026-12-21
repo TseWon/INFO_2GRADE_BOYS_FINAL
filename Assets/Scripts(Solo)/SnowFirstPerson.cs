@@ -70,7 +70,7 @@ public class SnowFirstPerson : MonoBehaviour
         input = Vector2.ClampMagnitude(input, 1);
         if (motor.isGrounded && verticalSpeed < 0) verticalSpeed = -2;
         verticalSpeed = Mathf.Max(verticalSpeed - 20 * dt, -35);
-        var velocity = (transform.right * input.x + transform.forward * input.y) * (IsCrawling ? 2.4f : sprint ? runSpeed : walkSpeed);
+        var velocity = (transform.right * input.x + transform.forward * input.y) * (IsCrawling ? 4.65f : sprint ? runSpeed : walkSpeed);
         motor.Move((velocity + Vector3.up * verticalSpeed) * dt);
         // Physical perimeter walls are primary; this catches teleport/fall errors.
         if (Mathf.Abs(transform.position.x) > boundary + 4 || Mathf.Abs(transform.position.z) > boundary + 4 || transform.position.y < minimumY)
@@ -87,7 +87,7 @@ public class SnowFirstPerson : MonoBehaviour
                 if (!hit.transform.IsChildOf(transform)) distance = Mathf.Min(distance, Mathf.Max(.1f, hit.distance - .08f));
             viewCamera.transform.position = origin + backwards * distance;
         }
-        else viewCamera.transform.localPosition = eyeOffset + (IsCrawling ? Vector3.down * .8f : Vector3.zero);
+        else viewCamera.transform.localPosition = eyeOffset + (IsCrawling ? Vector3.down * .46f : Vector3.zero);
         if (snowfall != null)
         {
             snowfall.transform.position = transform.position + new Vector3(-5, 9, 8);
@@ -121,8 +121,8 @@ public class SnowFirstPerson : MonoBehaviour
     public void SetCrawling(bool value)
     {
         IsCrawling = value;
-        motor.height = value ? 1.05f : standingHeight;
-        motor.center = value ? new Vector3(standingCenter.x, .525f, standingCenter.z) : standingCenter;
+        motor.height = value ? 1.30f : standingHeight;
+        motor.center = value ? new Vector3(standingCenter.x, .65f, standingCenter.z) : standingCenter;
         if (value) SetThirdPerson(false);
     }
     void OnDisable() { SetCapture(false); }

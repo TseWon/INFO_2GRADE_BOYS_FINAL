@@ -337,8 +337,8 @@ namespace HollowCreek
         {
             Open(escaped ? "단 한 명의 생존자" : "수색 신호 소실", escaped ?
                 "지반이 내려앉고 연구시설이 눈 아래로 사라졌다.\n\n회수한 PROJECT NULL 기록은 기밀로 봉인됐다.\n연구원 N의 생사는 끝내 확인되지 않았다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— SIGNAL : ZERO RESEARCH COMPLEX / END —" :
-                "N에게 붙잡혔습니다.\nSHIFT로 달리고 SPACE로 장애물을 넘으세요.\n닫힌 방에서는 환풍구를 찾아야 합니다.", false);
-            if (!escaped) Button(actions, "추격전 다시 시작", retry);
+                "N에게 붙잡혔습니다.\nSHIFT로 달리고 CTRL 또는 C로 잔해 아래를 통과하세요.\n닫힌 방에서는 환풍구를 찾아야 합니다.", false);
+            if (!escaped) Button(actions, "추격전 다시 시작", () => { canClose=true; Close(); retry(); });
             Button(actions, "연구소 앞으로", home);
         }
         public void SetMission(string text) { if (objective.text != text) objective.text = text; }

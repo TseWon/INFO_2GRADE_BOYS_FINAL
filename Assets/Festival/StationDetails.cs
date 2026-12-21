@@ -13,6 +13,41 @@ namespace HollowCreek
             SceneManager.sceneLoaded += Dress;
         }
 
+        static void WeatherExterior(Scene scene,GameObject owner)
+        {
+            var damage=Resources.Load<GameObject>("D9/StationDamage");
+            var shader=Resources.Load<Shader>("D9/WeatheredStation");
+            if(!damage || !shader || !shader.isSupported)return;
+            var parts=damage.GetComponentsInChildren<MeshFilter>(true);
+            var finishes=new System.Collections.Generic.Dictionary<Material,Material>();
+            foreach(var root in scene.GetRootGameObjects())
+            {
+                bool iron=root.name=="Hollow Creek Iron Perimeter";
+                if(!iron && root.name!="Surface Research Station - Snow Site")continue;
+                foreach(var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if(!iron && r.TryGetComponent<MeshFilter>(out var target))
+                    foreach(var part in parts)
+                        if(r.name==part.name || r.name=="LOD1_"+part.name)
+                            target.sharedMesh=part.sharedMesh;
+                    var original=r.sharedMaterial;
+                    if(!original)continue;
+                    if(iron){
+                        if(!original.name.StartsWith("IP_") || original.name=="IP_Concrete")continue;
+                    }else if(original.name!="SR_IvoryPaint" && original.name!="SR_RoofAlloy" &&
+                             original.name!="SR_Graphite" && original.name!="SR_SmokedGlazing")continue;
+                    if(!finishes.TryGetValue(original,out var aged)){
+                        aged=new Material(original){shader=shader};
+                        aged.SetFloat("_Iron",iron?1:0);
+                        aged.SetFloat("_Glass",original.name=="SR_SmokedGlazing"?1:0);
+                        finishes.Add(original,aged);
+                        owner.AddComponent<PropMaterialLifetime>().owned=aged;
+                    }
+                    r.sharedMaterial=aged;
+                }
+            }
+        }
+
         static void Dress(Scene scene, LoadSceneMode mode)
         {
             if (!scene.path.StartsWith("Assets/Scene/SoloScene") || scene.name.Length!=10 || scene.name[9]<'1' || scene.name[9]>'5') return;
@@ -38,6 +73,15 @@ namespace HollowCreek
                 r.SetPropertyBlock(props);
             }
             if(scene.name=="SoloScene1"){
+                WeatherExterior(scene,group);
+                var trail=Resources.Load<Mesh>("D9/DriftTrail");
+                if(trail)
+                foreach(var root in scene.GetRootGameObjects())
+                {
+                    var floor=root.transform.Find("Snow-covered ground 400 x 400 m");
+                    if(floor && floor.TryGetComponent<MeshFilter>(out var filter))
+                        filter.sharedMesh=trail;
+                }
                 var snow=Resources.Load<GameObject>("D9/ForecourtSnow");
                 var shader=Resources.Load<Shader>("D9/SnowRelief");
                 if(snow && shader){
