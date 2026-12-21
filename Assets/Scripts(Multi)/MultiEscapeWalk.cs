@@ -10,6 +10,9 @@ namespace FacilityEscape
         [SerializeField] private Transform standUpPoint;
         [SerializeField] private float speed = 2.5f;
         private CharacterController motor;
+        private float normalHeight;
+        private Vector3 normalCenter;
+        private bool crawling;
         private Vector3 seatedPosition;
         private EscapeStage previous = EscapeStage.Ready;
         private float verticalSpeed;
@@ -24,6 +27,7 @@ namespace FacilityEscape
         private void Awake()
         {
             motor = GetComponent<CharacterController>();
+            normalHeight = motor.height; normalCenter = motor.center;
             seatedPosition = transform.position;
             motor.enabled = false;
         }
@@ -82,6 +86,13 @@ namespace FacilityEscape
                 }
                 return;
             }
+            bool low = MultiEscapeCampaign.AtVent(transform.position);
+            if (crawling != low)
+            {
+                crawling = low;
+                motor.height = low ? .92f : normalHeight;
+                motor.center = low ? Vector3.up * .51f : normalCenter;
+            }
             if (!motor.enabled || player == null || !player.LocalInput || player.ViewCamera == null ||
                 !game.CanExplore || Cursor.lockState != CursorLockMode.Locked ||
                 (game.Campaign != null && game.Campaign.Rules.Swarming)) return;
@@ -93,7 +104,7 @@ namespace FacilityEscape
             Vector3 right = Vector3.Cross(Vector3.up, forward);
             if (motor.isGrounded && verticalSpeed < 0) verticalSpeed = -2;
             verticalSpeed = Mathf.Max(-20, verticalSpeed - 20 * Time.deltaTime);
-            motor.Move(((forward * input.y + right * input.x) * (Sprinting ? speed * 1.85f : speed) + Vector3.up * verticalSpeed) * Time.deltaTime);
+            motor.Move(((forward * input.y + right * input.x) * (crawling ? 1.65f : Sprinting ? speed * 1.85f : speed) + Vector3.up * verticalSpeed) * Time.deltaTime);
 #endif
         }
         public void Warp(Vector3 position)

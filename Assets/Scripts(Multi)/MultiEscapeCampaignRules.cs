@@ -13,6 +13,7 @@ namespace FacilityEscape
         public int[] code = { 4, 7, 2 }, entry = { 0, 0, 0 };
         public bool swarmHit, gateOpen, ropeDown;
         public float killerDistance;
+        public double shutterAt = -1;
         public int powerRelays, distractions, activeDistraction = -1;
         public double distractionUntil, gateBreach;
         public bool gateForced;

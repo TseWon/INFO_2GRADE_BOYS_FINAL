@@ -26,6 +26,11 @@ namespace FacilityEscape
         private readonly System.Random random = new System.Random();
         private MultiEscapeAtmosphere atmosphere;
         private Transform rope;
+        private Transform shutter;
+        private Vector3 killerScale;
+        public static bool AtVent(Vector3 p) => p.x < -13.1f && p.x > -18.9f && Mathf.Abs(p.z - 30) < 1.55f;
+        private static bool AtBend(Vector3 p) => p.x < -9.7f && p.x > -14.3f && p.z < 33 && p.z > 23;
+        public static float ShutterDrop(double age) => Mathf.Clamp01((float)age / .58f) * Mathf.Clamp01((float)age / .58f);
         private int seenFeedback;
         private Transform killerTorso, killerMask;
         private float gateRouteDistance = float.PositiveInfinity;
@@ -35,6 +40,8 @@ namespace FacilityEscape
         private void Awake()
         {
             game.Campaign = this;
+            shutter = transform.Find("03_Pursuit/Switchback/DropShutter");
+            killerScale = killer.localScale;
             doorClosed = searchDoor.localPosition; gateClosed = teamGate.localPosition;
             atmosphere = gameObject.AddComponent<MultiEscapeAtmosphere>();
             atmosphere.campaign = this;
@@ -115,6 +122,8 @@ namespace FacilityEscape
             Rules.Advance(dt, gateRouteDistance);
             if (State.chapter == EscapeChapter.Chase)
             {
+                if (State.shutterAt < 0 && (AtBend(playerA.transform.position) || AtBend(playerB.transform.position)))
+                    State.shutterAt = State.chaseElapsed;
                 Vector3 position = RoutePosition(State.killerDistance);
                 CheckCaught(playerA, position); CheckCaught(playerB, position);
             }
@@ -180,7 +189,7 @@ namespace FacilityEscape
             bool accepted = Rules.Act(role, action);
             if (action == 6 && !accepted) Reply(role, "증거 3개를 확인하고, 심장 → 눈 → 손 순서로 암호를 맞추세요. 동료도 문 앞으로 와야 합니다.");
             if ((action == 7 || action == 8) && !accepted && State.powerRelays != 3)
-                Reply(role, "전원이 끊겼습니다. A는 첫 구역 왼쪽, B는 두 번째 구역 왼쪽 배전반을 복구하세요.");
+                Reply(role, "전원이 끊겼습니다. A는 첫 구역 왼쪽, B는 개구멍 통과 후 왼쪽 배전반을 복구하세요.");
             if ((action == 13 || action == 14) && !accepted) Reply(role, "자기 역할의 배전반만 복구할 수 있습니다. 이미 켠 전원은 유지됩니다.");
             if ((action == 13 || action == 14) && accepted) Reply(role, "전원을 복구했습니다. 동료의 전원도 확인한 뒤 철문으로 가세요.");
             if ((action == 15 || action == 16) && accepted) Reply(role, "소음 장치 작동! 5초 동안 추격이 느려집니다.");
@@ -198,6 +207,11 @@ namespace FacilityEscape
         }
         private void LateUpdate()
         {
+            if (shutter != null)
+            {
+                float drop = State.shutterAt < 0 ? 0 : ShutterDrop(State.chaseElapsed - State.shutterAt);
+                shutter.localPosition = Vector3.up * (3.68f * (1 - drop));
+            }
             bool afterSearch = State.chapter == EscapeChapter.Chase || State.chapter == EscapeChapter.Won || State.chapter == EscapeChapter.Failed && State.chaseElapsed > 0;
             searchDoor.localPosition = Vector3.MoveTowards(searchDoor.localPosition, doorClosed + (afterSearch ? Vector3.up * 3.8f : Vector3.zero), Time.unscaledDeltaTime * 3);
             teamGate.localPosition = Vector3.MoveTowards(teamGate.localPosition, gateClosed + (State.gateOpen ? Vector3.up * 3.8f : Vector3.zero), Time.unscaledDeltaTime * 4);
@@ -208,6 +222,7 @@ namespace FacilityEscape
             if (killer.gameObject.activeSelf)
             {
                 killer.position = RoutePosition(State.killerDistance);
+                killer.localScale = Vector3.Scale(killerScale, new Vector3(1, AtVent(killer.position) ? .48f : 1, 1));
                 Vector3 direction = RoutePosition(State.killerDistance + .2f) - killer.position;
                 if (direction.sqrMagnitude > .001f) killer.rotation = Quaternion.LookRotation(direction);
                 float gait = Mathf.Sin(State.killerDistance * 5.5f);
@@ -251,7 +266,7 @@ namespace FacilityEscape
                 if (game.Rules.Stage == EscapeStage.Ready)
                 {
                     root.Q<Label>("modalTitle").text = "연쇄살인마의 집";
-                    root.Q<Label>("modalBody").text = "01 전기의자: B가 벽의 단서를 읽고 A가 색상·기호를 조작합니다. 오답은 둘 다 -1 HP, 세 번 틀리면 감전사합니다.\n02 증거실: 3분 안에 증거 3개로 암호를 푸세요.\n03 추격전: A·B 전원을 복구하고 함께 철문을 여세요. 소음 장치로 추격을 늦추고 담장을 넘어 둘 다 탈출하세요.\n\nE / 클릭: 상호작용 · 마우스: 시점\nWASD: 이동 · Shift: 달리기 · Esc: 커서 해제\n방 만들기 / 6자리 방 코드로 참가";
+                    root.Q<Label>("modalBody").text = "01 전기의자: B가 벽의 단서를 읽고 A가 색상·기호를 조작합니다. 오답은 둘 다 -1 HP, 세 번 틀리면 감전사합니다.\n02 증거실: 3분 안에 증거 3개로 암호를 푸세요.\n03 추격전: 셔터 옆 낮은 통로로 이동하면 자동으로 숙입니다. A·B 전원을 복구하고 함께 철문을 여세요. 소음 장치로 추격을 늦추고 담장을 넘어 둘 다 탈출하세요.\n\nE / 클릭: 상호작용 · 마우스: 시점\nWASD: 이동 · Shift: 달리기 · Esc: 커서 해제\n방 만들기 / 6자리 방 코드로 참가";
                     root.Q<Label>("statusLabel").text = "게임 시작 전 역할과 조작법을 확인하세요";
                 }
                 else if (game.Rules.Stage == EscapeStage.Failed)
@@ -270,7 +285,7 @@ namespace FacilityEscape
             if (State.chapter == EscapeChapter.Chase)
                 journal.text = "협동 탈출\n" +
                     ((State.powerRelays & 1) != 0 ? "✓ A 전원" : "□ A 전원: 첫 구역 왼쪽") + "\n" +
-                    ((State.powerRelays & 2) != 0 ? "✓ B 전원" : "□ B 전원: 두 번째 구역 왼쪽") + "\n" +
+                    ((State.powerRelays & 2) != 0 ? "✓ B 전원" : "□ B 전원: 개구멍 통과 후 왼쪽") + "\n" +
                     (State.gateOpen ? State.gateForced ? "철문 파괴됨 · 즉시 이동!" : "✓ 철문 개방" : "A / B 스위치 E 함께 2초") +
                     "\n" + (State.lifted == 3 ? "✓ 두 사람 모두 담장 통과" : State.ropeDown ? "밧줄이 내려왔습니다. 남은 사람은 담장에서 E" : State.lifted != 0 ? "올라간 사람: E로 밧줄 내리기" : "발판 E 유지 → 동료가 담장 E") +
                     "\n둘 다 마지막 출구에서 E";

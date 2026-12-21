@@ -1,0 +1,424 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FacilityEscape
+{
+    [DefaultExecutionOrder(300)]
+    public sealed class BlastPreview : MonoBehaviour
+    {
+        public MultiEscapeCampaign campaign;
+        private AudioSource breath, footsteps, saw, siren, swarm, impact, drone;
+        private ParticleSystem insects;
+        private Material insectMaterial;
+        private Texture2D insectTexture;
+        private readonly List<AudioClip> clips = new List<AudioClip>();
+        private readonly Vector3[] cameraRest = new Vector3[2];
+        private Vector3 previousPosition;
+        private float footDistance;
+        private bool hitPlayed;
+        private AudioSource lure, gateImpact;
+        private int lastBreachBeat;
+        private Light flashlight;
+        private Color searchFogColor = new Color(.105f, .13f, .15f, 1f);
+        private Color chaseFogColor = new Color(.12f, .055f, .052f, 1f);
+
+        public static string Check(){
+            if(!Application.isPlaying)return "stopped";
+            var obj=new GameObject("TemporaryBlastCheck");
+            var x=obj.AddComponent<BlastPreview>();
+            try {
+                x.PrepareBlasts();
+                x.fuse.mute=x.boom.mute=true;
+                for(int i=0;i<3;i++){
+                    x.UpdateAmbush(true);
+                    if(!x.armed) return "not armed";
+                    x.trapStart-=.32f;
+                    x.UpdateAmbush(true);
+                    if(x.nextTrap!=i+1||x.bundles[i].gameObject.activeSelf)return "trigger failed";
+                }
+                var result="traps="+x.nextTrap+" particles="+x.fire.particleCount+"/"+x.dust.particleCount+"/"+x.sparks.particleCount+" audio="+x.boom.clip.samples+" light="+x.flare.intensity;
+                x.UpdateAmbush(false);
+                return result+" reset="+x.nextTrap;
+            } finally { obj.SetActive(false); Destroy(obj); }
+        }
+        private void Start()
+        {
+            ApplyVisualPolish();
+            CreateFlashlight();
+            ApplyBrickWallMaterial();
+            breath = Source("Breathing", 0, 3, true);
+            footsteps = Source("MetalFootstep", 1, .3f, false);
+            saw = Source("Chainsaw", 2, 2, true);
+            siren = Source("Alarm", 3, 4, true);
+            swarm = Source("InsectSwarm", 4, 2, true);
+            impact = Source("TableImpact", 5, .6f, false);
+            drone = Source("BasementDrone", 6, 4, true);
+            lure = Source("NoiseLure", 3, 1, true);
+            lure.spatialBlend = 1; lure.minDistance = 3; lure.maxDistance = 30; lure.pitch = 1.7f;
+            gateImpact = Source("GateImpact", 5, .6f, false);
+            gateImpact.spatialBlend = 1; gateImpact.minDistance = 3; gateImpact.maxDistance = 30;
+            cameraRest[0] = campaign.playerA.ViewCamera.transform.localPosition;
+            cameraRest[1] = campaign.playerB.ViewCamera.transform.localPosition;
+            var obj = new GameObject("InsectSwarm_PooledParticles");
+            obj.transform.SetParent(transform, false);
+            insects = obj.AddComponent<ParticleSystem>();
+            insects.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = insects.main;
+            main.playOnAwake = false; main.loop = true; main.duration = 4;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.5f, 1.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(.3f, 1.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.025f, .065f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0, 6.28f);
+            main.maxParticles = 4000; main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.startColor = new Color(.12f, .065f, .025f, 1);
+            var emission = insects.emission; emission.rateOverTime = 3200;
+            var shape = insects.shape; shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(1.8f, 1.2f, .4f);
+            var noise = insects.noise; noise.enabled = true; noise.strength = .35f; noise.frequency = 7;
+            insectTexture = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
+            {
+                float dx = x - 16, dy = y - 16;
+                bool body = dx * dx / 20 + dy * dy / 90 < 1;
+                bool legs = Mathf.Abs(dx) < 12 && (Mathf.Abs(dy - dx * .4f) < 1.2f || Mathf.Abs(dy + dx * .4f) < 1.2f || Mathf.Abs(dy) < 1);
+                insectTexture.SetPixel(x, y, body || legs ? Color.white : Color.clear);
+            }
+            insectTexture.Apply();
+            var insectTemplate = Resources.Load<Material>("MultiEscapeInsects");
+            insectMaterial = insectTemplate != null ? new Material(insectTemplate) : new Material(Shader.Find("Particles/Standard Unlit"));
+            insectMaterial.SetFloat("_Mode", 2); insectMaterial.SetFloat("_SrcBlend", 5); insectMaterial.SetFloat("_DstBlend", 10);
+            insectMaterial.SetFloat("_ZWrite", 0); insectMaterial.EnableKeyword("_ALPHABLEND_ON"); insectMaterial.renderQueue = 3000;
+            insectMaterial.mainTexture = insectTexture;
+            insects.GetComponent<ParticleSystemRenderer>().sharedMaterial = insectMaterial;
+        }
+
+        private void CreateFlashlight()
+        {
+            var camera = campaign.LocalPlayer.ViewCamera.transform;
+            var lightObject = new GameObject("Player_Flashlight");
+            lightObject.transform.SetParent(camera, false);
+            lightObject.transform.localPosition = new Vector3(0, -.08f, .18f);
+            flashlight = lightObject.AddComponent<Light>();
+            flashlight.type = LightType.Spot;
+            flashlight.color = new Color(.78f, .87f, 1f);
+            flashlight.intensity = 2.8f;
+            flashlight.range = 13f;
+            flashlight.spotAngle = 52f;
+            flashlight.innerSpotAngle = 34f;
+            flashlight.shadows = QualitySettings.GetQualityLevel() >= 3 && SystemInfo.graphicsShaderLevel >= 40
+                ? LightShadows.Soft : LightShadows.None;
+            flashlight.shadowStrength = .72f;
+            flashlight.shadowBias = .04f;
+            flashlight.renderMode = LightRenderMode.ForcePixel;
+            flashlight.enabled = campaign.LocalPlayer != campaign.playerA;
+        }
+
+        private static void ApplyBrickWallMaterial()
+        {
+            var brick = Resources.Load<Material>("MultiEscapeBrickWall");
+            if (brick == null) return;
+
+            var renderers = FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var wall in renderers)
+            {
+                string name = wall.gameObject.name;
+                if (name == "LeftWall" || name == "RightWall" || name == "BackWall" ||
+                    name == "OuterWall" || name == "Wall_L" || name == "Wall_R" ||
+                    name == "DoorWall" || name == "TurnWall_1" || name == "TurnWall_2" ||
+                    name == "TurnWall_3" || name == "EndWall" || name == "05_ObserverWall" ||
+                    name == "BoostWall")
+                    wall.sharedMaterial = brick;
+            }
+        }
+
+        private static void ApplyVisualPolish()
+        {
+            // Give the industrial corridors a little depth while keeping nearby
+            // clues and player silhouettes readable.
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(.105f, .13f, .15f, 1f);
+            RenderSettings.fogDensity = .012f;
+
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(.29f, .34f, .38f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(.12f, .14f, .15f, 1f);
+            RenderSettings.ambientGroundColor = new Color(.045f, .04f, .035f, 1f);
+            RenderSettings.ambientIntensity = 1.05f;
+            RenderSettings.reflectionIntensity = .8f;
+            RenderSettings.reflectionBounces = 2;
+        }
+        private AudioSource Source(string name, int kind, float length, bool loop)
+        {
+            const int rate = 22050;
+            var samples = new float[Mathf.CeilToInt(length * rate)];
+            var random = new System.Random(kind * 47 + 11);
+            float filtered = 0;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float t = i / (float)rate;
+                float n = (float)random.NextDouble() * 2 - 1;
+                filtered = Mathf.Lerp(filtered, n, .1f);
+                float wave;
+                switch (kind)
+                {
+                    case 0: wave = filtered * Mathf.Pow(Mathf.Max(0, Mathf.Sin(t / length * Mathf.PI * 2)), 1.3f); break;
+                    case 1: wave = (n * .35f + Mathf.Sin(t * 1800) * .35f) * Mathf.Exp(-t * 22); break;
+                    case 2: wave = (Mathf.PingPong(t * 87, 1) * 2 - 1) * .38f + n * .17f; break;
+                    case 3: wave = Mathf.Sin(2 * Mathf.PI * 460 * t - 170 * Mathf.Cos(Mathf.PI * t)) * .35f; break;
+                    case 4: wave = n * .35f + Mathf.Sin(t * 1450) * Mathf.Sin(t * 91) * .24f; break;
+                    case 7: wave = (n-filtered)*(.24f+.55f*Mathf.Pow(Mathf.Abs(n),12)); break;
+                    case 8:
+                        float bass = Mathf.Sin(280*t+16*(1-Mathf.Exp(-29*t)));
+                        float crack = n*.78f*Mathf.Exp(-t*38);
+                        float rumble = (filtered*2.1f + bass*.48f)*Mathf.Exp(-t*3.7f);
+                        float tail = i>3370 ? samples[i-3371]*.27f + samples[i-2287]*.18f : 0;
+                        wave = Mathf.Clamp(crack+rumble+tail,-.96f,.96f);
+                        break;
+                    case 5: wave = (Mathf.Sin(t * 260) * .65f + n * .25f) * Mathf.Exp(-t * 10); break;
+                    default: wave = Mathf.Sin(2 * Mathf.PI * 48 * t) * .25f + filtered * .15f; break;
+                }
+                float envelope = Mathf.Min(1, t * (kind == 8 ? 1100 : 60)) * Mathf.Min(1, (length - t) * 60);
+                samples[i] = wave * envelope;
+            }
+            var clip = AudioClip.Create(name, samples.Length, 1, rate, false); clip.SetData(samples, 0); clips.Add(clip);
+            var audioObject = new GameObject(name + "_Audio"); audioObject.transform.SetParent(transform, false);
+            var source = audioObject.AddComponent<AudioSource>(); source.clip = clip; source.loop = loop;
+            source.playOnAwake = false; source.volume = 0;
+            if (loop) source.Play();
+            return source;
+        }
+        // Each client sees the ambush when they reach the corner, even when separated.
+        private static readonly Vector3[] traps = {
+            new Vector3(-2.8f, 1.77f, 24.6f),
+            new Vector3(2.8f, 1.3f, 40.2f),
+            new Vector3(-2.8f, 1.55f, 59.65f)
+        };
+        private int nextTrap;
+        private float trapStart;
+        private Transform[] bundles;
+        private Light flare;
+        private AudioSource fuse, boom;
+        private ParticleSystem fire, dust, sparks;
+        private Material blastSprite, redPaper, strap;
+        private Texture2D puff;
+        private float recoil;
+        private bool armed;
+
+        private ParticleSystem Plume(string label, float life, float speed, float size, float gravity, Color hot, Color cold)
+        {
+            var go = new GameObject(label);
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = main.loop = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(life * .5f, life);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed * .25f, speed);
+            main.startSize = new ParticleSystem.MinMaxCurve(size * .55f, size);
+            main.gravityModifier = gravity;
+            var emission = ps.emission; emission.enabled = false;
+            var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = .09f;
+            var tint = ps.colorOverLifetime; tint.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[]{new GradientColorKey(hot,0),new GradientColorKey(cold,.7f)},
+                new[]{new GradientAlphaKey(hot.a,0),new GradientAlphaKey(cold.a,.55f),new GradientAlphaKey(0,1)});
+            tint.color = g;
+            var scale = ps.sizeOverLifetime; scale.enabled = true;
+            scale.size = new ParticleSystem.MinMaxCurve(1, gravity > 0 ? AnimationCurve.Linear(0,1,1,.1f) : AnimationCurve.Linear(0,.23f,1,1.6f));
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = blastSprite;
+            if (gravity > 0) { r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = .025f; r.lengthScale = 2; }
+            return ps;
+        }
+
+        private void PrepareBlasts()
+        {
+            puff = new Texture2D(64,64,TextureFormat.RGBA32,false);
+            for(int y=0;y<64;y++) for(int x=0;x<64;x++)
+            {
+                float radius = Vector2.Distance(new Vector2(x,y),new Vector2(31.5f,31.5f))/31;
+                float a = Mathf.SmoothStep(1,0,radius) * (.55f + .45f*Mathf.PerlinNoise(x*.14f,y*.14f));
+                puff.SetPixel(x,y,new Color(1,1,1,a));
+            }
+            puff.Apply(false,true);
+            blastSprite = new Material(Shader.Find("Sprites/Default")) { mainTexture = puff };
+            redPaper = new Material(Shader.Find("Standard")) { color = new Color(.82f,.046f,.018f) };
+            strap = new Material(redPaper) { color = new Color(.085f,.07f,.055f) };
+            bundles = new Transform[traps.Length];
+            for(int i=0;i<traps.Length;i++)
+            {
+                var root = bundles[i] = new GameObject("Dynamite_"+i).transform;
+                root.SetParent(transform,false);
+                root.position = traps[i];
+                root.rotation = Quaternion.Euler(0,0,12*Mathf.Sign(traps[i].x));
+                void Tube(Vector3 pos,float width,float height,Material mat)
+                {
+                    var tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    var col = tube.GetComponent<Collider>(); col.enabled = false; Destroy(col);
+                    tube.transform.SetParent(root,false);
+                    tube.transform.localPosition = pos;
+                    tube.transform.localScale = new Vector3(width,height*.5f,width);
+                    tube.GetComponent<Renderer>().sharedMaterial = mat;
+                }
+                Tube(Vector3.zero,.12f,.58f,redPaper);
+                for(int j=0;j<6;j++)
+                    Tube(Quaternion.Euler(0,60*j,0)*Vector3.forward*.116f,.117f,.56f,redPaper);
+                foreach(float h in new[]{-.15f,.15f}) Tube(Vector3.up*h,.36f,.061f,strap);
+                Tube(Vector3.up*.36f,.024f,.16f,strap);
+            }
+            flare = new GameObject("BlastFlash").AddComponent<Light>();
+            flare.transform.SetParent(transform,false);
+            flare.range = 7; flare.intensity = 0;
+            flare.renderMode = LightRenderMode.ForcePixel;
+            dust = Plume("Smoke",1.65f,1.4f,1.65f,-.12f,new Color(.34f,.29f,.24f,.44f),new Color(.09f,.08f,.07f,.24f));
+            fire = Plume("Fireball",.43f,3.45f,1.3f,-.25f,new Color(1,.96f,.65f),new Color(1,.22f,.015f,.85f));
+            sparks = Plume("Embers",.72f,8,.065f,1.25f,new Color(1,1,.75f),new Color(1,.35f,.02f));
+            fuse = Source("Fuse",7,.34f,false);
+            boom = Source("Blast",8,1.85f,false);
+            fuse.volume = .32f; boom.volume = .82f;
+            fuse.minDistance = boom.minDistance = 3;
+            fuse.spatialBlend = boom.spatialBlend = .8f;
+        }
+
+        private void UpdateAmbush(bool chasing)
+        {
+            if (!chasing)
+            {
+                if (bundles != null && (armed || nextTrap > 0 || bundles[0].gameObject.activeSelf))
+                {
+                    foreach(var b in bundles) b.gameObject.SetActive(false);
+                    flare.intensity = recoil = 0;
+                    fuse.Stop(); boom.Stop(); fire.Clear(); dust.Clear(); sparks.Clear();
+                }
+                nextTrap = 0; armed = false;
+                return;
+            }
+            if (bundles == null) PrepareBlasts();
+            if (!armed && nextTrap == 0 && !bundles[0].gameObject.activeSelf)
+                foreach(var b in bundles) b.gameObject.SetActive(true);
+            float elapsed = Time.time - trapStart - .31f;
+            if (!armed)
+            {
+                if (nextTrap > 0)
+                {
+                    flare.intensity = 14 * Mathf.Exp(-elapsed*16);
+                    recoil = .092f * Mathf.Exp(-elapsed*8);
+                }
+                if (nextTrap >= traps.Length) return;
+                var p = traps[nextTrap] - Vector3.forward*2;
+                var delta = traps[nextTrap] - p;
+                if (delta.z < -1) { bundles[nextTrap++].gameObject.SetActive(false); trapStart = Time.time-3; return; }
+                if (delta.z > 2.65f || Mathf.Abs(delta.x)>2.25f) return;
+                trapStart = Time.time; armed = true;
+                flare.transform.position = fuse.transform.position = traps[nextTrap]+Vector3.up*.44f;
+                flare.color = new Color(1,.19f,.025f);
+                fuse.Play();
+            }
+            float t = Time.time - trapStart;
+            flare.intensity = 1.5f + Mathf.Sin(t*77);
+            sparks.transform.position = flare.transform.position;
+            if (t < .31f) { sparks.Emit(1); return; }
+            Vector3 point = traps[nextTrap];
+            bundles[nextTrap++].gameObject.SetActive(false);
+            armed = false;
+            flare.transform.position = boom.transform.position = point;
+            flare.color = new Color(1,.61f,.26f); flare.intensity = 14;
+            recoil = .092f;
+            dust.transform.position = fire.transform.position = sparks.transform.position = point;
+            dust.Emit(24); fire.Emit(43); sparks.Emit(87);
+            boom.Play();
+        }
+
+        private void LateUpdate()
+        {
+            if (breath == null) return;
+            var state = campaign.State;
+            bool search = state.chapter == EscapeChapter.Search;
+            bool chase = state.chapter == EscapeChapter.Chase;
+            UpdateAmbush(chase);
+            float tension = search ? Mathf.Clamp01((60 - (float)campaign.Rules.Remaining) / 20) : 0;
+            bool bugs = campaign.Rules.Swarming;
+            breath.volume = search && !campaign.Rules.Silent && !bugs && !state.swarmHit ? tension * .65f : 0;
+            drone.volume = (search || chase) && !campaign.Rules.Silent && !bugs ? .17f : 0;
+            siren.volume = chase ? .16f : 0;
+            float distance = Vector3.Distance(campaign.LocalPlayer.transform.position, campaign.killer.position);
+            RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, chase ? chaseFogColor : searchFogColor, Time.unscaledDeltaTime * 1.8f);
+            RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor,
+                chase ? new Color(.22f, .12f, .12f, 1f) : new Color(.29f, .34f, .38f, 1f), Time.unscaledDeltaTime * 1.4f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor,
+                chase ? new Color(.105f, .055f, .052f, 1f) : new Color(.12f, .14f, .15f, 1f), Time.unscaledDeltaTime * 1.4f);
+            RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor,
+                chase ? new Color(.032f, .022f, .022f, 1f) : new Color(.045f, .04f, .035f, 1f), Time.unscaledDeltaTime * 1.4f);
+            RenderSettings.ambientIntensity = Mathf.Lerp(RenderSettings.ambientIntensity, chase ? .88f : 1.05f, Time.unscaledDeltaTime * 1.4f);
+            if (flashlight != null)
+            {
+                bool flashlightOn = campaign.LocalPlayer != campaign.playerA || state.chapter != EscapeChapter.Chair;
+                flashlight.enabled = flashlightOn;
+                if (flashlightOn)
+                {
+                    float threat = chase ? 1f - Mathf.Clamp01((distance - 3f) / 18f) : 0f;
+                    float flicker = chase && threat > .12f
+                        ? Mathf.Lerp(1f, .52f, threat * Mathf.Pow(Mathf.PerlinNoise(Time.unscaledTime * 19f, 4.7f), 5f))
+                        : 1f;
+                    flashlight.intensity = 2.8f * flicker;
+                }
+            }
+            saw.volume = chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0;
+            saw.transform.position = campaign.killer.position + Vector3.up;
+            saw.spatialBlend = 1; saw.minDistance = 2; saw.maxDistance = 35;
+            saw.pitch = chase ? campaign.Rules.WindingUp ? 1.5f : campaign.Rules.Rushing ? 1.8f : campaign.Rules.Distracted ? .75f : 1 + Mathf.Sin(Time.unscaledTime * 2) * .08f : 1;
+            lure.volume = chase && campaign.Rules.Distracted ? .65f : 0;
+            if (state.activeDistraction >= 0 && state.activeDistraction < campaign.targets.Length)
+                lure.transform.position = campaign.targets[state.activeDistraction].transform.position;
+            int breachBeat = Mathf.CeilToInt((float)state.gateBreach);
+            if (chase && breachBeat > lastBreachBeat)
+            { gateImpact.transform.position = campaign.teamGate.position; gateImpact.volume = .8f; gateImpact.Play(); }
+            lastBreachBeat = breachBeat;
+            swarm.volume = bugs ? .7f : 0;
+            if (bugs)
+            {
+                var camera = campaign.LocalPlayer.ViewCamera.transform;
+                insects.transform.SetPositionAndRotation(camera.position + camera.forward * .8f, camera.rotation);
+                if (!insects.isPlaying) insects.Play();
+            }
+            else if (insects.isPlaying) insects.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (state.swarmHit && !hitPlayed) { impact.volume = .7f; impact.Play(); hitPlayed = true; }
+            if (state.chapter == EscapeChapter.Chair) { hitPlayed = false; footDistance = 0; }
+            var position = campaign.LocalPlayer.transform.position;
+            float delta = Vector3.Distance(position, previousPosition);
+            if ((search || chase) && delta < 1) footDistance += delta;
+            previousPosition = position;
+            // Approaching footsteps continue while the player is still during the final minute.
+            if (footDistance > 1.6f || search && tension > 0 && !campaign.Rules.Silent && !bugs &&
+                Mathf.Repeat(Time.unscaledTime, Mathf.Lerp(1.1f, .4f, tension)) < Time.unscaledDeltaTime)
+            {
+                footsteps.volume = .22f + tension * .18f; footsteps.pitch = chase ? 1.15f : .85f;
+                footsteps.Play(); footDistance = 0;
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                var player = i == 0 ? campaign.playerA : campaign.playerB;
+                float chaseTension = chase ? 1f - Mathf.Clamp01((distance - 3f) / 18f) : 0f;
+                float trauma = bugs ? .055f : search && state.swarmHit && state.elapsed < 140
+                    ? .1f * (float)(140 - state.elapsed) : chaseTension * .016f;
+                if (player == campaign.LocalPlayer) trauma += recoil;
+                player.ViewCamera.transform.localPosition = cameraRest[i] + new Vector3(
+                    Mathf.Sin(Time.unscaledTime * 47) * trauma, Mathf.Cos(Time.unscaledTime * 39) * trauma, 0);
+            }
+        }
+        private void OnDestroy()
+        {
+            if (blastSprite) Destroy(blastSprite);
+            if (redPaper) Destroy(redPaper);
+            if (strap) Destroy(strap);
+            if (puff) Destroy(puff);
+            foreach (var clip in clips) if (clip != null) Destroy(clip);
+            if (insectMaterial != null) Destroy(insectMaterial);
+            if (insectTexture != null) Destroy(insectTexture);
+        }
+    }
+}
+
+
