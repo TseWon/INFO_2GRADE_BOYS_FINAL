@@ -37,7 +37,7 @@
                 <ui:Label name="modalBody" class="body" />
                 <ui:VisualElement name="connectionControls" class="connection-controls">
                     <ui:Button name="hostButton" text="HOST / PLAYER A" class="control" focusable="false" />
-                    <ui:TextField name="addressField" label="Room code" max-length="6" class="address-field" />
+                    <ui:TextField name="addressField" label="Invite" max-length="128" class="address-field" />
                     <ui:Button name="joinButton" text="JOIN / PLAYER B" class="control" focusable="false" />
                 </ui:VisualElement>
                 <ui:Label name="connectionLabel" class="body connection-status" />

@@ -12,9 +12,6 @@ if (!fs.existsSync('cloudflared.exe')) {
 }
 if (createHash('sha256').update(fs.readFileSync('cloudflared.exe')).digest('hex') !== hash)
   throw Error('Tunnel checksum mismatch')
-const config = JSON.parse(fs.readFileSync('.vercel/project.json'))
-fs.mkdirSync('address/.vercel', { recursive: true })
-fs.writeFileSync('address/.vercel/project.json', JSON.stringify({projectId: config.projectId, orgId: config.orgId}))
 await new Promise((resolve, reject) => server.once('error', reject).listen(34771, '127.0.0.1', resolve))
 fs.rmSync('stop.flag', {force:true})
 const tunnel = spawn('./cloudflared.exe', ['tunnel','--no-autoupdate','--protocol','http2','--url','http://127.0.0.1:34771'], {windowsHide:true})
@@ -41,8 +38,7 @@ for(let i=0;i<100;i++){
   if (i===99) throw Error('Tunnel not reachable')
   await delay(2000)
 }
-fs.writeFileSync('address/endpoint.txt', url)
-const publish = spawn('cmd.exe', ['/d','/c','vercel.cmd deploy --prod --yes'], {cwd:'address', stdio:'inherit', windowsHide:true})
-const result = await new Promise(resolve => publish.on('exit', resolve))
-if (result) throw Error('Address update failed. Check vercel login.')
-console.log('READY - keep this window open while playing. Press Ctrl+C to stop.')
+const file = process.env.LOCALAPPDATA + '/FacilityTunnel.txt'
+fs.writeFileSync(file, url)
+process.on('exit',()=>{if(fs.existsSync(file)&&fs.readFileSync(file,'utf8')===url)fs.unlinkSync(file)})
+console.log('READY',url,'Keep running during play.')

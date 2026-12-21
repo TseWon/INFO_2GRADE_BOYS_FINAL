@@ -93,7 +93,7 @@ namespace FacilityEscape
             ? manager.ConnectedClientsIds.Count == 2 : manager.IsConnectedClient && receivedState);
         public bool CanStartRound => IsHost && Connected;
         public EscapeRole LocalRole { get; private set; } = EscapeRole.Blindfolded;
-        public string Status { get; private set; } = "Create a room, or enter a 6-digit room code.";
+        public string Status { get; private set; } = "Create a room or paste an invitation.";
 
         public ushort Port => port;
 
@@ -111,9 +111,30 @@ namespace FacilityEscape
         private readonly bool lanOnly = Environment.GetCommandLineArgs().Contains("-escape-lan");
         private InternetRoom online;
 
+        private string tunnel;
         private void OpenOnline(string code)
         {
-            try { online = new InternetRoom(code == null, port, code); }
+            tunnel = "";
+            if (code == null)
+            {
+                try { tunnel = System.IO.File.ReadAllText(System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FacilityTunnel.txt")).Trim(); }
+                catch (System.IO.IOException) {}
+                catch (UnauthorizedAccessException) {}
+            }
+            else
+            {
+                var parts = code.Split('#');
+                if (parts.Length == 2) { tunnel = parts[0]; code = parts[1]; }
+            }
+            if (!System.Text.RegularExpressions.Regex.IsMatch(tunnel, @"^https://[a-z0-9-]{1,63}\.trycloudflare\.com\z")
+                || (code != null && !System.Text.RegularExpressions.Regex.IsMatch(code, @"^[0-9]{6}\z")))
+            {
+                Status = code == null ? "Run RoomServer/Start.cmd and wait for READY." : "Paste the full invitation including # and six digits.";
+                Changed?.Invoke();
+                return;
+            }
+            try { online = new InternetRoom(code == null, port, code, new Uri("wss://" + new Uri(tunnel).Host + "/play")); }
             catch (SocketException) { Leave("Could not open local network socket."); return; }
             Status = code == null ? "Creating online room..." : "Joining online room " + code + "...";
             Changed?.Invoke();
@@ -143,13 +164,14 @@ namespace FacilityEscape
         {
             if (IsBusy || !Application.isPlaying) return;
             code = code?.Trim();
+            if (!lanOnly) { OpenOnline(code ?? ""); return; }
             if (code == null || code.Length != 6 || code.Any(c => c < '0' || c > '9'))
             {
                 Status = "Enter the 6-digit room code.";
                 Changed?.Invoke();
                 return;
             }
-            if (!lanOnly) { OpenOnline(code); return; }
+
             RoomCode = code;
             if (!OpenDiscovery(false)) return;
             connectingSince = Time.realtimeSinceStartupAsDouble;
@@ -284,7 +306,14 @@ namespace FacilityEscape
                 if (manager == null && online.Code != null)
                 {
                     RoomCode = online.Code;
-                    Begin(online.Host, "127.0.0.1");
+                    bool hosting = online.Host;
+                    Begin(hosting, "127.0.0.1");
+                    if (hosting && manager != null)
+                    {
+                        GUIUtility.systemCopyBuffer = tunnel + "#" + RoomCode;
+                        Status = "Invite copied / Room " + RoomCode + " / Waiting for B";
+                        Changed?.Invoke();
+                    }
                 }
             }
             if (discovery != null) UpdateDiscovery();

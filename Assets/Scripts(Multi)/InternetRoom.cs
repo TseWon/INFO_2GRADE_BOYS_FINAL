@@ -11,20 +11,13 @@ namespace FacilityEscape
     // Unity Transport sees a stable loopback peer across WebSocket reconnects.
     internal sealed class InternetRoom : IDisposable
     {
-        private static readonly System.Net.Http.HttpClient DirectoryClient = new System.Net.Http.HttpClient();
-
-        private static async Task<Uri> ResolveEndpoint(CancellationToken token)
+        private readonly Uri serverUri;
+        private Task<Uri> ResolveEndpoint(CancellationToken token)
         {
-            const string directory = "https://facility-rooms-9354.vercel.app/endpoint.txt";
-            using (var response = await DirectoryClient.GetAsync(directory, token))
-            {
-                response.EnsureSuccessStatusCode();
-                string url = (await response.Content.ReadAsStringAsync()).Trim();
-                if (!System.Text.RegularExpressions.Regex.IsMatch(url, @"^https://[a-z0-9-]+\.trycloudflare\.com$"))
-                    throw new FormatException("Invalid room server address");
-                return new Uri("wss://" + new Uri(url).Host + "/play");
-            }
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(serverUri);
         }
+
         private readonly UdpClient udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         private readonly CancellationTokenSource stop = new CancellationTokenSource();
         private volatile IPEndPoint peer;
@@ -33,8 +26,9 @@ namespace FacilityEscape
         public readonly bool Host;
         public volatile string Code, Error;
 
-        public InternetRoom(bool host, ushort port, string code)
+        public InternetRoom(bool host, ushort port, string code, Uri endpoint)
         {
+            serverUri = endpoint;
             Host = host;
             Port = (ushort)((IPEndPoint)udp.Client.LocalEndPoint).Port;
             if (host) peer = new IPEndPoint(IPAddress.Loopback, port);
