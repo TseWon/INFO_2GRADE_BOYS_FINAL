@@ -1,0 +1,61 @@
+        // Each client sees the ambush when they reach the corner, even when separated.
+        private static readonly Vector3[] traps = {
+            new Vector3(-2.8f, 1.45f, 24.6f),
+            new Vector3(2.8f, 1.3f, 40.2f),
+            new Vector3(-2.8f, 1.55f, 59.65f)
+        };
+        private int nextTrap;
+        private float trapStart;
+        private Transform blade;
+        private Light warning;
+        private AudioSource slam;
+
+        private void UpdateAmbush(bool chasing)
+        {
+            if (!chasing)
+            {
+                nextTrap = 0;
+                if (blade) blade.gameObject.SetActive(false);
+                return;
+            }
+            if (!blade)
+            {
+                var model = Resources.Load<GameObject>("RuptureSaw");
+                var wall = campaign.transform.Find("03_Pursuit/Lockdown");
+                if (!model || !wall) return;
+                blade = Instantiate(model, transform).transform;
+                var steel = wall.GetComponentInChildren<Renderer>().sharedMaterial;
+                foreach (var part in blade.GetComponentsInChildren<Renderer>()) part.sharedMaterial = steel;
+                warning = blade.gameObject.AddComponent<Light>();
+                warning.color = new Color(1, .16f, .035f);
+                warning.range = 4;
+                slam = Source("PartitionSlam", 5, .55f, false);
+                slam.spatialBlend = 1;
+                slam.minDistance = 2;
+                slam.volume = .65f;
+                blade.gameObject.SetActive(false);
+            }
+            if (!blade.gameObject.activeSelf)
+            {
+                if (nextTrap == traps.Length) return;
+                Vector3 p = campaign.LocalPlayer.transform.position;
+                var corner = traps[nextTrap];
+                if (p.z < corner.z - 2.1f) return;
+                if (p.z > corner.z) { nextTrap++; return; }
+                if (Mathf.Abs(p.x - corner.x) > 2.1f) return;
+                nextTrap++;
+                trapStart = Time.time;
+                blade.gameObject.SetActive(true);
+                slam.transform.position = corner;
+                slam.Play();
+            }
+            float t = Time.time - trapStart;
+            if (t >= .84f) { blade.gameObject.SetActive(false); return; }
+            var end = traps[nextTrap - 1];
+            float side = Mathf.Sign(end.x);
+            float reach = Mathf.SmoothStep(0, 1, t / .14f) * Mathf.SmoothStep(1, 0, (t - .34f) / .5f);
+            blade.position = end + Vector3.right * side * (1 - reach) * 3 + Vector3.up * (.28f - .56f * t);
+            blade.rotation = Quaternion.Euler(0, side > 0 ? 180 : 0, 28 - 70 * t);
+            warning.intensity = 5 * reach;
+        }
+
