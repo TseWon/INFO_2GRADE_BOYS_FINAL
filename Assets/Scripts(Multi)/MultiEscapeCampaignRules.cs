@@ -2,12 +2,18 @@ using System;
 
 namespace FacilityEscape
 {
-    public enum EscapeChapter { Chair, Search, Chase, Won, Failed }
+    public enum EscapeChapter { Chair, Search, Chase, Won, Failed, SafeRoom }
 
     [Serializable]
     public sealed class CampaignState
     {
         public EscapeChapter chapter;
+        public double roomTime;
+        public bool unlocked;
+        public int notes, cards;
+        public string cardA = "", cardB = "";
+        public string digits = "";
+        public int mistakes;
         public double elapsed, chaseElapsed, holdAUntil, holdBUntil, braceUntil, gateProgress;
         public int heartsA = 3, heartsB = 3, evidence, lifted, exited, braceRole = -1;
         public int[] code = { 4, 7, 2 }, entry = { 0, 0, 0 };
@@ -34,7 +40,7 @@ namespace FacilityEscape
         public bool Rushing => State.chaseElapsed >= PursuitHeadStart && !Distracted && PursuitPhase >= 5.5 && PursuitPhase < 7;
         public CampaignState State { get; private set; } = new CampaignState();
         public bool Terminal => State.chapter == EscapeChapter.Won || State.chapter == EscapeChapter.Failed;
-        public double Remaining => Math.Max(0, State.chapter == EscapeChapter.Search
+        public double Remaining => State.chapter == EscapeChapter.SafeRoom ? Math.Max(0, 180 - State.roomTime) : Math.Max(0, State.chapter == EscapeChapter.Search
             ? SearchDuration - State.elapsed : ChaseDuration - State.chaseElapsed);
         public bool Swarming => State.chapter == EscapeChapter.Search && State.elapsed >= 135 && State.elapsed < 139;
         public bool Silent => State.chapter == EscapeChapter.Search && State.elapsed >= 132 && State.elapsed < 135;
@@ -48,6 +54,12 @@ namespace FacilityEscape
         public void Advance(double dt, float gateDistance = float.PositiveInfinity)
         {
             if (dt < 0 || double.IsNaN(dt) || double.IsInfinity(dt)) throw new ArgumentOutOfRangeException(nameof(dt));
+            if (State.chapter == EscapeChapter.SafeRoom)
+            {
+                State.roomTime += dt;
+                if (State.roomTime >= 180) Fail("전기톱이 문을 뚫었습니다.");
+                return;
+            }
             if (State.chapter == EscapeChapter.Search)
             {
                 State.elapsed = Math.Min(SearchDuration, State.elapsed + dt);
@@ -78,6 +90,43 @@ namespace FacilityEscape
         {
             if (role != EscapeRole.Blindfolded && role != EscapeRole.Observer) return false;
             int bit = 1 << (int)role;
+            if (State.chapter == EscapeChapter.SafeRoom)
+            {
+                if (action == 20) { State.notes |= bit; return true; }
+                if ((State.notes & bit) == 0) return false;
+                if ((State.cards & bit) == 0)
+                {
+                    bool a = role == EscapeRole.Blindfolded;
+                    if (action != 22 && (action < 30 || action > 39)) return false;
+                    string input = action == 22 ? "" : (a ? State.cardA : State.cardB) + (action - 30);
+                    if (input.Length == 2)
+                    {
+                        if (input == (a ? "53" : "86")) State.cards |= bit;
+                        else State.mistakes++;
+                        input = "";
+                    }
+                    if (a) State.cardA = input;
+                    else State.cardB = input;
+                    return true;
+                }
+                if (State.cards != 3) return false;
+                if (State.unlocked)
+                {
+                    if (role != EscapeRole.Observer || action != 21) return false;
+                    State.chapter = EscapeChapter.Won;
+                    return true;
+                }
+                if (role != EscapeRole.Blindfolded) return false;
+                if (action == 22) { State.digits = ""; return true; }
+                if (action < 30 || action > 39) return false;
+                State.digits += (action - 30).ToString();
+                if (State.digits.Length == 4)
+                {
+                    State.unlocked = State.digits == "6582";
+                    if (!State.unlocked) { State.mistakes++; State.digits = ""; }
+                }
+                return true;
+            }
             if (State.chapter == EscapeChapter.Search)
             {
                 if (Swarming) return false;
@@ -117,7 +166,7 @@ namespace FacilityEscape
                 if ((State.lifted & bit) != 0 && State.chaseElapsed - (role == EscapeRole.Blindfolded ? State.liftAtA : State.liftAtB) < 1.4) return false;
                 if (action == 11 && (State.lifted & bit) != 0) { State.ropeDown = true; return true; }
                 if (action == 12 && State.lifted == 3)
-                { State.exited |= bit; if (State.exited == 3) State.chapter = EscapeChapter.Won; return true; }
+                { State.exited |= bit; if (State.exited == 3) State.chapter = EscapeChapter.SafeRoom; return true; }
             }
             return false;
         }

@@ -6,7 +6,8 @@ export const server = createServer((req, res) => {
   res.end('Facility rooms')
 })
 const sockets = new WebSocketServer({ server, path: '/play', maxPayload: 4096 })
-const rooms = new Map()
+export const rooms = new Map()
+export const booth = { code:null, key:null }
 const attempts = new Map()
 
 function remove(room) {
@@ -47,8 +48,9 @@ sockets.on('connection', (ws, req) => {
       attempts.set(ip, (attempts.get(ip) || 0) + 1)
       if (attempts.get(ip) > 30) return ws.close(1008)
       if (seat === 'A') {
+        if (booth.key && (token !== booth.key || !booth.code || rooms.size)) return ws.close(1008)
         if (rooms.size >= 64) return ws.close(1008)
-        do { room = { code: String(randomInt(100000, 1000000)) } } while (rooms.has(room.code))
+        do { room = { code: booth.code || String(randomInt(100000, 1000000)) } } while (rooms.has(room.code))
         rooms.set(room.code, room)
       } else if (!room?.A?.socket || room.B) return ws.close(1008)
       room[seat] = { token }

@@ -76,7 +76,7 @@ namespace FacilityEscape
             bool blindfolded = role == EscapeRole.Blindfolded && !free;
             if (viewCamera != null)
                 viewCamera.cullingMask = blindfolded
-                    ? originalCullingMask & ~(1 << clueLayer) : originalCullingMask | (1 << clueLayer);
+                    ? originalCullingMask & ~(1 << clueLayer) : (originalCullingMask | (1 << clueLayer)) & (role == EscapeRole.Observer && !free ? ~(1 << 29) : -1);
             if (grayscale != null) grayscale.enabled = blindfolded;
             for (int i = 0; i < movementWhileFree.Length; i++)
                 if (movementWhileFree[i] != null)

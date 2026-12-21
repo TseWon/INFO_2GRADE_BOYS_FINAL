@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><title>격리실 | 실물 단서</title>
+<style>
+body{font:16px "Malgun Gothic";color:#18242a;margin:auto;width:175mm}section{border:1px dashed;padding:6mm 10mm;margin:5mm 0}h2{margin:0;letter-spacing:2px}table{border-collapse:collapse;margin:auto}td,th{width:10mm;height:10mm;text-align:center;font:bold 22px Arial;border:1px solid}th{font-size:14px;color:#536267}p{margin:3mm 0}small{color:#8e3224}@page{size:A4;margin:10mm}@media print{aside{display:none}section{break-inside:avoid}}
+</style>
+<aside><h3>운영자 전용 · 인쇄 시 숨김</h3>A 부스(호스트)는 숫자표를 넣고 1316으로, B 부스(참가자)는 미로를 넣고 7294로 잠그세요. 각자 E로 쪽지를 열어 상대의 번호를 전달합니다. 두 카드 확인 후 A가 출구 번호를 입력하고 B가 E로 문을 엽니다. 매 회차 두 카드를 원위치에 넣고 다시 잠근 뒤 다이얼을 섞으세요.<p>검산용 정답 C1 → D3 → F5 → G6 = 6582. 30초 남으면 “막다른 길에 있는 원은 빼세요”라고 알려주세요.</p><button onclick="print()">A4 인쇄</button></aside>
+<section><h2>A　/　숫자표　·　카드 확인 번호 53</h2><p>B가 부르는 열과 행이 만나는 숫자를 순서대로 입력하세요.</p>
+<div></div><p><small>네 번째 숫자에서 자동 확인됩니다. 틀리면 처음부터 다시 입력하세요.</small></p></section>
+<section><h2>B　/　미로　·　카드 확인 번호 86</h2><p>S에서 E까지 상하좌우로 이동하세요. ■는 벽입니다. 같은 칸은 두 번 지날 수 없습니다.</p><div></div><p>탈출 경로 위의 ○ 네 개만 순서대로 A에게 읽어 주세요. 위쪽 알파벳을 먼저, 왼쪽 행 번호를 다음에 말하세요. 잠금이 풀리면 E 키를 누르세요.</p></section>
+<script>
+const grids=[['3765182','9516274','8435961','2368145','5197382','7643512','4951826'],['S·○■·○·','■■·■·■■','○··○··■','·■■■·■■','·■···○·','■■·■■■○','○··■··E']];
+document.querySelectorAll('div').forEach((el,i)=>el.innerHTML='<table><tr>'+[...' ABCDEFG'].map(c=>'<th>'+c+'</th>').join('')+'</tr>'+grids[i].map((r,j)=>'<tr><th>'+(j+1)+'</th>'+[...r].map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table>')
+</script>

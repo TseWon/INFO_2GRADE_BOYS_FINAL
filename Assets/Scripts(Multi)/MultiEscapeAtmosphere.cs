@@ -39,7 +39,7 @@ namespace FacilityEscape
             lure = Source("NoiseLure", 3, 1, true);
             lure.spatialBlend = 1; lure.minDistance = 3; lure.maxDistance = 30; lure.pitch = 1.7f;
             shutterSlam = Source("ShutterSlam", 5, .7f, false);
-            shutterSlam.transform.position = new Vector3(-15,1,26);
+            shutterSlam.transform.position = new Vector3(-12,1,21.8f);
             shutterSlam.spatialBlend = .85f; shutterSlam.minDistance = 5; shutterSlam.volume = .85f;
             gateImpact = Source("GateImpact", 5, .6f, false);
             gateImpact.spatialBlend = 1; gateImpact.minDistance = 3; gateImpact.maxDistance = 30;
@@ -176,13 +176,54 @@ namespace FacilityEscape
         }
         // Each client sees the ambush when they reach the corner, even when separated.
         private static readonly Vector3[] traps = {
-            new Vector3(-.94f, 1.88f, 26),
-            new Vector3(-12.94f, 1.42f, 34.2f),
-            new Vector3(-28, 1.88f, 37.25f)
+            new Vector3(-1.87f, 2.12f, 26.95f),
+            new Vector3(-10.13f, 1.62f, 34.85f),
+            new Vector3(-27.08f, 1.65f, 39.87f)
         };
         private int nextTrap;
         private float trapStart;
         private Transform[] bundles;
+        private readonly Vector3[] inward = { Vector3.right, Vector3.left, Vector3.back };
+        private readonly List<Transform>[] tiles = {new List<Transform>(),new List<Transform>(),new List<Transform>()};
+        private Material plaster;
+        private void WallFace(int index)
+        {
+            var normal = inward[index];
+            var face = new GameObject("Fractured lining").transform;
+            face.SetParent(transform,false);
+            face.SetPositionAndRotation(traps[index],Quaternion.LookRotation(normal));
+            for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++)
+            {
+                var piece=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                piece.GetComponent<Collider>().enabled=false;
+                piece.transform.SetParent(face,false);
+                piece.transform.localPosition=new Vector3(.32f*x,.30f*y,.08f);
+                piece.transform.localScale=new Vector3(.32f,.30f,.17f);
+                piece.GetComponent<Renderer>().sharedMaterial=plaster;
+                if(x*x+y*y<=5 && (x!=2 || y!=1)) tiles[index].Add(piece.transform);
+            }
+            var scar=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            scar.GetComponent<Collider>().enabled=false;
+            scar.transform.SetParent(face,false);
+            scar.transform.localScale=new Vector3(1.59f,1.49f,.018f);
+            scar.GetComponent<Renderer>().sharedMaterial=strap;
+        }
+        private void BreakFace(int index)
+        {
+            int i=0;
+            foreach(var tile in tiles[index])
+            {
+                tile.gameObject.SetActive(false);
+                var fragment=Instantiate(tile.gameObject,tile.position,tile.rotation);
+                fragment.transform.localScale=tile.localScale*(.54f+.09f*(i%5));
+                fragment.SetActive(true);
+                var body=fragment.AddComponent<Rigidbody>();
+                body.AddForce(inward[index]*(2+i%4)+Vector3.up*(i%6)+tile.right*Mathf.Sin(i*7)*3,ForceMode.VelocityChange);
+                body.angularVelocity=new Vector3(i%5,6,-4);
+                Destroy(fragment,1.1f);
+                i++;
+            }
+        }
         private Light flare;
         private AudioSource fuse, boom;
         private ParticleSystem fire, dust, sparks;
@@ -232,12 +273,14 @@ namespace FacilityEscape
             blastSprite = new Material(Shader.Find("Sprites/Default")) { mainTexture = puff };
             redPaper = new Material(Shader.Find("Standard")) { color = new Color(.82f,.046f,.018f) };
             strap = new Material(redPaper) { color = new Color(.085f,.07f,.055f) };
+            plaster = new Material(redPaper) {color=new Color(.39f,.365f,.32f)};
             bundles = new Transform[traps.Length];
             for(int i=0;i<traps.Length;i++)
             {
                 var root = bundles[i] = new GameObject("Dynamite_"+i).transform;
                 root.SetParent(transform,false);
-                root.position = traps[i];
+                root.position = traps[i] - inward[i]*.67f;
+                WallFace(i);
                 root.rotation = Quaternion.Euler(0,0,12*Mathf.Sign(traps[i].x));
                 void Tube(Vector3 pos,float width,float height,Material mat)
                 {
@@ -256,10 +299,10 @@ namespace FacilityEscape
             }
             flare = new GameObject("BlastFlash").AddComponent<Light>();
             flare.transform.SetParent(transform,false);
-            flare.range = 7; flare.intensity = 0;
+            flare.range = 12; flare.intensity = 0;
             flare.renderMode = LightRenderMode.ForcePixel;
-            dust = Plume("Smoke",1.65f,1.4f,1.65f,-.12f,new Color(.34f,.29f,.24f,.44f),new Color(.09f,.08f,.07f,.24f));
-            fire = Plume("Fireball",.43f,3.45f,1.3f,-.25f,new Color(1,.96f,.65f),new Color(1,.22f,.015f,.85f));
+            dust = Plume("Smoke",1.85f,2.65f,2.2f,-.12f,new Color(.34f,.29f,.24f,.44f),new Color(.09f,.08f,.07f,.24f));
+            fire = Plume("Fireball",.49f,5.1f,1.85f,-.25f,new Color(1,.96f,.65f),new Color(1,.22f,.015f,.85f));
             sparks = Plume("Embers",.72f,8,.065f,1.25f,new Color(1,1,.75f),new Color(1,.35f,.02f));
             fuse = Source("Fuse",7,.34f,false);
             boom = Source("Blast",8,1.85f,false);
@@ -275,6 +318,7 @@ namespace FacilityEscape
                 if (bundles != null && (armed || nextTrap > 0 || bundles[0].gameObject.activeSelf))
                 {
                     foreach(var b in bundles) b.gameObject.SetActive(false);
+                    foreach(var wall in tiles) foreach(var tile in wall) tile.gameObject.SetActive(true);
                     flare.intensity = recoil = 0;
                     fuse.Stop(); boom.Stop(); fire.Clear(); dust.Clear(); sparks.Clear();
                 }
@@ -296,7 +340,7 @@ namespace FacilityEscape
                 var p = campaign.LocalPlayer.transform.position;
                 var delta = traps[nextTrap] - p;
                 if ((nextTrap == 0 && p.z > 28) || (nextTrap == 1 && p.x < -14) || (nextTrap == 2 && p.x < -30)) { bundles[nextTrap++].gameObject.SetActive(false); trapStart = Time.time-3; return; }
-                if (delta.z*delta.z + delta.x*delta.x > 9.6f) return;
+                if (delta.z*delta.z + delta.x*delta.x > 21.16f) return;
                 trapStart = Time.time; armed = true;
                 flare.transform.position = fuse.transform.position = traps[nextTrap]+Vector3.up*.44f;
                 flare.color = new Color(1,.19f,.025f);
@@ -306,7 +350,8 @@ namespace FacilityEscape
             flare.intensity = 1.5f + Mathf.Sin(t*77);
             sparks.transform.position = flare.transform.position;
             if (t < .31f) { sparks.Emit(1); return; }
-            Vector3 point = traps[nextTrap];
+            BreakFace(nextTrap);
+            Vector3 point = traps[nextTrap]+inward[nextTrap]*.26f;
             bundles[nextTrap++].gameObject.SetActive(false);
             armed = false;
             flare.transform.position = boom.transform.position = point;
@@ -354,9 +399,9 @@ namespace FacilityEscape
                     flashlight.intensity = 2.8f * flicker;
                 }
             }
-            saw.volume = chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0;
+            saw.volume = state.chapter == EscapeChapter.SafeRoom && state.roomTime >= 120 ? .65f : chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0;
             saw.transform.position = campaign.killer.position + Vector3.up;
-            saw.spatialBlend = 1; saw.minDistance = 2; saw.maxDistance = 35;
+            saw.spatialBlend = state.chapter == EscapeChapter.SafeRoom ? 0 : 1; saw.minDistance = 2; saw.maxDistance = 35;
             saw.pitch = chase ? campaign.Rules.WindingUp ? 1.5f : campaign.Rules.Rushing ? 1.8f : campaign.Rules.Distracted ? .75f : 1 + Mathf.Sin(Time.unscaledTime * 2) * .08f : 1;
             lure.volume = chase && campaign.Rules.Distracted ? .65f : 0;
             if (state.activeDistraction >= 0 && state.activeDistraction < campaign.targets.Length)
@@ -392,7 +437,10 @@ namespace FacilityEscape
                 float chaseTension = chase ? 1f - Mathf.Clamp01((distance - 3f) / 18f) : 0f;
                 float trauma = bugs ? .055f : search && state.swarmHit && state.elapsed < 140
                     ? .1f * (float)(140 - state.elapsed) : chaseTension * .016f;
-                if (player == campaign.LocalPlayer) trauma += recoil;
+                if (player == campaign.LocalPlayer) {
+                    trauma += recoil;
+                    if(chase && shutterHit) trauma += .17f*Mathf.Exp(-9f*(float)(state.chaseElapsed-state.shutterAt-.58));
+                }
                 player.ViewCamera.transform.localPosition = cameraRest[i] - Vector3.up * (MultiEscapeCampaign.AtVent(player.transform.position) ? .79f : 0) + new Vector3(
                     Mathf.Sin(Time.unscaledTime * 47) * trauma, Mathf.Cos(Time.unscaledTime * 39) * trauma, 0);
             }
@@ -400,6 +448,7 @@ namespace FacilityEscape
         private void OnDestroy()
         {
             if (blastSprite) Destroy(blastSprite);
+            if (plaster) Destroy(plaster);
             if (redPaper) Destroy(redPaper);
             if (strap) Destroy(strap);
             if (puff) Destroy(puff);
@@ -409,3 +458,4 @@ namespace FacilityEscape
         }
     }
 }
+

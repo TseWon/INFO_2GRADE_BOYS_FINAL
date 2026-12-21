@@ -9,6 +9,8 @@ namespace HollowCreek
         Font font;
         int page;
         bool loading;
+        static int booth;
+        float blockedUntil;
         [SerializeField] AudioClip backgroundSong,buttonClick;
         AudioSource effects;
         void Click(){
@@ -69,6 +71,10 @@ namespace HollowCreek
             Preview(solo, soloFade, soloReveal);
             Preview(multi, multiFade, multiReveal);
             Fill(new Rect(0,0,W,H),new Color(0,0,0,1-PlayerPrefs.GetFloat("HC.Brightness",1)));
+            Fill(new Rect(166,728,805,110),new Color(0,0,0,.76f));
+            Text(new Rect(185,737,770,37),"단독 잠입   혼자 단서를 찾아 탈출하세요.     멀티   두 부스에서 대화하며 탈출하세요.",19,false,true);
+            Text(new Rect(185,780,770,42),Time.unscaledTime<blockedUntil ? "현재는 이용할 수 없습니다" :
+                booth==1 ? "싱글게임만 하겠습니다" : booth==2 ? "멀티게임만 하겠습니다" : "운영자 설정   1  싱글 전용     2  멀티 전용",23,false,true);
             for(int i=0;i<4;i++){
                 var r=Hit(i);
                 float a=glow[i];
@@ -142,12 +148,17 @@ namespace HollowCreek
         void OnDestroy(){Destroy(soloReveal);Destroy(multiReveal);Destroy(font);Destroy(serif);Destroy(shade);}
         void Choose(int i){
             if(i>=2){Read();page=i==2?1:2;return;}
+            if(booth!=0 && booth!=i+1){blockedUntil=Time.unscaledTime+2;return;}
             string scene=i==0?"SoloScene1":"MultiScene1";
             if(!Application.CanStreamedLevelBeLoaded(scene)){page=3;return;}
             StartCoroutine(Leave(scene));
         }
         void Update(){
             if(loading)return;
+            if(page==0 && booth==0){
+                if(Input.GetKeyDown(KeyCode.Alpha1)||Input.GetKeyDown(KeyCode.Keypad1)) booth=1;
+                else if(Input.GetKeyDown(KeyCode.Alpha2)||Input.GetKeyDown(KeyCode.Keypad2)) booth=2;
+            }
             Animate(page==0?Hover():-1,Time.unscaledDeltaTime);
             if(Input.GetKeyDown(KeyCode.Escape)){page=page==0?2:0;return;}
             if(page==0){

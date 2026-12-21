@@ -36,9 +36,9 @@
                 <ui:Label name="modalTitle" text="RELEASE THE RESTRAINTS" class="title" />
                 <ui:Label name="modalBody" class="body" />
                 <ui:VisualElement name="connectionControls" class="connection-controls">
-                    <ui:Button name="hostButton" text="HOST / PLAYER A" class="control" focusable="false" />
-                    <ui:TextField name="addressField" label="Invite" max-length="128" class="address-field" />
-                    <ui:Button name="joinButton" text="JOIN / PLAYER B" class="control" focusable="false" />
+                    <ui:Button name="hostButton" text="방 만들기 / A" class="control" focusable="false" />
+                    <ui:TextField name="addressField" label="방 번호" max-length="128" class="address-field" />
+                    <ui:Button name="joinButton" text="방 참가 / B" class="control" focusable="false" />
                 </ui:VisualElement>
                 <ui:Label name="connectionLabel" class="body connection-status" />
                 <ui:Button name="startButton" text="SPACE  /  START" class="control" focusable="false" />

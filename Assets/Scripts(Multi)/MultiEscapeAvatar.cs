@@ -23,7 +23,7 @@ namespace FacilityEscape
             if (player == null || visualRoot == null) return;
             bool free = player.SensoryRestrictionsReleased;
             if (blindfold != null) blindfold.gameObject.SetActive(!free);
-            if (earDefenders != null) earDefenders.gameObject.SetActive(!free);
+            if (earDefenders != null) earDefenders.gameObject.SetActive(false);
             var lan = player.Game.Lan;
             visualRoot.gameObject.SetActive(!player.LocalInput && (lan == null || lan.Connected));
             if (!visualRoot.gameObject.activeSelf) return;

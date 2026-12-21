@@ -32,20 +32,7 @@ namespace FacilityEscape
                 textMesh.text = "WAITING FOR ROUND\n\nNEW ANSWERS ARE GENERATED AT START";
                 return;
             }
-            var builder = new StringBuilder("COLOR ORDER\n");
-            for (int i = 0; i < rules.ColorCount; i++)
-            {
-                if (i > 0) builder.Append(" > ");
-                builder.Append(rules.GetColorAnswer(i).ToString().ToUpperInvariant());
-            }
-            builder.Append("\n\nSYMBOL ORDER (LEFT > RIGHT)\n");
-            for (int i = 0; i < MultiEscapeRules.DialCount; i++)
-            {
-                if (i > 0) builder.Append(" > ");
-                builder.Append(SymbolText(rules.GetSymbolAnswer(i)));
-            }
-            builder.Append("\n\nCLOCKWISE: O > TRI > [] > * > <> > +");
-            textMesh.text = builder.ToString();
+            textMesh.text = "SERVICE MANUAL   /   ASK A FOR CODES\n\nK = RED     M = BLUE     R = YELLOW     T = GREEN\n\n1 = O     2 = TRI     3 = []     4 = *     5 = <>     6 = +";
         }
 
         // 기본 폰트에서도 누락되지 않는 기호 표기. 실제 기호 그림은 다이얼 메시/텍스처로 교체 가능합니다.
