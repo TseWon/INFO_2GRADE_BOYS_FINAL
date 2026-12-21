@@ -88,7 +88,7 @@ namespace HollowCreek
             warningLight.range = 5.5f;
             warningLight.shadows = LightShadows.Soft;
             warningLight.shadowStrength = 0.45f;
-            warningLight.intensity = baseLightIntensity = 1.45f;
+            warningLight.intensity = baseLightIntensity = 1.45f * FestivalView.Lighting(gameObject.scene);
             warningLight.enabled = false;
         }
 

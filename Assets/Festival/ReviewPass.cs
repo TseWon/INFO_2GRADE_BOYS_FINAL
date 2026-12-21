@@ -69,7 +69,12 @@ namespace HollowCreek
                 for(int i=0;i<path.Length;i++)
                     stroke.SetPosition(i,new Vector3(.52f,path[i].y,path[i].x));
             }
-            Branch(.011f,new Vector2(-.12f,.5f),new Vector2(-.06f,.35f),new Vector2(-.08f,.29f),new Vector2(.02f,.13f),new Vector2(-.015f,.04f),new Vector2(.08f,-.09f),new Vector2(.07f,-.18f),new Vector2(.14f,-.34f));
+            Branch(.015f,new Vector2(-.08f,.29f),new Vector2(-.22f,.26f),new Vector2(-.28f,.34f),new Vector2(-.47f,.38f));
+            Branch(.014f,new Vector2(.08f,-.09f),new Vector2(.19f,-.13f),new Vector2(.26f,-.08f),new Vector2(.41f,-.18f));
+            Branch(.012f,new Vector2(.14f,-.34f),new Vector2(.09f,-.39f),new Vector2(.12f,-.5f));
+            Branch(.009f,new Vector2(-.17f,-.1f),new Vector2(-.23f,-.27f),new Vector2(-.4f,-.35f));
+            Branch(.009f,new Vector2(.31f,.24f),new Vector2(.32f,.36f),new Vector2(.44f,.46f));
+            Branch(.022f,new Vector2(-.12f,.5f),new Vector2(-.06f,.35f),new Vector2(-.08f,.29f),new Vector2(.02f,.13f),new Vector2(-.015f,.04f),new Vector2(.08f,-.09f),new Vector2(.07f,-.18f),new Vector2(.14f,-.34f));
             Branch(.006f,new Vector2(.02f,.13f),new Vector2(.14f,.19f),new Vector2(.19f,.16f),new Vector2(.31f,.24f));
             Branch(.005f,new Vector2(-.015f,.04f),new Vector2(-.16f,-.03f),new Vector2(-.17f,-.1f),new Vector2(-.27f,-.17f));
         }
@@ -127,12 +132,27 @@ namespace HollowCreek
                     Panel(117.5f,side*3.6f,22,.2f);
                 }
             }
+            if(scene.name=="SoloScene1")
+                foreach(var t in all)
+                    if(t.TryGetComponent<TextMesh>(out var sign) && (sign.text.Contains("ACCESS CONTROL") || sign.text.Contains("SURFACE ACCESS")))t.gameObject.SetActive(false);
             if(scene.name!="SoloScene2")return;
-            Panel(0,24.65f,10,.25f,4.6f);
-            for(int i=-1;i<=1;i+=2){
-                Panel(i*16.02f,4.3f,.16f,14.3f,4.5f,false);
-                Panel(i*21.1f,0,.2f,52,5,false);
-                Panel(0,i*25.9f,42,.2f,5,false);
+            Panel(0,25,42,.25f,5,false);
+            Panel(0,-27,42,.25f,5,false);
+            foreach(int side in new[]{-1,1}){
+                Panel(side*21,-1,.22f,52,5,false);
+                Panel(side*16.1f,5,.2f,17.5f,5,false);
+            }
+            foreach(var t in all){
+                if(t.name=="Snow-covered ground 400 x 400 m" || t.name=="Snowfall ground collision plane" || t.name=="Snow ground collision") t.gameObject.SetActive(true);
+                if(t.name=="Laboratory Prop Expansion" || t.name=="Laboratory Fixtures & Missing Props" || t.name.StartsWith("SI_06_Elevator")) t.gameObject.SetActive(false);
+                if(t.name.StartsWith("LED ceiling panel") && Mathf.Abs(t.position.x)>13 && t.position.z>-10 && t.position.z<12){
+                    var sign=Mathf.Sign(t.position.x);
+                    bool diagonal=t.position.z<0;
+                    if(diagonal)t.position=new Vector3(sign*12.83f,t.position.y,-7);
+                    var diffuser=t.GetComponentInChildren<MeshRenderer>();
+                    if(diffuser && diffuser.bounds.size.x>diffuser.bounds.size.z)t.Rotate(Vector3.up,90,Space.World);
+                    if(diagonal)t.Rotate(Vector3.up,sign*21,Space.World);
+                }
             }
             foreach(var t in all){
                 if(t.name.StartsWith("Ground lab tiled wall"))t.position+=Vector3.ProjectOnPlane(-t.position,Vector3.up).normalized*.018f;
@@ -152,6 +172,10 @@ namespace HollowCreek
             }
             var tables=all.Where(t=>t.name.StartsWith("Walnut Round Table -")).OrderBy(t=>t.position.x).ToArray();
             if(tables.Length!=2)return;
+            foreach(var table in tables){
+                table.localScale*=.66f;
+                table.position+=new Vector3(Mathf.Sign(table.position.x)*1.55f,.15f,1.65f);
+            }
             int index=0;
             foreach(var t in all){
                 if(!t.name.EndsWith("_Model") || !t.parent || !t.gameObject.activeInHierarchy)continue;
@@ -163,9 +187,9 @@ namespace HollowCreek
                 if(!r||index>=24)continue;
                 var table=tables[index%2].GetComponent<Renderer>().bounds;
                 int slot=index/2;
-                var dest=new Vector3(table.center.x+(slot%4-1.5f)*.94f,table.max.y,table.center.z+(slot/4-1)*1.04f);
+                var dest=new Vector3(table.center.x+(slot%4-1.5f)*.60f,table.max.y,table.center.z+(slot/4-1)*.64f);
                 var size=r.bounds.size;
-                t.localScale*=Mathf.Min(1,.78f/Mathf.Max(size.x,size.y,size.z));
+                t.localScale*=Mathf.Min(1,.51f/Mathf.Max(size.x,size.y,size.z));
                 var b=r.bounds;
                 t.position+=dest-new Vector3(b.center.x,b.min.y,b.center.z);
                 foreach(var c in root.GetComponentsInChildren<Collider>())

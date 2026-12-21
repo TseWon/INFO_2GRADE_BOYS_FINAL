@@ -18,7 +18,7 @@ public class OutwardResearchGate : MonoBehaviour
 
     void Update()
     {
-        if (leftLeaf == null || rightLeaf == null) return;
+        if (Time.timeScale == 0 || leftLeaf == null || rightLeaf == null) return;
         Camera view = Camera.main;
         if (view != null && Input.GetKeyDown(KeyCode.E))
         {
@@ -26,11 +26,35 @@ public class OutwardResearchGate : MonoBehaviour
             if (Mathf.Abs(local.x) < 4.8f && Mathf.Abs(local.z) < interactDistance)
                 open = !open;
         }
-        float target = open ? -swingDegrees : 0f;
-        leftLeaf.localRotation = Quaternion.RotateTowards(leftLeaf.localRotation,
-            Quaternion.Euler(0f, target, 0f), swingSpeed * Time.deltaTime);
-        rightLeaf.localRotation = Quaternion.RotateTowards(rightLeaf.localRotation,
-            Quaternion.Euler(0f, -target, 0f), swingSpeed * Time.deltaTime);
+        if (movingTo != open) {
+            movingTo = open;
+            startAngle = Mathf.DeltaAngle(0,leftLeaf.localEulerAngles.y);
+            elapsed = 0;
+            if (open) PlayHinge(gameObject);
+        }
+        elapsed += Time.deltaTime;
+        float t = Mathf.Clamp01(elapsed * swingSpeed / Mathf.Max(1,swingDegrees));
+        float k = open ? (t < .8f ? 1.045f*t*t/.64f : 1+.045f*Mathf.Cos((t-.8f)*31.416f)*(1-t)*5)
+                       : Mathf.SmoothStep(0,1,t);
+        float angle = Mathf.LerpUnclamped(startAngle,open ? -swingDegrees : 0,k);
+        leftLeaf.localRotation=Quaternion.Euler(0,angle,0);
+        rightLeaf.localRotation=Quaternion.Euler(0,-angle,0);
+    }
+    bool movingTo;
+    float elapsed,startAngle;
+    Font promptFont;
+    public static void PlayHinge(GameObject host){
+        // Breviceps, Creaky Metal Door and Spooky Wind, CC0, freesound.org/s/683012
+        var clip=Resources.Load<AudioClip>("D9/SteelGate");
+        if(!clip)return;
+        var sound=new GameObject("Hinge sound");
+        sound.transform.SetParent(host.transform,false);
+        var source=sound.AddComponent<AudioSource>();
+        Destroy(sound,2.6f);
+        source.clip=clip;
+        source.volume=.55f;
+        source.Play();
+        source.SetScheduledEndTime(AudioSettings.dspTime+2.5);
     }
 
     public void SetOpen(bool value) => open = value;
@@ -47,8 +71,10 @@ public class OutwardResearchGate : MonoBehaviour
         GUI.DrawTexture(rect,Texture2D.whiteTexture);
         GUI.color=Color.white;
         var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=18};
+        if(!promptFont)promptFont=Font.CreateDynamicFontFromOSFont("Malgun Gothic",18);
+        style.font=promptFont;
         style.normal.textColor=new Color(1,.84f,.48f);
-        GUI.Label(rect, open ? "[ E ]    CLOSE GATE" : "[ E ]    OPEN GATE",style);
+        GUI.Label(rect, open ? "[ E ]    대문 닫기" : "[ E ]    대문 열기",style);
         GUI.color=old;
     }
 }

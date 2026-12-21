@@ -21,9 +21,50 @@ namespace HollowCreek
             t.gameObject.AddComponent<SignSight>();return m;
         }
         static readonly Color steel=new Color(.54f,.57f,.59f),black=new Color(.045f,.059f,.067f);
-        public static TextMesh Lift(){
+        static Transform leaf;
+        public static System.Collections.IEnumerator EntryMotion(){
+            if(!leaf)yield break;
+
+            for(float t=0;t<2;t+=Time.deltaTime){
+                leaf.rotation=Quaternion.Euler(0,-Mathf.SmoothStep(0,89,t/2),0);
+                yield return null;
+            }
+            leaf.rotation=Quaternion.Euler(0,-89,0);
+            yield return new WaitForSeconds(.25f);
+        }
+        public static Vector3 ButtonPosition => new Vector3(-1.64f,1.5f,-20.55f);
+        public static BoxCollider Cabin(){
+            var model=ReviewedProps.Create("Cabin",null);
+            if(model){
+                // Preserve the FBX axis conversion. Local Y is depth, Z is height.
+                var r=model.GetComponentInChildren<Renderer>();
+                var b=r.bounds.size;
+                model.transform.localScale=Vector3.Scale(model.transform.localScale,new Vector3(3.86f/b.x,3.65f/b.z,4.35f/b.y));
+                var box=r.bounds;
+                model.transform.position+=new Vector3(-box.center.x,.04f-box.min.y,-19.16f-box.max.z);
+            }
+            var light=new GameObject("Cab light").AddComponent<Light>();
+            light.transform.position=new Vector3(0,3,-21);
+            light.range=4;light.intensity=1.2f;light.color=new Color(1,.84f,.69f);
+            BoxCollider Block(Vector3 p,Vector3 size){
+                var c=new GameObject("Cab boundary").AddComponent<BoxCollider>();
+                c.transform.position=p;c.size=size;return c;
+            }
+            foreach(int side in new[]{-1,1}){
+                Block(new Vector3(side*1.8f,2,-21),new Vector3(.2f,4,4));
+                var trim=Piece(null,PrimitiveType.Cube,new Vector3(side*2.58f,2,-19.27f),new Vector3(1.7f,4,.13f),steel,true);
+                trim.GetComponent<BoxCollider>().enabled=true;
+            }
+            Block(new Vector3(0,2,-22.58f),new Vector3(4,4,.2f));
+            Block(new Vector3(0,.025f,-21),new Vector3(3.6f,.15f,3.8f));
+            return Block(new Vector3(0,2,-19.05f),new Vector3(3.6f,4,.32f));
+        }
+        public static TextMesh Lift(float height, float halfWidth){
             var panel=new GameObject("Lift controls").transform;
-            panel.SetPositionAndRotation(new Vector3(1.65f,1.46f,-18.91f),Quaternion.Euler(0,180,0));
+            float scale=height/3.1f;
+
+            panel.localScale=Vector3.one*scale;
+            panel.SetPositionAndRotation(ButtonPosition,Quaternion.Euler(0,-90,0));
             Piece(panel,PrimitiveType.Cube,Vector3.zero,new Vector3(.25f,.89f,.06f),steel,true);
             for(int i=0;i<5;i++){
                 var pos=new Vector3(0,.32f-i*.16f,-.04f);
@@ -31,7 +72,7 @@ namespace HollowCreek
                 Piece(panel,PrimitiveType.Cylinder,pos-Vector3.forward*.014f,new Vector3(.11f,.006f,.11f),black);
                 Label(panel,pos-Vector3.forward*.022f,i==0?"1":"B"+i,.046f);
             }
-            var top=new Vector3(1.65f,.91f,-.06f);
+            var top=new Vector3(0,.63f,-.06f);
             Piece(panel,PrimitiveType.Cube,top,new Vector3(1.1f,.29f,.07f),steel,true);
             Piece(panel,PrimitiveType.Cube,top-Vector3.forward*.04f,new Vector3(1.06f,.25f,.022f),black);
             return Label(panel,top-Vector3.forward*.06f,"1",.16f);
@@ -47,7 +88,34 @@ namespace HollowCreek
                 Label(t,pos-Vector3.forward*.014f,"123456789*0#"[i].ToString(),.05f);
             }
             for(int i=0;i<3;i++)Piece(t,PrimitiveType.Sphere,new Vector3((i-1)*.09f,.22f,-.06f),Vector3.one*.036f,i==0?Color.red:i==1?Color.yellow:Color.green);
+            var glow=new GameObject("Password glow").AddComponent<Light>();
+            glow.transform.position=t.position-Vector3.forward*.32f;
+            glow.color=new Color(1,.73f,.38f);glow.range=.95f;glow.intensity=1.25f;
             t.SetParent(target.transform,true);
+            leaf=new GameObject("Original airlock hinge").transform;
+            leaf.position=new Vector3(-1.36f,2.065f,-61.02f);
+            foreach(var root in target.gameObject.scene.GetRootGameObjects()){
+                if(root.name!="Surface Research Station - Snow Site")continue;
+                foreach(var f in root.GetComponentsInChildren<MeshFilter>(true)){
+                    if(!f.name.StartsWith("Command_Access__"))continue;
+                    string key="D9/"+f.name;
+                    var fixedPart=Resources.Load<Mesh>(key+"_Fixed");
+                    if(!fixedPart)continue;
+                    f.sharedMesh=fixedPart;
+                    var part=Resources.Load<Mesh>(key+"_Leaf");
+                    if(!part)continue;
+                    var g=new GameObject(f.name+" moving");
+                    g.transform.SetParent(f.transform,false);
+                    g.transform.SetParent(leaf,true);
+                    g.AddComponent<MeshFilter>().sharedMesh=part;
+                    g.AddComponent<MeshRenderer>().sharedMaterial=f.GetComponent<MeshRenderer>().sharedMaterial;
+                }
+            }
+            Piece(null,PrimitiveType.Cube,new Vector3(0,2.065f,-58.12f),new Vector3(3.4f,2.6f,.06f),Color.black);
+            foreach(int up in new[]{-1,1})
+                Piece(null,PrimitiveType.Cube,new Vector3(0,2.065f+up*1.14f,-59.57f),new Vector3(2.9f,.04f,2.85f),Color.black);
+            foreach(int side in new[]{-1,1})
+                Piece(null,PrimitiveType.Cube,new Vector3(side*1.44f,2.065f,-59.57f),new Vector3(.06f,2.6f,2.85f),Color.black);
         }
     }
 }

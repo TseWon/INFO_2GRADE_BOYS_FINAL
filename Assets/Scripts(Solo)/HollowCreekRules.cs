@@ -82,6 +82,33 @@ namespace HollowCreek
             if (IsSolved(Tiles)) Move(7);
             Moves = 0;
         }
+        // Reverse breadth-first search. Cache the first move toward the goal
+        // for each visited permutation, including subsequent player detours.
+        readonly System.Collections.Generic.Dictionary<int,int> hints = new();
+        readonly System.Collections.Generic.Queue<(int board,int empty)> pending = new();
+        static readonly int[] Place = {100000000,10000000,1000000,100000,10000,1000,100,10,1};
+        public int Hint()
+        {
+            int key = 0;
+            foreach (int tile in Tiles) key = key * 10 + tile;
+            if (hints.Count == 0) {
+                hints.Add(123456780,-1);
+                pending.Enqueue((123456780,8));
+            }
+            while (!hints.ContainsKey(key) && pending.Count > 0) {
+                var (board,empty) = pending.Dequeue();
+                for (int i=0;i<9;i++) {
+                    if (!Adjacent(i,empty)) continue;
+                    int tile = board / Place[i] % 10;
+                    int child = board + tile * (Place[empty] - Place[i]);
+                    if (hints.ContainsKey(child)) continue;
+                    hints.Add(child,empty);
+                    pending.Enqueue((child,i));
+                }
+            }
+            return hints.TryGetValue(key,out int slot) ? slot : -1;
+        }
+
         public bool Move(int index)
         {
             if (!CanMove(index)) return false;

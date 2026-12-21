@@ -29,8 +29,8 @@ namespace HollowCreek
                         l.color = Color.Lerp(l.color,new Color(.55f,.84f,.85f),.48f);
                 foreach (var t in root.GetComponentsInChildren<HollowCreekTarget>(true)) {
                     string caption = t.interaction switch {
-                        Interaction.Entrance => "SIGNAL : ZERO\nSTATION 01    RESTRICTED",
-                        Interaction.Profile => "ORDERS   /   N",
+
+                        Interaction.Profile => null,
                         Interaction.Sliding => "B2   /   ARCHIVES\nSECURITY   04",
                         Interaction.Radio => "SIGNAL CORPS   /   RX",
                         Interaction.SealDoor => "FIRE DOOR   /   LOCK",

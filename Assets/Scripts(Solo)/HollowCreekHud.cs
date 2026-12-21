@@ -12,12 +12,13 @@ namespace HollowCreek
         public Texture2D[] flagTiles;
         public HollowCreekCampaign campaign;
         VisualElement root, modal, card, actions, content, qteBox, flash;
-        Label chapter, objective, prompt, subtitle, title, body, feedback, qte;
+        Label objective, prompt, subtitle, title, body, feedback, qte;
         ProgressBar qteTimer;
         Action dismiss;
         bool canClose = true, paused;
         Font font;
         public bool IsOpen => modal != null && modal.style.display == DisplayStyle.Flex;
+        internal SnowFirstPerson externalPlayer;
         public bool Paused => paused;
         public void SetCinematicHidden(bool hidden)
         {
@@ -30,13 +31,16 @@ namespace HollowCreek
             if (stylesheet != null) root.styleSheets.Add(stylesheet);
             font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 22);
             root.style.unityFontDefinition = FontDefinition.FromFont(font);
-            var top = Element(root, "mission");
-            chapter = Label(top, "SIGNAL : ZERO RESEARCH COMPLEX", "eyebrow");
+            dimmer = Element(root, "field-dimmer");
+            dimmer.pickingMode = PickingMode.Ignore;
+            Dim(PlayerPrefs.GetFloat("HC.Brightness",1));
+            var top = mission = Element(root, "mission");
+            ShowMission();
+            Label(top, "◆   현재 임무", "eyebrow");
             objective = Label(top, "", "objective");
             Label(root, "+", "reticle");
             prompt = Label(root, "", "prompt");
             subtitle = Label(root, "", "subtitle");
-            if (PlayerPrefs.GetInt("HC.Help",1)!=0) Label(root, "WASD 이동   SHIFT 달리기   SPACE 점프   E 상호작용   J 기록   ESC 일시정지", "controls");
             qteBox = Element(root, "qte-box"); qte = Label(qteBox, "X  손을 잡으세요!", "qte");
             qteTimer = new ProgressBar { lowValue = 0, highValue = 1 }; qteBox.Add(qteTimer); qteBox.style.display = DisplayStyle.None;
             flash = Element(root, "flash"); flash.pickingMode = PickingMode.Ignore;
@@ -56,6 +60,16 @@ namespace HollowCreek
         { var e = new Label(text) { pickingMode = PickingMode.Ignore }; e.AddToClassList(cls); parent.Add(e); return e; }
         Button Button(VisualElement parent, string text, Action clicked)
         { var b = new Button(clicked) { text = text }; parent.Add(b); return b; }
+        public void Floors(SnowFirstPerson controller,Action<int> depart){
+            externalPlayer=controller;
+            Open("어디로 갈까?", "현재 층  1F   /   이동할 지하층을 선택하세요.");
+            Button(content,"1   ·   현재 층",null).SetEnabled(false);
+            for(int i=1;i<=4;i++){
+                int floor=i;
+                Button(content,"B"+floor,()=>{Close(); depart(floor);});
+            }
+            Button(actions,"취소 · ESC",Close);
+        }
         void Open(string heading, string text, bool closeable = true)
         {
             body.RemoveFromClassList("manuscript"); dismiss = null; canClose = closeable;
@@ -68,13 +82,14 @@ namespace HollowCreek
             if (!canClose) return;
             var callback = dismiss; dismiss = null;
             modal.style.display = DisplayStyle.None;
-            if (!paused) campaign.StopSpeech();
-            if (paused) { paused = false; Time.timeScale = 1; }
+            if (!paused && campaign) campaign.StopSpeech();
+            if (paused) { paused = false; Time.timeScale = 1; PlayerPrefs.Save(); }
             Capture(true); callback?.Invoke();
         }
         public void Capture(bool locked)
         {
             UnityEngine.Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None; UnityEngine.Cursor.visible = !locked;
+            if (externalPlayer) externalPlayer.InputBlocked = !locked;
             if (campaign != null && campaign.player != null) campaign.player.InputBlocked = !locked || campaign.Busy;
         }
         public void Document(string heading, string text)
@@ -110,12 +125,6 @@ namespace HollowCreek
                 canClose = true; Close(); finished?.Invoke();
             };
         }
-        public void Welcome(Action newGame, Action resume)
-        {
-            Open("12월 24일 · 실종자 수색", "1980년대, 1953년에 폐쇄된 연구소에 단독 진입한다.\n우리가 찾는 실종자 N은 아직 이곳에 있다.\n\n헤드폰을 착용하고 트럭 옆 서류를 조사하세요.", false);
-            Button(actions, "수색 시작", () => { canClose = true; Close(); newGame(); });
-            if (HollowCreekSession.HasSave) Button(actions, "체크포인트 계속", resume);
-        }
         public void Keypad(string heading, string text, bool numeric, Func<string, bool> submit, bool showSegments = false)
         {
             Open(heading, text);
@@ -126,14 +135,25 @@ namespace HollowCreek
                     var v=e.newValue;
                     if(v.Length>(e.previousValue??"").Length && v[v.Length-1]>='0' && v[v.Length-1]<='9') Dial(v[v.Length-1]-'0');
                 });
-                input.style.borderBottomWidth=3;
-                input.schedule.Execute(()=>input.style.borderBottomColor=Time.unscaledTime%1<.5f?new Color(.5f,1,.84f):new Color(.2f,.36f,.34f)).Every(120);
+                double reset = Time.unscaledTimeAsDouble;
+                input.RegisterValueChangedCallback(_=>reset=Time.unscaledTimeAsDouble);
+                input.schedule.Execute(()=>{
+                    bool on=(Time.unscaledTimeAsDouble-reset)%1 < .5;
+                    input.textSelection.cursorColor=on ? new Color(1f,.86f,.48f) : Color.clear;
+                    input.MarkDirtyRepaint();
+                }).Every(50);
+                input.style.borderBottomWidth = 1;
             }
             Action send = () => {
                 if (submit(input.value)) { Close(); campaign.AfterPuzzle(); }
                 else { feedback.text = "잠금이 풀리지 않습니다. 단서와 순서를 다시 확인하세요."; campaign.AudioCue(false); }
             };
-            input.RegisterCallback<KeyDownEvent>(e => { if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) { send(); e.StopPropagation(); } });
+            // Capture before the inner text editor consumes Return.
+            input.RegisterCallback<KeyDownEvent>(e => {
+                if (e.keyCode != KeyCode.Return && e.keyCode != KeyCode.KeypadEnter) return;
+                e.StopImmediatePropagation();
+                send();
+            }, TrickleDown.TrickleDown);
             Button(actions, "입력 확인", send); Button(actions, "돌아가기", Close);
             input.schedule.Execute(input.Focus).StartingIn(80);
         }
@@ -170,7 +190,9 @@ namespace HollowCreek
             var tileRows = new VisualElement[3];
             for (int r = 0; r < tileRows.Length; r++) tileRows[r] = Element(board, "tile-board-row");
             var buttons = new Button[9];
+            bool help = puzzle.Moves >= 12;
             Action refresh = () => {
+                int next = help ? puzzle.Hint() : -1;
                 for (int j = 0; j < 9; j++) {
                     int value = puzzle.Tiles[j]; var b = buttons[j]; b.text = "";
                     b.style.backgroundImage = value == 0 || flagTiles == null || flagTiles.Length < value ? StyleKeyword.None : new StyleBackground(flagTiles[value - 1]);
@@ -179,9 +201,10 @@ namespace HollowCreek
                     badges[j].style.display = value==0 ? DisplayStyle.None : DisplayStyle.Flex;
                     badges[j].EnableInClassList("located",value==j+1);
                     b.EnableInClassList("movable", puzzle.CanMove(j));
+                    b.EnableInClassList("guide", j == next);
                     b.tooltip = value == 0 ? "빈칸" : puzzle.CanMove(j) ? "이동 가능한 조각" : "성조기 조각";
                 }
-                feedback.text = "이동 횟수: " + puzzle.Moves + "   ·   테두리가 밝은 조각만 이동할 수 있습니다.";
+                feedback.text = next >= 0 ? $"노란색 {puzzle.Tiles[next]}번 조각을 빈칸으로 옮기세요." : "이동 횟수: " + puzzle.Moves + "   ·   테두리가 밝은 조각만 이동할 수 있습니다.";
             };
             for (int i = 0; i < 9; i++) {
                 int slot = i;
@@ -189,6 +212,7 @@ namespace HollowCreek
                     if (moving) return;
                     int gap = Array.IndexOf(puzzle.Tiles,0);
                     if (!puzzle.Move(slot)) { feedback.text = "빈칸과 상하좌우로 맞닿은 조각만 움직일 수 있습니다."; campaign.AudioCue(false); return; }
+                    help |= puzzle.Moves >= 12;
                     moving = true;
                     var piece = buttons[slot];
                     buttons[gap].style.visibility = Visibility.Hidden;
@@ -215,7 +239,18 @@ namespace HollowCreek
                 }); buttons[i].AddToClassList("tile");
                 badges[i] = Label(buttons[i],"","index-tag");
             }
-            refresh(); Button(actions, "나중에 풀기", Close);
+            board.schedule.Execute(() => {
+                if (help || !IsOpen || SlidingPuzzle.IsSolved(puzzle.Tiles)) return;
+                help = true;
+                if (!moving) refresh();
+            }).StartingIn(30000);
+            refresh();
+            Button(actions, "힌트 보기", () => {
+                if (moving || !canClose) return;
+                help = true;
+                refresh();
+            });
+            Button(actions, "나중에 풀기", Close);
         }
         public void Journal(HollowCreekRules rules)
         {
@@ -228,24 +263,85 @@ namespace HollowCreek
             if (rules.notes == 0 && !rules.profileRead) feedback.text = "아직 확보한 문서가 없습니다.";
             Button(actions, "닫기", Close);
         }
+        VisualElement dimmer, mission;
+        public void AttachStyle(StyleSheet sheet)
+        {
+            if (sheet) root.styleSheets.Add(sheet);
+        }
+
+        void PauseHome()
+        {
+            Open("일시정지", "");
+            Button(actions, "계속", Close);
+            Button(actions, "설정", Options);
+            Button(actions, "메인 메뉴", () => {
+                Time.timeScale = 1;
+                HollowCreekSession.NewGame();
+                UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+            });
+        }
+
+        void Options()
+        {
+            Open("현장 설정", "변경 사항은 즉시 적용됩니다.");
+            void Range(string caption, float min, float max, float value, Action<float> apply)
+            {
+                var row = Element(content, "field-row");
+                Label(row, caption, "field-label");
+                var slider = new Slider(min,max) { value = value };
+                slider.style.flexGrow = 1;
+                row.Add(slider);
+                var number = Label(row, Mathf.RoundToInt(value*100)+"%", "field-value");
+                slider.RegisterValueChangedCallback(evt => {
+                    number.text = Mathf.RoundToInt(evt.newValue*100)+"%";
+                    apply(evt.newValue);
+                });
+            }
+            void Switch(string caption, bool state, Action<bool> apply)
+            {
+                var row = Element(content, "field-row");
+                Label(row, caption, "field-label");
+                var toggle = Button(row, state ? "켜짐" : "꺼짐", () => {});
+                toggle.clicked += () => {
+                    state = !state;
+                    toggle.text = state ? "켜짐" : "꺼짐";
+                    apply(state);
+                };
+            }
+            Range("전체 음량",0,1,AudioListener.volume,v => {
+                AudioListener.volume = v; PlayerPrefs.SetFloat("Festival.Master",v);
+            });
+            Range("화면 밝기",.35f,1,PlayerPrefs.GetFloat("HC.Brightness",1),v => {
+                PlayerPrefs.SetFloat("HC.Brightness",v); Dim(v);
+            });
+            Range("마우스 감도",.3f,2,PlayerPrefs.GetFloat("HC.Look",1),v => PlayerPrefs.SetFloat("HC.Look",v));
+            Switch("수직 동기화",QualitySettings.vSyncCount>0,v => {
+                QualitySettings.vSyncCount = v ? 1 : 0; PlayerPrefs.SetInt("HC.Sync",v ? 1 : 0);
+            });
+            Switch("전체 화면",Screen.fullScreen,v => Screen.fullScreen = v);
+            Switch("임무 표시",PlayerPrefs.GetInt("HC.Help",1)!=0,v => {
+                PlayerPrefs.SetInt("HC.Help",v ? 1 : 0); ShowMission();
+            });
+            Button(actions,"저장 후 돌아가기",() => { PlayerPrefs.Save(); PauseHome(); });
+        }
+
+        void Dim(float v) => dimmer.style.backgroundColor = new Color(0,0,0,1-v);
+        void ShowMission() => mission.style.display = PlayerPrefs.GetInt("HC.Help",1)!=0 ? DisplayStyle.Flex : DisplayStyle.None;
         public void Pause()
         {
             if (IsOpen) { Close(); return; }
             paused = true; Time.timeScale = 0;
-            Open("수색 일시정지", "체크포인트는 구역 진입과 주요 사건 이후 자동 저장됩니다.");
-            Button(actions, "계속", Close);
-            Button(actions, "체크포인트 재시작", () => { canClose = true; Close(); campaign.Retry(); });
-            Button(actions, "첫 화면", () => { canClose = true; Close(); campaign.ReturnToStart(); });
+            PauseHome();
         }
         public void EndScreen(bool escaped, Action retry, Action home)
         {
             Open(escaped ? "단 한 명의 생존자" : "수색 신호 소실", escaped ?
                 "지반이 내려앉고 연구시설이 눈 아래로 사라졌다.\n\n회수한 PROJECT NULL 기록은 기밀로 봉인됐다.\n연구원 N의 생사는 끝내 확인되지 않았다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— SIGNAL : ZERO RESEARCH COMPLEX / END —" :
                 "N에게 붙잡혔습니다.\nSHIFT로 달리고 SPACE로 장애물을 넘으세요.\n닫힌 방에서는 환풍구를 찾아야 합니다.", false);
-            if (!escaped) Button(actions, "체크포인트 재시작", retry);
+            if (!escaped) Button(actions, "추격전 다시 시작", retry);
             Button(actions, "연구소 앞으로", home);
         }
-        public void SetMission(string heading, string text) { chapter.text = heading; objective.text = text; }
+        public void SetMission(string text) { if (objective.text != text) objective.text = text; }
         AudioSource dial;
         void Dial(int n){
             if(!dial){dial=gameObject.AddComponent<AudioSource>();dial.playOnAwake=false;dial.spatialBlend=0;}

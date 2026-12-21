@@ -1,4 +1,4 @@
-.mission { position: absolute; top: 32px; left: 38px; max-width: 720px; padding: 18px 24px; background-color: rgba(7, 14, 18, 0.88); border-left-width: 3px; border-left-color: rgb(113, 185, 180); }
+.mission { position: absolute; top: 32px; right: 32px; width: 370px; max-width: 40%; padding: 18px 24px; background-color: rgba(7, 14, 18, 0.88); border-left-width: 3px; border-left-color: rgb(113, 185, 180); }
 .eyebrow { font-size: 13px; color: rgb(135, 193, 188); margin-bottom: 8px; letter-spacing: 2px; }
 .objective { font-size: 22px; color: rgb(239, 241, 226); white-space: normal; }
 .reticle { position: absolute; left: 50%; top: 48%; color: rgba(235, 244, 235, 0.8); font-size: 22px; }
@@ -77,3 +77,13 @@ Button:hover, Button:focus, .control:hover {
 }
 .controls { font-size: 15px; background-color: rgba(34, 30, 27, 0.78); }
 .subtitle { left: 20%; right: 20%; border-left-width: 0; border-right-width: 0; }
+
+.field-dimmer { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
+.mission { background-color: rgba(13, 21, 27, .87); border-left-color: rgb(216, 154, 84); }
+.mission .eyebrow { color: rgb(244, 191, 124); font-size: 16px; }
+.mission .objective { font-size: 19px; }
+.field-row { flex-direction: row; align-items: center; justify-content: space-between; min-height: 52px; border-bottom-width: 1px; border-bottom-color: rgba(170,195,195,.24); }
+.field-row Button { min-width: 108px; padding: 6px; }
+.field-label, .field-value { color: rgb(224,233,229); font-size: 18px; width: 172px; }
+.field-value { width: 84px; -unity-text-align: middle-right; }
+.tile.movable.guide, .tile.movable.guide:hover { border-width: 5px; border-color: rgb(255, 218, 45); }

@@ -38,18 +38,37 @@ namespace HollowCreek
                 r.SetPropertyBlock(props);
             }
             if(scene.name=="SoloScene1"){
+                var snow=Resources.Load<GameObject>("D9/ForecourtSnow");
+                var shader=Resources.Load<Shader>("D9/SnowRelief");
+                if(snow && shader){
+                    var marks=Object.Instantiate(snow,group.transform,false);
+                    var finish=new Material(shader);
+                    marks.AddComponent<PropMaterialLifetime>().owned=finish;
+                    foreach(var surface in marks.GetComponentsInChildren<MeshRenderer>()){
+                        surface.sharedMaterial=finish;
+                        surface.shadowCastingMode=ShadowCastingMode.Off;
+                    }
+                }
+                foreach (var root in scene.GetRootGameObjects())
+                foreach (var target in root.GetComponentsInChildren<HollowCreekTarget>())
+                {
+                    if (target.interaction != Interaction.Profile) continue;
+                    var p = target.transform.position;
+                    Part(p + Vector3.down*.76f, new Vector3(.9f,.87f,.65f), steel);
+                    Part(p + Vector3.down*.29f, new Vector3(.98f,.07f,.7f), ivory);
+                    Part(p + new Vector3(0,-.14f,.09f), new Vector3(.33f,.26f,.12f), steel);
+                    Part(p + new Vector3(0,-.35f,-.33f), new Vector3(.76f,.05f,.02f), oxide);
+                    var lamp = new GameObject("Orders reading light").AddComponent<Light>();
+                    lamp.transform.SetParent(group.transform,false);
+                    lamp.transform.position = p + new Vector3(0,.32f,-.44f);
+                    lamp.type = LightType.Point;
+                    lamp.color = new Color(1,.81f,.53f);
+                    lamp.range = 1.65f;
+                    lamp.intensity = .75f;
+                }
                 // Gate gantry above the moving leaves and a weather hood over the reader.
                 Part(new Vector3(0,4.35f,-80),new Vector3(11,.32f,1.3f),steel);
                 Part(new Vector3(0,4.55f,-80),new Vector3(11.2f,.1f,1.46f),Color.white);
-                Part(new Vector3(0,4.1f,-80.58f),new Vector3(5,.48f,.12f),oxide);
-                var sign=new GameObject("Gate lettering").AddComponent<TextMesh>();
-                sign.transform.SetParent(group.transform,false);
-                sign.transform.position=new Vector3(0,4.1f,-80.66f);
-                sign.anchor=TextAnchor.MiddleCenter;
-                sign.fontSize=72;
-                sign.gameObject.AddComponent<SignSight>();
-                sign.characterSize=.041f;
-                sign.text="SIGNAL : ZERO    /    RESTRICTED";
                 for(int i=-1;i<=1;i+=2){
                     Part(new Vector3(i*5.24f,2.1f,-80),new Vector3(.23f,4.2f,.36f),steel);
                     Part(new Vector3(i*5.24f,1.28f,-80.19f),new Vector3(.24f,.43f,.04f),ivory);
@@ -57,24 +76,85 @@ namespace HollowCreek
                 Part(new Vector3(1.5f,2.95f,-61.45f),new Vector3(1.55f,.11f,1.1f),steel);
             }
             if(scene.name=="SoloScene2"){
-                Part(new Vector3(0,2.81f,-18.4f),new Vector3(3.3f,.16f,.33f),steel);
-                Part(new Vector3(0,2.68f,-18.4f),new Vector3(2,.08f,.3f),ivory);
+                var warning=new GameObject("Containment beacon").AddComponent<Light>();
+                warning.transform.SetParent(group.transform,false);
+                warning.transform.position=new Vector3(0,2.7f,9.2f);
+                warning.color=new Color(1,.13f,.045f);
+                warning.range=5.5f;
+                warning.intensity=.95f;
+                warning.shadows=LightShadows.None;
+                foreach(int side in new[]{-1,1}){
+                    // Paired floor chevrons lead down both corridors toward the lift.
+                    for(int j=0;j<4;j++){
+                        var p=new Vector3(side*14,.024f,11-j*4.4f);
+                        foreach(int wing in new[]{-1,1})
+                            Part(p+Vector3.right*(wing*.17f),new Vector3(.09f,.005f,.49f),ivory,wing*45);
+                    }
+                }
+                Part(new Vector3(0,4.00f,-18.8f),new Vector3(3.3f,.16f,.33f),steel);
+                Part(new Vector3(0,3.93f,-18.8f),new Vector3(2,.08f,.3f),ivory);
+            }
+            if(scene.name=="SoloScene3"){
+                foreach(var root in scene.GetRootGameObjects())
+                foreach(var sign in root.GetComponentsInChildren<TextMesh>(true)){
+                    if(!sign.text.Contains("B2 / CONTAINMENT"))continue;
+                    sign.color=ivory;
+                    sign.characterSize*=.8f;
+                    var b=sign.GetComponent<Renderer>().bounds;
+                    Part(b.center+sign.transform.forward*.025f,b.size+new Vector3(.14f,.10f,.018f),new Color(.035f,.045f,.05f));
+                }
             }
             if(scene.name=="SoloScene4"){
-                // Archive folders on the prison route desks, away from the central cage.
-                foreach(float x in new[]{104f,84f,62f}){
-                    Part(new Vector3(x-.55f,.8775f,x==62?0:2),new Vector3(.32f,.035f,.4f),oxide,12);
-                    Part(new Vector3(x-.53f,.8995f,x==62?0:2),new Vector3(.28f,.009f,.36f),ivory,-7);
+                // Parent desk details to the corresponding route and preserve the document hit area.
+                foreach(var root in scene.GetRootGameObjects())
+                foreach(var desk in root.GetComponentsInChildren<Transform>(true)){
+                    if(desk.name!="Research desk" || !desk.TryGetComponent<Renderer>(out var surface))continue;
+                    var b=surface.bounds;
+                    float side=b.center.x>0?-1:1;
+                    var edge=new Vector3(b.center.x+side*.67f,b.max.y,b.center.z);
+                    int start=group.transform.childCount;
+                    Part(edge+Vector3.up*.021f,new Vector3(.32f,.042f,.43f),oxide,side*8);
+                    Part(edge+Vector3.up*.046f,new Vector3(.29f,.008f,.38f),ivory,side*14);
+                    Part(edge+new Vector3(.045f,.053f,0),new Vector3(.012f,.008f,.21f),steel,side*23);
+                    while(group.transform.childCount>start)group.transform.GetChild(start).SetParent(desk,true);
+                }
+                Part(new Vector3(83,3.15f,4.6f),new Vector3(.095f,1.82f,.095f),steel);
+                Part(new Vector3(83,3.95f,4.6f),new Vector3(.48f,.10f,.48f),steel);
+                // Ceiling service runs above the two banks of archive desks.
+                foreach(int side in new[]{-1,1}){
+                    Part(new Vector3(side*5,3.55f,-23),new Vector3(.28f,.18f,31),steel);
+                    for(int i=0;i<6;i++)Part(new Vector3(side*5,3.55f,-10-i*5),new Vector3(.32f,.22f,.09f),oxide);
                 }
             }
             if(scene.name=="SoloScene5"){
+                // Low painted chevrons follow the two existing duct legs.
+                var ochre=new Color(1f,.62f,.09f);
+                void Chevron(Vector3 center,float heading){
+                    foreach(int wing in new[]{-1,1}){
+                        Vector3 offset=Quaternion.Euler(0,heading,0)*Vector3.right*(wing*.19f);
+                        Part(center+offset,new Vector3(.095f,.008f,.54f),ochre,heading-wing*45);
+                    }
+                }
+                foreach(float z in new[]{68f,77f,86f,94f}) Chevron(new Vector3(12,.012f,z),0);
+                foreach(float x in new[]{12f,16f,24f,32f}) Chevron(new Vector3(x,.012f,100),90);
+                // Mark the turn at eye level, visible even with an empty battery.
+                foreach(int side in new[]{-1,1}){
+                    Part(new Vector3(12+side*.73f,.68f,101.025f),new Vector3(.095f,.94f,.025f),ochre);
+                    Part(new Vector3(12+side*.73f,.68f,101.005f),new Vector3(.1f,.11f,.012f),steel);
+                }
+                var turn=new GameObject("Air return turn light").AddComponent<Light>();
+                turn.transform.SetParent(group.transform,false);
+                turn.transform.position=new Vector3(12.7f,1.22f,100);
+                turn.range=3.6f;turn.intensity=.68f;turn.shadows=LightShadows.None;
+                turn.color=new Color(1,.68f,.3f);
+
                 for(int i=-1;i<=1;i+=2){
                     Part(new Vector3(i*2.84f,1.08f,25),new Vector3(.05f,.14f,75),oxide);
                     Part(new Vector3(i*2.72f,3.21f,25),new Vector3(.24f,.22f,75),steel);
                     for(int j=0;j<6;j++) Part(new Vector3(i*2.71f,3.2f,j*12-5),new Vector3(.29f,.29f,.14f),ivory);
                 }
             }
-            if(scene.name=="SoloScene1" || scene.name=="SoloScene5") return;
+            if(scene.name=="SoloScene1" || scene.name=="SoloScene5" || scene.name=="SoloScene4") return;
             var hits=new Collider[32];
             foreach(var root in scene.GetRootGameObjects())
             foreach(var t in root.GetComponentsInChildren<Transform>(true)){

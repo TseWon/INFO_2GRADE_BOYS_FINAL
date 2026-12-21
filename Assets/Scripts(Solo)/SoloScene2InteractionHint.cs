@@ -7,28 +7,29 @@ namespace HollowCreek
     public sealed class SoloScene2InteractionHint : MonoBehaviour
     {
         public StyleSheet stylesheet;
-        Label prompt;
-        bool visible;
-
+        HollowCreekHud hud;
         void Awake()
         {
-            var root = GetComponent<UIDocument>().rootVisualElement;
-            root.Clear();
-            root.pickingMode = PickingMode.Ignore;
-            if (stylesheet != null) root.styleSheets.Add(stylesheet);
-            var font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 22);
-            root.style.unityFontDefinition = FontDefinition.FromFont(font);
-            prompt = new Label("E  승강기 탑승") { pickingMode = PickingMode.Ignore };
-            prompt.AddToClassList("prompt");
-            prompt.style.display = DisplayStyle.None;
-            root.Add(prompt);
+            hud = gameObject.AddComponent<HollowCreekHud>();
+            hud.AttachStyle(stylesheet);
+            hud.SetMission("보안 구역을 지나 승강기에 탑승하세요");
+            hud.SetPrompt("");
+            hud.Subtitle("");
         }
 
-        public void SetVisible(bool value)
+        public void TogglePause(SnowFirstPerson player)
         {
-            if (prompt == null || visible == value) return;
-            visible = value;
-            prompt.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            hud.externalPlayer = player;
+            hud.Pause();
+            player.InputBlocked = hud.Paused;
+        }
+
+        public HollowCreekHud Panel => hud;
+        public void SetVisible(bool value,bool opened=false)
+        {
+            if (hud.IsOpen) return;
+            hud.SetPrompt(value ? (opened?"E  층 버튼 누르기":"E  승강기 문 열기") : "");
+            hud.SetMission(opened?"승강기 안의 층 버튼을 누르세요":value?"승강기 문 열기  [E]":"보안 구역을 지나 승강기를 찾으세요");
         }
     }
 }
