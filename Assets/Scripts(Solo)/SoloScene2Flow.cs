@@ -15,14 +15,38 @@ namespace HollowCreek
         bool loading;
         Transform leftPanel, rightPanel;
         TextMesh indicator;
+        float travel = 1.21f;
+        bool opened;
+        BoxCollider barrier;
         void Start()
         {
             if (!elevatorInteractionPoint || gameObject.scene.name!="SoloScene2") return;
             var doors=ReviewedProps.Create("Door",null);
             if (!doors) return;
-            indicator=StationPanels.Lift();
+
             doors.transform.SetPositionAndRotation(new Vector3(0,1.54f,-19.07f),Quaternion.Euler(0,180,0));
-            doors.transform.localScale=Vector3.one*3.1f;
+            var parts = doors.GetComponentsInChildren<MeshRenderer>();
+            if (parts.Length == 0) return;
+            Bounds FrameBounds()
+            {
+                var bounds = parts[0].bounds;
+                foreach (var part in parts) bounds.Encapsulate(part.bounds);
+                return bounds;
+            }
+            float ceiling = 4.2f;
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+                if (r.name.StartsWith("Ceiling panel ·") && r.bounds.Contains(new Vector3(0,r.bounds.center.y,-19)))
+                    ceiling = r.bounds.min.y;
+            var frame = FrameBounds();
+            float floor = .1f;
+            float height = ceiling - .30f - floor;
+            doors.transform.localScale *= height / Mathf.Max(.001f,frame.size.y);
+            frame = FrameBounds();
+            doors.transform.position += new Vector3(-frame.center.x,floor-frame.min.y,0);
+            travel = frame.extents.x + .04f;
+            barrier=StationPanels.Cabin();
+            indicator = StationPanels.Lift(height,frame.extents.x);
             foreach(var panel in doors.GetComponentsInChildren<MeshRenderer>()){
                 if(panel.name=="Frame") continue;
                 if(panel.bounds.center.x<0)leftPanel=panel.transform;
@@ -37,12 +61,26 @@ namespace HollowCreek
         }
         void Update()
         {
+            if (interactionHint && interactionHint.Panel.IsOpen && !interactionHint.Panel.Paused){
+                if(Input.GetKeyDown(KeyCode.Escape))interactionHint.Panel.Close();
+                return;
+            }
+            if (!loading && interactionHint && Input.GetKeyDown(KeyCode.Escape))
+                interactionHint.TogglePause(player);
+            if (Time.timeScale == 0) return;
             if (elevatorInteractionPoint == null) { if (interactionHint != null) interactionHint.SetVisible(false); return; }
-            var delta = elevatorInteractionPoint.position - transform.position;
+            var pos=transform.position;
+            var delta = new Vector3(0,1,-19.07f) - pos;
             bool inRange = Mathf.Abs(delta.y) <= 2.5f && new Vector2(delta.x, delta.z).magnitude <= interactionRadius;
-            if (interactionHint != null) interactionHint.SetVisible(inRange && !loading);
+            if(opened){
+                var panel=StationPanels.ButtonPosition;
+                inRange=pos.z < -19.55f && pos.z > -22.7f && Mathf.Abs(pos.x)<1.85f &&
+                    Vector2.Distance(new Vector2(pos.x,pos.z),new Vector2(panel.x,panel.z))<1.95f;
+            }
+            if (interactionHint != null) interactionHint.SetVisible(inRange && !loading,opened);
             if (loading || !inRange || !Input.GetKeyDown(KeyCode.E)) return;
-            StartCoroutine(BoardElevator());
+            if(!opened)StartCoroutine(BoardElevator());
+            else if(interactionHint)interactionHint.Panel.Floors(player, floor=>StartCoroutine(Depart(floor)));
         }
         IEnumerator BoardElevator()
         {
@@ -53,24 +91,43 @@ namespace HollowCreek
                 yield break;
             }
             loading = true; player.InputBlocked = true;
-            if(indicator) indicator.text="1   ▼";
+
             if (interactionHint != null) interactionHint.SetVisible(false);
             if(leftPanel && rightPanel){
                 var l=leftPanel.position;
                 var r=rightPanel.position;
                 for(float t=0;t<1.2f;t+=Time.deltaTime){
-                    var offset=Vector3.right*Mathf.SmoothStep(0,1.21f,t/1.2f);
+                    var offset=Vector3.right*Mathf.SmoothStep(0,travel,t/1.2f);
                     leftPanel.position=l-offset;
                     rightPanel.position=r+offset;
                     yield return null;
                 }
-                leftPanel.position=l-Vector3.right*1.21f;
-                rightPanel.position=r+Vector3.right*1.21f;
+                leftPanel.position=l-Vector3.right*travel;
+                rightPanel.position=r+Vector3.right*travel;
                 yield return new WaitForSeconds(.35f);
+            }
+            if(barrier)barrier.enabled=false;
+            opened=true; loading=false; player.InputBlocked=false;
+        }
+        IEnumerator Depart(int floor){
+            int nextIndex=SoloSceneRoutes.BuildIndex(SoloSceneRoutes.ElevatorChapter);
+            loading=true; player.InputBlocked=true;
+            if(indicator)indicator.text="B"+floor+" ▼";
+            if(barrier)barrier.enabled=true;
+            if(leftPanel && rightPanel){
+                var l=leftPanel.position;
+                var r=rightPanel.position;
+                for(float t=0;t<1;t+=Time.deltaTime){
+                    var offset=Vector3.right*Mathf.SmoothStep(0,travel,t);
+                    leftPanel.position=l+offset;
+                    rightPanel.position=r-offset;
+                    yield return null;
+                }
+                leftPanel.position=l+Vector3.right*travel;
+                rightPanel.position=r-Vector3.right*travel;
             }
             if (transitionCinematic != null) yield return transitionCinematic.Play();
             HollowCreekSession.Enter(2);
-            HollowCreekSession.Save();
             var operation = SceneManager.LoadSceneAsync(nextIndex);
             if (operation == null) { loading = false; player.InputBlocked = false; yield break; }
             while (!operation.isDone) yield return null;

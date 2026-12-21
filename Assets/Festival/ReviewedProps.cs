@@ -14,7 +14,7 @@ namespace HollowCreek
             mat.color=Color.white;
             mat.mainTexture=texture;
             mat.mainTextureScale=Vector2.one;
-            bool metal=key=="Door"||key=="Grille"||key=="AUG"||key=="Carbine";
+            bool metal=key=="Cabin"||key=="Door"||key=="Grille"||key=="AUG"||key=="Carbine";
             mat.SetFloat("_Metallic",metal?.48f:0);
             mat.SetFloat("_Glossiness",metal?.36f:.14f);
             foreach(var r in model.GetComponentsInChildren<Renderer>())r.sharedMaterial=mat;

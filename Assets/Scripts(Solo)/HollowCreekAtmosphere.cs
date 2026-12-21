@@ -98,7 +98,7 @@ namespace HollowCreek
                 var light = practicalLights[i]; if (light == null) continue;
                 // Low amplitude flicker retains navigable lighting without full-screen strobing.
                 light.color = chasing && i % 3 == 0 ? new Color(1,.17f,.09f) : original[i];
-                light.intensity = 1.7f + Mathf.Sin(Time.time * (chasing ? 7 : 2) + i * 3.2f) * (chasing ? .45f : .12f);
+                light.intensity = FestivalView.Lighting(gameObject.scene) * (1.7f + Mathf.Sin(Time.time * (chasing ? 7 : 2) + i * 3.2f) * (chasing ? .45f : .12f));
             }
         }
         public void Cue(bool success) { if (!success && campaign.Rules.stage == Stage.Radio && staticNoise) { staticNoise.volume=.36f; staticNoise.Play(); } if (feedback != null) { feedback.pitch = success ? 1.2f : .55f; feedback.volume = .22f; feedback.Play(); } }

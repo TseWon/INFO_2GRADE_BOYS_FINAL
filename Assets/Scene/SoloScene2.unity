@@ -15,14 +15,14 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.65, g: 0.71, b: 0.77, a: 1}
+  m_FogColor: {r: 0.052, g: 0.082, b: 0.137, a: 1}
   m_FogMode: 3
   m_FogDensity: 0.023
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.43, g: 0.49, b: 0.56, a: 1}
-  m_AmbientEquatorColor: {r: 0.35, g: 0.4, b: 0.46, a: 1}
-  m_AmbientGroundColor: {r: 0.25, g: 0.29, b: 0.34, a: 1}
+  m_AmbientSkyColor: {r: 0.19, g: 0.245, b: 0.32, a: 1}
+  m_AmbientEquatorColor: {r: 0.14, g: 0.18, b: 0.225, a: 1}
+  m_AmbientGroundColor: {r: 0.075, g: 0.099, b: 0.14, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
@@ -445,6 +445,10 @@ PrefabInstance:
     - target: {fileID: 7399048438400230976, guid: 9684693b9e79bd14fa504c694c7f5532, type: 3}
       propertyPath: m_Name
       value: "CeilingSprinkler \xB7 18"
+      objectReference: {fileID: 0}
+    - target: {fileID: 7399048438400230976, guid: 9684693b9e79bd14fa504c694c7f5532, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1055,7 +1059,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &82725373
 Transform:
   m_ObjectHideFlags: 0
@@ -1488,8 +1492,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 0.8, g: 0.87, b: 1, a: 1}
-  m_Intensity: 0.52
+  m_Color: {r: 0.57, g: 0.73, b: 1, a: 1}
+  m_Intensity: 0.065
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -1666,6 +1670,10 @@ PrefabInstance:
     - target: {fileID: 1162019140350454203, guid: 1f2c2cc168226d44cbef6e51f90b9a93, type: 3}
       propertyPath: m_Name
       value: "WallConduitBundle \xB7 07"
+      objectReference: {fileID: 0}
+    - target: {fileID: 1162019140350454203, guid: 1f2c2cc168226d44cbef6e51f90b9a93, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2525969951993641836, guid: 1f2c2cc168226d44cbef6e51f90b9a93, type: 3}
       propertyPath: m_LocalPosition.x
@@ -2011,6 +2019,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: LED ceiling panel 15
       objectReference: {fileID: 0}
+    - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2283,6 +2295,10 @@ PrefabInstance:
     - target: {fileID: 3885438035465066741, guid: fd81d9164d3239143b47363d9b78eb89, type: 3}
       propertyPath: m_Name
       value: "LabGasPipeRack \xB7 07"
+      objectReference: {fileID: 0}
+    - target: {fileID: 3885438035465066741, guid: fd81d9164d3239143b47363d9b78eb89, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -2587,7 +2603,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 20
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &248966174
 Transform:
   m_ObjectHideFlags: 0
@@ -2843,6 +2859,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: B05_industrial_bioreactor
       objectReference: {fileID: 0}
+    - target: {fileID: 3548559044074316095, guid: c1e52ec5f84f3db4882ff8b1428774b4, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2904,6 +2924,10 @@ PrefabInstance:
     - target: {fileID: 3673867259232525394, guid: b425861fdeea9ab408d377fc134eeb29, type: 3}
       propertyPath: m_Name
       value: "CleanroomAirFilter \xB7 04"
+      objectReference: {fileID: 0}
+    - target: {fileID: 3673867259232525394, guid: b425861fdeea9ab408d377fc134eeb29, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -3028,6 +3052,10 @@ PrefabInstance:
     - target: {fileID: 9073186471625518142, guid: 43368c05d1157a046883b82d32472a62, type: 3}
       propertyPath: m_Name
       value: "CeilingCableTray \xB7 06"
+      objectReference: {fileID: 0}
+    - target: {fileID: 9073186471625518142, guid: 43368c05d1157a046883b82d32472a62, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -3230,6 +3258,10 @@ PrefabInstance:
     - target: {fileID: 1501535906804485926, guid: 2f2b8c9f243051243ba98d7ac9c27d92, type: 3}
       propertyPath: m_Name
       value: oxygen_manifold
+      objectReference: {fileID: 0}
+    - target: {fileID: 1501535906804485926, guid: 2f2b8c9f243051243ba98d7ac9c27d92, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1517302330226888982, guid: 2f2b8c9f243051243ba98d7ac9c27d92, type: 3}
       propertyPath: m_LocalPosition.x
@@ -3517,7 +3549,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &363503986
 Transform:
   m_ObjectHideFlags: 0
@@ -3570,7 +3602,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &363976432
 Transform:
   m_ObjectHideFlags: 0
@@ -3838,6 +3870,10 @@ PrefabInstance:
     - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
       propertyPath: m_Name
       value: LED ceiling panel 11
+      objectReference: {fileID: 0}
+    - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -4540,6 +4576,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "FirstAidStation \xB7 10"
       objectReference: {fileID: 0}
+    - target: {fileID: 3927432563126173646, guid: f5cff33089d2e9a45b9b82b94b596216, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6090360684825764049, guid: f5cff33089d2e9a45b9b82b94b596216, type: 3}
       propertyPath: m_LocalPosition.x
       value: 20.65
@@ -5051,7 +5091,7 @@ Camera:
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.65, g: 0.71, b: 0.77, a: 1}
+  m_BackGroundColor: {r: 0.052, g: 0.082, b: 0.137, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -5195,6 +5235,10 @@ PrefabInstance:
     - target: {fileID: 7399048438400230976, guid: 9684693b9e79bd14fa504c694c7f5532, type: 3}
       propertyPath: m_Name
       value: "CeilingSprinkler \xB7 20"
+      objectReference: {fileID: 0}
+    - target: {fileID: 7399048438400230976, guid: 9684693b9e79bd14fa504c694c7f5532, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -5684,6 +5728,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "CleaningCart \xB7 34"
       objectReference: {fileID: 0}
+    - target: {fileID: 8974708351489458339, guid: 7d5a16953afb3a04f9a9fe6187c2e985, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -5771,6 +5819,10 @@ PrefabInstance:
     - target: {fileID: 687302303882589816, guid: a9d4b01b6e5d0b84d867fdeaab1dfd3a, type: 3}
       propertyPath: m_Name
       value: B05_cryogenic_storage_tank
+      objectReference: {fileID: 0}
+    - target: {fileID: 687302303882589816, guid: a9d4b01b6e5d0b84d867fdeaab1dfd3a, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2647433942233168377, guid: a9d4b01b6e5d0b84d867fdeaab1dfd3a, type: 3}
       propertyPath: m_LocalPosition.x
@@ -6940,6 +6992,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "ServerNode \xB7 26"
       objectReference: {fileID: 0}
+    - target: {fileID: 27054414748416527, guid: 3bda101e9f0cf4e4ab2b251f3fcec7e1, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7659806172838508128, guid: 3bda101e9f0cf4e4ab2b251f3fcec7e1, type: 3}
       propertyPath: m_LocalPosition.x
       value: 18
@@ -7038,6 +7094,10 @@ PrefabInstance:
     - target: {fileID: 4467792564068754440, guid: 43134934495d5124f9e104abd236b96d, type: 3}
       propertyPath: m_Name
       value: "PortableGenerator \xB7 24"
+      objectReference: {fileID: 0}
+    - target: {fileID: 4467792564068754440, guid: 43134934495d5124f9e104abd236b96d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8220425592191756509, guid: 43134934495d5124f9e104abd236b96d, type: 3}
       propertyPath: m_LocalPosition.x
@@ -7676,6 +7736,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: B05_mass_spectrometer_array
       objectReference: {fileID: 0}
+    - target: {fileID: 1537759086825089715, guid: 392094027a98c9d4784f132302fd4b35, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1834145240030145450, guid: 392094027a98c9d4784f132302fd4b35, type: 3}
       propertyPath: m_LocalPosition.x
       value: 15
@@ -7867,6 +7931,10 @@ PrefabInstance:
     - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
       propertyPath: m_Name
       value: LED ceiling panel 07
+      objectReference: {fileID: 0}
+    - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -8205,7 +8273,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 20
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &716162787
 Transform:
   m_ObjectHideFlags: 0
@@ -8420,6 +8488,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "SampleTubeRack \xB7 37"
       objectReference: {fileID: 0}
+    - target: {fileID: 7958925242130599568, guid: 21f9f917cf8795440a20a544608b0db6, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -8441,6 +8513,10 @@ PrefabInstance:
     - target: {fileID: 3214543329871665047, guid: 963f75c334c7a0b46bdef97164bdfd39, type: 3}
       propertyPath: m_Name
       value: "RadiationDetector \xB7 06"
+      objectReference: {fileID: 0}
+    - target: {fileID: 3214543329871665047, guid: 963f75c334c7a0b46bdef97164bdfd39, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7349148546457227909, guid: 963f75c334c7a0b46bdef97164bdfd39, type: 3}
       propertyPath: m_LocalPosition.x
@@ -8598,7 +8674,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &766758611
 Transform:
   m_ObjectHideFlags: 0
@@ -8687,6 +8763,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "WallUtilityCabinet \xB7 02"
       objectReference: {fileID: 0}
+    - target: {fileID: 5171008133256908381, guid: 88cb19557c6387046bcfae07cb948d89, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -8752,6 +8832,10 @@ PrefabInstance:
     - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
       propertyPath: m_Name
       value: LED ceiling panel 14
+      objectReference: {fileID: 0}
+    - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -9138,6 +9222,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "BatteryUPS \xB7 25"
       objectReference: {fileID: 0}
+    - target: {fileID: 7721259141597238986, guid: 40990c36a7bcd9045b6a880016fcb2cb, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -9505,6 +9593,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "CableJunctionBox \xB7 05"
       objectReference: {fileID: 0}
+    - target: {fileID: 3582649661050360370, guid: a83825da81708f44e9d972a7d4149f5e, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8235244852542339021, guid: a83825da81708f44e9d972a7d4149f5e, type: 3}
       propertyPath: m_LocalPosition.x
       value: -20.65
@@ -9683,6 +9775,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "ModularLabBench \xB7 13"
       objectReference: {fileID: 0}
+    - target: {fileID: 4108128591794493565, guid: 2f106235a505f9847a4391bdefd55ee0, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6850818714765698205, guid: 2f106235a505f9847a4391bdefd55ee0, type: 3}
       propertyPath: m_LocalPosition.x
       value: -8.5
@@ -9784,6 +9880,10 @@ PrefabInstance:
     - target: {fileID: 2629197872899979849, guid: 5880a69c0e4b1d14f9f1713eabb3bab7, type: 3}
       propertyPath: m_Name
       value: B04_autoclave_sterilizer
+      objectReference: {fileID: 0}
+    - target: {fileID: 2629197872899979849, guid: 5880a69c0e4b1d14f9f1713eabb3bab7, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -10139,6 +10239,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "VacuumPump \xB7 23"
       objectReference: {fileID: 0}
+    - target: {fileID: 283746844463487122, guid: 6e23dc32540720548ae9f32e3fe53860, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8843002181986336913, guid: 6e23dc32540720548ae9f32e3fe53860, type: 3}
       propertyPath: m_LocalPosition.x
       value: -17
@@ -10216,8 +10320,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 0.93, g: 0.96, b: 1, a: 1}
-  m_Intensity: 0.52
+  m_Color: {r: 0.57, g: 0.73, b: 1, a: 1}
+  m_Intensity: 0.18
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -10297,6 +10401,10 @@ PrefabInstance:
     - target: {fileID: 2830624701000638244, guid: 08b58d19f8005f9418f9674b01a09840, type: 3}
       propertyPath: m_Name
       value: B04_hazmat_locker
+      objectReference: {fileID: 0}
+    - target: {fileID: 2830624701000638244, guid: 08b58d19f8005f9418f9674b01a09840, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8768533112397699586, guid: 08b58d19f8005f9418f9674b01a09840, type: 3}
       propertyPath: m_LocalPosition.x
@@ -10877,7 +10985,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1023806171
 Transform:
   m_ObjectHideFlags: 0
@@ -11924,6 +12032,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "SampleStorageRack \xB7 16"
       objectReference: {fileID: 0}
+    - target: {fileID: 4580908367797505409, guid: e2ab25b847e73c4429cca8c0c247662f, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -12216,6 +12328,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "WallConduitBundle \xB7 40"
       objectReference: {fileID: 0}
+    - target: {fileID: 1162019140350454203, guid: 1f2c2cc168226d44cbef6e51f90b9a93, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2525969951993641836, guid: 1f2c2cc168226d44cbef6e51f90b9a93, type: 3}
       propertyPath: m_LocalPosition.x
       value: 19.8
@@ -12408,6 +12524,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "WallMonitorArray \xB7 08"
       objectReference: {fileID: 0}
+    - target: {fileID: 4866579316633245412, guid: 1069ed62418a002449e2c4213939c17f, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -12429,6 +12549,10 @@ PrefabInstance:
     - target: {fileID: 994606641550654132, guid: 00f4bf624cda149488b9f282ce731db7, type: 3}
       propertyPath: m_Name
       value: B05_containment_life_support_unit
+      objectReference: {fileID: 0}
+    - target: {fileID: 994606641550654132, guid: 00f4bf624cda149488b9f282ce731db7, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7187294813000096422, guid: 00f4bf624cda149488b9f282ce731db7, type: 3}
       propertyPath: m_LocalPosition.x
@@ -12712,7 +12836,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1322980040
 Transform:
   m_ObjectHideFlags: 0
@@ -13038,7 +13162,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1332738671
 Transform:
   m_ObjectHideFlags: 0
@@ -13286,6 +13410,10 @@ PrefabInstance:
     - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
       propertyPath: m_Name
       value: LED ceiling panel 06
+      objectReference: {fileID: 0}
+    - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -13934,6 +14062,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "MobileInstrumentCart \xB7 15"
       objectReference: {fileID: 0}
+    - target: {fileID: 8946056849486637059, guid: 26746c306ffbe2c4ca8a6fdabcf8052d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -14101,6 +14233,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "CeilingSprinkler \xB7 16"
       objectReference: {fileID: 0}
+    - target: {fileID: 7399048438400230976, guid: 9684693b9e79bd14fa504c694c7f5532, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -14162,6 +14298,10 @@ PrefabInstance:
     - target: {fileID: 3559167494696547869, guid: c25a12de2ee3b8849b0fd4f8c9b6ec77, type: 3}
       propertyPath: m_Name
       value: "WasteBin \xB7 35"
+      objectReference: {fileID: 0}
+    - target: {fileID: 3559167494696547869, guid: c25a12de2ee3b8849b0fd4f8c9b6ec77, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -14254,7 +14394,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1452259093
 Transform:
   m_ObjectHideFlags: 0
@@ -14483,6 +14623,10 @@ PrefabInstance:
     - target: {fileID: 4108128591794493565, guid: 2f106235a505f9847a4391bdefd55ee0, type: 3}
       propertyPath: m_Name
       value: "ModularLabBench \xB7 14"
+      objectReference: {fileID: 0}
+    - target: {fileID: 4108128591794493565, guid: 2f106235a505f9847a4391bdefd55ee0, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6850818714765698205, guid: 2f106235a505f9847a4391bdefd55ee0, type: 3}
       propertyPath: m_LocalPosition.x
@@ -15010,7 +15154,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1504489939
 Transform:
   m_ObjectHideFlags: 0
@@ -15867,6 +16011,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: LED ceiling panel 10
       objectReference: {fileID: 0}
+    - target: {fileID: 5107745542228017558, guid: 1b95acf80fd2dac4f92c597e0dce5f49, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -16169,6 +16317,10 @@ PrefabInstance:
     - target: {fileID: 7342635887594687470, guid: 22dd6598da43d2b4ea4c5079bca29b82, type: 3}
       propertyPath: m_Name
       value: "ToolBoard \xB7 11"
+      objectReference: {fileID: 0}
+    - target: {fileID: 7342635887594687470, guid: 22dd6598da43d2b4ea4c5079bca29b82, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8529791102144218142, guid: 22dd6598da43d2b4ea4c5079bca29b82, type: 3}
       propertyPath: m_LocalPosition.x
@@ -16603,6 +16755,10 @@ PrefabInstance:
     - target: {fileID: 7503297735895729570, guid: 71f9d340c95bd3d419fbcdf1c63699ab, type: 3}
       propertyPath: m_Name
       value: "WallIntercom \xB7 12"
+      objectReference: {fileID: 0}
+    - target: {fileID: 7503297735895729570, guid: 71f9d340c95bd3d419fbcdf1c63699ab, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -17157,6 +17313,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "CleanroomAirFilter \xB7 05"
       objectReference: {fileID: 0}
+    - target: {fileID: 3673867259232525394, guid: b425861fdeea9ab408d377fc134eeb29, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -17455,6 +17615,10 @@ PrefabInstance:
     - target: {fileID: 325484872742183571, guid: 36427309079b99149819e97d024238e1, type: 3}
       propertyPath: m_Name
       value: "ClipboardStack \xB7 38"
+      objectReference: {fileID: 0}
+    - target: {fileID: 325484872742183571, guid: 36427309079b99149819e97d024238e1, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2377832859570356381, guid: 36427309079b99149819e97d024238e1, type: 3}
       propertyPath: m_LocalPosition.x
@@ -23039,6 +23203,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: "PipeValveCluster \xB7 39"
       objectReference: {fileID: 0}
+    - target: {fileID: 4731951974954888966, guid: 7de8e53d6967114438af5ce05f4b9a89, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6856592762226342971, guid: 7de8e53d6967114438af5ce05f4b9a89, type: 3}
       propertyPath: m_LocalPosition.x
       value: -19.8
@@ -23140,6 +23308,10 @@ PrefabInstance:
     - target: {fileID: 8341243251315789744, guid: 43066cf053b60284fb06b4afe886e481, type: 3}
       propertyPath: m_Name
       value: "FireExtinguisher \xB7 09"
+      objectReference: {fileID: 0}
+    - target: {fileID: 8341243251315789744, guid: 43066cf053b60284fb06b4afe886e481, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -23362,6 +23534,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: B05_specimen_ct_scanner
       objectReference: {fileID: 0}
+    - target: {fileID: 8985102350796674595, guid: 343f26b8ae3cdc04292520a866f7d347, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -23512,7 +23688,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!65 &2057663258
 BoxCollider:
   m_ObjectHideFlags: 0

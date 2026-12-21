@@ -35,7 +35,7 @@ public class SnowFirstPerson : MonoBehaviour
             foreach (var r in visual.GetComponentsInChildren<Renderer>())
                 r.forceRenderingOff = !thirdPerson;
     }
-    void Start() { mouseSensitivity *= PlayerPrefs.GetFloat("HC.Look", 1f); if (!InputBlocked) SetCapture(true); }
+    void Start() { if (!InputBlocked) SetCapture(true); }
     void SetCapture(bool locked)
     {
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
@@ -46,7 +46,7 @@ public class SnowFirstPerson : MonoBehaviour
     {
         if (InputBlocked) return;
         if (Input.GetKeyDown(KeyCode.V)) SetThirdPerson(!thirdPerson);
-        if (Input.GetKeyDown(KeyCode.Escape)) SetCapture(false);
+        if (Input.GetKeyDown(KeyCode.Escape)) return;
         else if (Input.GetMouseButtonDown(0)) SetCapture(true);
         if (Cursor.lockState != CursorLockMode.Locked) { Move(Vector2.zero, false, Time.deltaTime); return; }
         Look(new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")), Time.deltaTime);
@@ -59,7 +59,7 @@ public class SnowFirstPerson : MonoBehaviour
     }
     public void Look(Vector2 delta, float dt)
     {
-        smoothLook = Vector2.Lerp(smoothLook, delta * mouseSensitivity, 1 - Mathf.Exp(-25 * dt));
+        smoothLook = Vector2.Lerp(smoothLook, delta * mouseSensitivity * PlayerPrefs.GetFloat("HC.Look", 1f), 1 - Mathf.Exp(-25 * dt));
         transform.Rotate(0, smoothLook.x, 0);
         pitch = Mathf.Clamp(pitch - smoothLook.y, -80, 80);
         viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0, 0);

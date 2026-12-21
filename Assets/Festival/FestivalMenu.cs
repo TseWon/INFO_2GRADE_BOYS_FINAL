@@ -53,20 +53,22 @@ namespace HollowCreek
             soloFade=Mathf.MoveTowards(soloFade,index==0?1:0,dt*3.8f);
             multiFade=Mathf.MoveTowards(multiFade,index==1?1:0,dt*3.8f);
         }
-        // Each illustration includes its own title and buttons. Never tile subregions.
-        static void Preview(Texture2D tex,float alpha,float start,float span){
-            if(!tex||alpha<=0)return;
-            GUI.color=new Color(1,1,1,Mathf.SmoothStep(0,1,alpha));
-            GUI.DrawTextureWithTexCoords(new Rect(0,0,W,H),tex,new Rect(0,1f-start-span,1,span));
-            GUI.color=Color.white;
+        Material soloReveal, multiReveal;
+
+        static void Preview(Texture2D tex, float alpha, Material reveal)
+        {
+            if (!tex || !reveal || alpha <= 0 || Event.current.type != EventType.Repaint) return;
+            reveal.SetFloat("_Fade", Mathf.SmoothStep(0, 1, alpha));
+            Graphics.DrawTexture(new Rect(0, 0, W, H), tex, reveal);
         }
         void TitleScreen(){
             GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-W*Scale)/2,
                 (Screen.height-H*Scale)/2),Quaternion.identity,Vector3.one*Scale);
             GUI.color=Color.white;
             GUI.DrawTexture(new Rect(0,0,W,H),backdrop);
-            Preview(solo,soloFade,.012f,.978f);
-            Preview(multi,multiFade,.002f,.936f);
+            Preview(solo, soloFade, soloReveal);
+            Preview(multi, multiFade, multiReveal);
+            Fill(new Rect(0,0,W,H),new Color(0,0,0,1-PlayerPrefs.GetFloat("HC.Brightness",1)));
             for(int i=0;i<4;i++){
                 var r=Hit(i);
                 float a=glow[i];
@@ -79,7 +81,7 @@ namespace HollowCreek
                 if(!loading && GUI.Button(r,GUIContent.none,GUIStyle.none)){Click();Choose(i);}
             }
         }
-        float volume,sensitivity;
+        float volume,sensitivity,brightness;
         bool sync,help,full;
         readonly string[] choices={"단독 잠입","멀티플레이","설정","종료"};
         readonly string[] tabs={"오디오","비디오","조작","게임플레이"};
@@ -102,7 +104,14 @@ namespace HollowCreek
             serif=Font.CreateDynamicFontFromOSFont(new[]{"Georgia","Times New Roman"},84);
             backdrop=Resources.Load<Texture2D>("D9/TitleBase");
             solo=Resources.Load<Texture2D>("D9/TitleSolo");
-            multi=Resources.Load<Texture2D>("D9/TitleMulti");
+            multi=Resources.Load<Texture2D>("D9/TitleMultiAligned");
+            var shader = Resources.Load<Shader>("D9/TitleReveal");
+            if (shader && shader.isSupported)
+            {
+                soloReveal = new Material(shader);
+                multiReveal = new Material(shader);
+                multiReveal.SetFloat("_Multi", 1);
+            }
             hall=Resources.Load<Texture2D>("D9/Corridor");
             shade=new Texture2D(256,1);
             shade.wrapMode=TextureWrapMode.Clamp;
@@ -111,6 +120,7 @@ namespace HollowCreek
             Read();
         }
         void Read(){
+            brightness=PlayerPrefs.GetFloat("HC.Brightness",1);
             volume=AudioListener.volume;
             sync=QualitySettings.vSyncCount>0;
             full=Screen.fullScreen;
@@ -118,6 +128,7 @@ namespace HollowCreek
             sensitivity=PlayerPrefs.GetFloat("HC.Look",1);
         }
         void Save(){
+            PlayerPrefs.SetFloat("HC.Brightness",brightness);
             PlayerPrefs.SetFloat(Volume,volume);
             PlayerPrefs.SetFloat("HC.Look",sensitivity);
             PlayerPrefs.SetInt("HC.Help",help?1:0);
@@ -128,7 +139,7 @@ namespace HollowCreek
             if(Screen.fullScreen!=full)Screen.fullScreen=full;
             page=0;
         }
-        void OnDestroy(){Destroy(font);Destroy(serif);Destroy(shade);}
+        void OnDestroy(){Destroy(soloReveal);Destroy(multiReveal);Destroy(font);Destroy(serif);Destroy(shade);}
         void Choose(int i){
             if(i>=2){Read();page=i==2?1:2;return;}
             string scene=i==0?"SoloScene1":"MultiScene1";
@@ -184,6 +195,7 @@ namespace HollowCreek
                 GUI.DrawTextureWithTexCoords(new Rect(244,0,1036,720),hall,new Rect(.48f,.116f,.48f,.77f));
                 GUI.DrawTexture(new Rect(242,0,555,720),shade);
             }
+            if(page==1)Fill(new Rect(0,0,1280,720),new Color(0,0,0,1-brightness));
             for(int i=0;i<4;i++){
                 int a=i%2==0?22:1258,b=i<2?22:698;
                 Fill(new Rect(a==22?a:a-28,b,28,1),edge);Fill(new Rect(a,b==22?b:b-28,1,28),edge);
@@ -218,7 +230,7 @@ namespace HollowCreek
         }
         void Settings(){
             for(int i=0;i<4;i++)if(Btn(new Rect(330+i*157,180,150,42),tabs[i],tab==i))tab=i;
-            string[] names={"전체 음량","수직 동기화","마우스 감도","하단 조작 안내"};
+            string[] names={"전체 음량","수직 동기화","마우스 감도","임무 표시"};
             Text(new Rect(337,263,260,50),names[tab],22,false,true);
             if(tab==0||tab==2){
                 float v=tab==0?volume:sensitivity;
@@ -235,6 +247,11 @@ namespace HollowCreek
             if(tab==1){
                 Text(new Rect(337,338,270,50),"전체 화면",22,false,true);
                 if(Btn(new Rect(745,343,200,40),full?"켜기":"끄기",full))full=!full;
+            }
+            if(tab==1){
+                Text(new Rect(337,407,270,50),"화면 밝기",22,false,true);
+                brightness=GUI.HorizontalSlider(new Rect(620,426,242,24),brightness,.35f,1);
+                Text(new Rect(876,407,80,50),Mathf.RoundToInt(brightness*100)+"%",21);
             }
             if(tab==2)Text(new Rect(337,346,620,50),"WASD 이동   ·   E 조사   ·   F 장비   ·   J 기록",19,false,true);
             if(Btn(new Rect(335,555,290,46),"돌아가기"))page=0;

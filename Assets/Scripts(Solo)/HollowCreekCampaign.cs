@@ -32,7 +32,7 @@ namespace HollowCreek
         bool loading, deathShown, ventReady;
         Vector3 monsterRestScale;
         string lastObjective;
-        public const string Profile = "극비 임무 서류 / 12월 24일\n\n단독으로 시설에 진입해 연구원 N의 행방을 확인하고 PROJECT NULL 기록을 회수하라.\n\n연구자 N · 약리 및 행동 연구부\n시설 폐쇄 연도 1953년\n정문 암호는 폐쇄 연도 네 자리.\n\nJ 기록 열람 · F 장비 교체 · Shift 달리기 · Space 점프";
+        public const string Profile = "극비 임무 서류 / 12월 24일\n\n단독으로 시설에 진입해 연구원 N의 행방을 확인하고 PROJECT NULL 기록을 회수하라.\n\n연구자 N · 약리 및 행동 연구부\n시설 폐쇄 연도 1953년\n정문 암호는 폐쇄 연도 네 자리.\n\nJ 기록 열람 · F 장비 교체 · 좌클릭 손전등 전원 (60초) · Shift 달리기 · Space 점프";
         public static readonly string[] Notes = {
             "실험 기록 01 / 피험자 N\n\n신종 약물 투약 후 극심한 폭력성이 나타났다. 여러 명이 붙잡아 겨우 진정시켰으나, 의식을 잃은 뒤에도 근육 경련은 계속됐다.\n\n피험자 명부에서 연구원 N의 서명을 확인했다. 자원 동의서의 날짜는 실종 이틀 뒤였다.",
             "실험 기록 02 / 광과민 반응\n\n새로운 조합을 투약하자 N은 빛을 피하기 시작했다. 항상 어두운 구석에 웅크리고 음식과 물을 거부한다.\n\n강한 빛은 짧은 지연만 유발한다. 격리 장벽을 대신할 수 없다.",
@@ -51,12 +51,13 @@ namespace HollowCreek
             foreach (var root in gameObject.scene.GetRootGameObjects())
             foreach (var item in root.GetComponentsInChildren<HollowCreekTarget>(true)) {
                 if (item.interaction == Interaction.Profile) {
-                    item.label = "임무 서류 조사";
+                    item.label = "임무 수첩 조사";
                     var sheet = item.GetComponent<Renderer>();
                     if (sheet) { sheet.enabled = true; sheet.material.color = new Color(.98f,.88f,.62f); }
                 }
                 if (item.interaction == Interaction.Guide || item.interaction == Interaction.Wounded) item.gameObject.SetActive(false);
             }
+            if (sceneNumber == 1) ArrivalMoon.Install(player.viewCamera);
             if (monster != null) { monsterRestScale = monster.localScale; monster.gameObject.SetActive(false); }
         }
         void Start()
@@ -64,27 +65,26 @@ namespace HollowCreek
             sliding = new SlidingPuzzle(19531224);
             player.minimumY = -15; player.boundary = 230;
             ApplyWorld();
-            if (sceneNumber == 1 && !HollowCreekSession.Resumed)
+            if (sceneNumber == 1)
             {
-                HollowCreekSession.NewGame(); ApplyWorld(); HollowCreekSession.Save();
+                HollowCreekSession.NewGame(); ApplyWorld();
                 StartCoroutine(Opening());
             }
             else if (sceneNumber == 2 && Rules.stage == Stage.Lift)
             {
-                HollowCreekSession.Save();
+
                 Say("승강기 조작반을 찾아 E로 작동하세요.", 5);
             }
             else if (sceneNumber == 3)
             {
-                HollowCreekSession.Save();
+
                 Say("철창 너머에서 낡은 무전기의 잡음이 들린다.", 5);
             }
             else if (sceneNumber == 4)
             {
                 if (Rules.stage == Stage.Vent) { ventReady = true; BeginPursuit(true); }
-                else { HollowCreekSession.Save(); StartCoroutine(FinalArrival()); }
+                else { StartCoroutine(FinalArrival()); }
             }
-            HollowCreekSession.Resumed = false;
             RefreshObjective();
         }
         void ApplyWorld()
@@ -173,7 +173,7 @@ namespace HollowCreek
             }
             var target = focused.GetComponentInParent<HollowCreekTarget>();
             if (target == null || !target.Available) return;
-            hud.SetPrompt("E  " + target.label);
+            hud.SetPrompt("E  " + (target.interaction==Interaction.Entrance ? (Rules.stage==Stage.Entrance?"연구소 문 열기":"비밀번호 누르기") : target.label));
             if (Input.GetKeyDown(KeyCode.E)) target.Use();
         }
         public bool IsAvailable(HollowCreekTarget target)
@@ -219,7 +219,7 @@ namespace HollowCreek
                 case Interaction.Profile: Rules.ReadProfile(); hud.Document("극비 · 단독 조사 명령", Profile); break;
                 case Interaction.Entrance:
                     if (Rules.stage == Stage.Entrance) LoadLaboratory();
-                    else if (!Rules.profileRead) Say("트럭 옆 임무 서류를 먼저 읽으세요.");
+                    else if (!Rules.profileRead) Say("군용차 앞 임무 수첩을 먼저 읽으세요.");
                     else hud.Keypad("연구소 출입 인증", "힌트: 연구자 프로필에 기록된 시설 폐쇄 연도.\n프로필은 J 키로 다시 읽을 수 있습니다.", true, Rules.UnlockEntrance);
                     break;
                 case Interaction.Lift: StartCoroutine(LiftSequence()); break;
@@ -238,43 +238,69 @@ namespace HollowCreek
                 case Interaction.SealDoor:
                     if (Rules.Seal()) StartCoroutine(SealSequence()); break;
                 case Interaction.Vent:
-                    if (Rules.EnterVent()) { player.Teleport(ventSpawn.position, ventSpawn.rotation); player.SetCrawling(true); BeginPursuit(true); HollowCreekSession.Save(); Say("환풍구 안에서는 자동으로 몸을 낮춥니다. 빛이 보이는 출구로 이동하세요.", 7); } break;
+                    if (Rules.EnterVent()) { player.Teleport(ventSpawn.position, ventSpawn.rotation); player.SetCrawling(true); BeginPursuit(true); Say("환풍구 안에서는 자동으로 몸을 낮춥니다. 빛이 보이는 출구로 이동하세요.", 7); } break;
                 case Interaction.Exit: if (Rules.Escape()) StartCoroutine(Ending()); break;
                 case Interaction.Guide: Say(Rules.route == Route.Upper ? "리드: 문서부터 읽어. 숫자의 값이 아니라 표시기에 켜진 막대를 세는 거야." : "밀러: 통신 규정은 벽에 붙은 서약서에 있을 거야."); break;
                 default:
                     int index = (int)target.interaction - (int)Interaction.Note1;
-                    if (index >= 0 && index < 4) { Rules.ReadNote(index); hud.Document("연구일지 " + (index + 1), Notes[index]); HollowCreekSession.Save(); }
+                    if (index >= 0 && index < 4) { Rules.ReadNote(index); hud.Document("연구일지 " + (index + 1), Notes[index]); }
                     break;
             }
         }
         public void AfterPuzzle()
         {
             AudioCue(true);
-            if (Rules.stage == Stage.Entrance) { HollowCreekSession.Save(); Say("인증 완료. 인증기를 다시 눌러 진입하세요.", 7); }
-            else if (sceneNumber == 2 && Rules.passageOpen) { if (passageBarrier != null) passageBarrier.SetActive(false); HollowCreekSession.Save(); Say("잠금 해제. 열린 통로 끝으로 이동하세요."); }
+            if (Rules.stage == Stage.Entrance) { Say("인증 완료. 연구소 문을 여세요.", 7); }
+            else if (sceneNumber == 2 && Rules.passageOpen) { if (passageBarrier != null) passageBarrier.SetActive(false); Say("잠금 해제. 열린 통로 끝으로 이동하세요."); }
             else if (sceneNumber == 3 && Rules.stage == Stage.Radio)
             {
                 if (lowerLabDoor != null) lowerLabDoor.SetActive(false);
                 SetLabDoor();
                 // The radio validator is read-only; keypad completion is distinguished by the active objective.
                 if (radioEntered) { radioEntered = false; StartCoroutine(RadioSequence()); }
-                else { HollowCreekSession.Save(); Say("전원 복구. 연구일지를 확인하고 무전 채널을 맞추세요."); }
+                else { Say("전원 복구. 연구일지를 확인하고 무전 채널을 맞추세요."); }
             }
         }
         bool radioEntered;
         void SetLabDoor() { if (labLeaves != null) foreach (var leaf in labLeaves) if (leaf != null) leaf.SetActive(!Rules.puzzleSolved); }
+        // Prefab children cannot be reparented persistently in the editor.
+        static Transform FindLiftDeck(Transform platform)
+        {
+            foreach (var root in platform.gameObject.scene.GetRootGameObjects())
+            {
+                foreach (var deck in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!deck.name.StartsWith("B1 7m elevator passage") || !deck.name.EndsWith("floor")) continue;
+                    return deck;
+                }
+            }
+            return null;
+        }
+
         IEnumerator LiftSequence()
         {
             if (!Rules.StartLift()) yield break;
             Busy = true; player.InputBlocked = true;
             Say("지하 격리 구역으로 내려간다.", 2);
+            var deck = lift ? FindLiftDeck(lift) : null;
+            Vector3 deckStart = deck ? deck.position : Vector3.zero;
             Vector3 liftStart = lift != null ? lift.position : Vector3.zero;
             Vector3 playerStart = player.transform.position;
+            // Tile follows the platform. Move the prefab floor in world space.
+            var control = System.Array.Find(GetComponentsInChildren<HollowCreekTarget>(true),
+                target => target.interaction == Interaction.Lift);
+            Vector3 controlStart = control ? control.transform.position : Vector3.zero;
+            void MoveCab(Vector3 offset)
+            {
+                if (lift) lift.position = liftStart + offset;
+                if (deck) deck.position = deckStart + offset;
+                if (control) control.transform.position = controlStart + offset;
+                player.Teleport(playerStart + offset, player.transform.rotation);
+            }
             for (float t = 0; t < 3; t += Time.deltaTime)
             {
                 var drop = Vector3.down * Mathf.SmoothStep(0,1.2f,t/2);
-                if (lift != null) lift.position = liftStart + drop;
-                player.Teleport(playerStart + drop, player.transform.rotation);
+                MoveCab(drop);
                 yield return null;
             }
             if (monster != null) { monster.position = player.transform.position + player.transform.forward * 2.2f + Vector3.up * 2; monster.gameObject.SetActive(true); }
@@ -284,11 +310,12 @@ namespace HollowCreek
             if (cable != null) cable.gameObject.SetActive(false);
             for(float t=0;t<.5f;t+=Time.deltaTime){
                 var drop=Vector3.down*(1.2f+9*t*t);
-                if(lift) lift.position=liftStart+drop;
-                player.Teleport(playerStart+drop,player.transform.rotation);
+                MoveCab(drop);
                 yield return null;
             }
             if (lift != null) lift.position = liftStart;
+            if (deck) deck.position = deckStart;
+            if (control) control.transform.position = controlStart;
             Busy = false;
             ResolveRescue(false);
             player.InputBlocked = false;
@@ -298,7 +325,7 @@ namespace HollowCreek
             if (Busy || !Rules.ResolveRescue(success)) return false;
             rescueRemaining = 0; hud.Rescue(0, rescueWindow);
             if (monster != null) monster.gameObject.SetActive(false);
-            ApplyWorld(); HollowCreekSession.Save(); Impact();
+            ApplyWorld(); Impact();
             Say("승강기가 추락했다. 철창 옆 금이 간 벽을 E로 밀어 탈출하세요.", 7);
             return true;
         }
@@ -321,7 +348,7 @@ namespace HollowCreek
             if (prisonBarrier != null) prisonBarrier.SetActive(false);
             if (teammates != null && teammates.Length > 3 && teammates[3] != null) teammates[3].gameObject.SetActive(false);
             Impact(); Say("벽 너머에 지하 연구실로 이어지는 통로가 있다.", 5);
-            HollowCreekSession.Save(); Busy = false;
+            Busy = false;
         }
         IEnumerator CabinetScare()
         {
@@ -329,7 +356,7 @@ namespace HollowCreek
             if (monster != null) { monster.position = player.transform.position + player.transform.forward * 1.4f; monster.LookAt(player.transform.position); monster.gameObject.SetActive(true); }
             Impact(); yield return new WaitForSeconds(.55f);
             if (monster != null) monster.gameObject.SetActive(false);
-            Busy = false; Rules.ReadNote(0); hud.Document("넘어진 벽장 안의 기록", Notes[0]); HollowCreekSession.Save();
+            Busy = false; Rules.ReadNote(0); hud.Document("넘어진 벽장 안의 기록", Notes[0]);
         }
         IEnumerator RadioSequence()
         {
@@ -419,7 +446,6 @@ namespace HollowCreek
         {
             Busy = true; player.InputBlocked = true;
             hud.SetCinematicHidden(true);
-            Say("1980년대 12월 24일 · 단독 조사 임무\nE 조사 · J 기록 · F 장비 교체 · Shift 달리기 · Space 점프", 10);
             if (openingCinematic != null) yield return openingCinematic.Play();
             hud.SetCinematicHidden(false);
             Busy = false; hud.Capture(true);
@@ -430,8 +456,7 @@ namespace HollowCreek
             deathShown = true; Rules.stage = Stage.Dead; Impact(); player.InputBlocked = true;
             hud.EndScreen(false, Retry, ReturnToStart);
         }
-        public void Retry() { if (HollowCreekSession.Restore()) Load(HollowCreekSession.Scene, false); else ReturnToStart(); }
-        public void Resume() { if (HollowCreekSession.Restore()) Load(HollowCreekSession.Scene, false); }
+        void Retry() { Rules.stage = Stage.Chase; Load(4, false); }
         public void ReturnToStart() { HollowCreekSession.NewGame(); Load(1, false); }
         void LoadLaboratory()
         {
@@ -443,7 +468,13 @@ namespace HollowCreek
                 return;
             }
             loading = true; Time.timeScale = 1; player.InputBlocked = true;
-            StartCoroutine(LoadScene(SoloSceneRoutes.Laboratory));
+            StartCoroutine(EnterLab());
+        }
+        IEnumerator EnterLab(){
+            hud.SetPrompt("");
+            OutwardResearchGate.PlayHinge(gameObject);
+            yield return StationPanels.EntryMotion();
+            yield return LoadScene(SoloSceneRoutes.Laboratory);
         }
         void Load(int scene, bool advance = true)
         {
@@ -464,9 +495,9 @@ namespace HollowCreek
         {
             string text;
             switch (Rules.stage) {
-                case Stage.Arrival: text = Rules.profileRead ? "정문 인증기 · 연구자 프로필로 출입 암호 찾기" : "트럭 옆 임무 서류 조사 · E"; break;
-                case Stage.Entrance: text = "인증 완료 · 출입 인증기를 E로 눌러 연구소 진입"; break;
-                case Stage.Lift: text = "승강기 조작반 작동"; break;
+                case Stage.Arrival: text = Rules.profileRead ? "정문 인증기 · 연구자 프로필로 출입 암호 찾기" : "군용차 앞 임무 수첩을 조사하세요  [E]"; break;
+                case Stage.Entrance: text = "인증 완료 · 연구소 문 열기  [E]"; break;
+                case Stage.Lift: text = "승강기 안의 조작반을 작동하세요  [E]"; break;
                 case Stage.Rescue: text = "승강기 비상 정지"; break;
                 case Stage.Acrostic: text = Rules.passageOpen ? "열린 정비 통로로 이동" : "벽면 서약으로 정비실 잠금 해제"; break;
                 case Stage.WeakWall: text = Rules.passageOpen ? "연구실 통로로 탈출" : "감옥 탈출 · 균열 난 벽 밀기"; break;
@@ -480,7 +511,7 @@ namespace HollowCreek
             }
             if (text == lastObjective) return;
             lastObjective = text;
-            hud.SetMission("PROJECT NULL / " + (sceneNumber == 1 ? "PROLOGUE" : sceneNumber == 4 ? "FINAL" : "CHAPTER " + (sceneNumber - 1)) + " / 12.24", text);
+            hud.SetMission(text);
         }
         void OnDestroy() { Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
     }

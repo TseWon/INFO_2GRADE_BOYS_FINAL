@@ -60,6 +60,8 @@ namespace HollowCreek
             if (animator != null)
             {
                 ApplyFestivalMotion();
+                if (gameObject.scene.path.StartsWith("Assets/Scene/SoloScene"))
+                    gameObject.AddComponent<MarrowVisual>().Bind();
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 animator.updateMode = AnimatorUpdateMode.Normal;
