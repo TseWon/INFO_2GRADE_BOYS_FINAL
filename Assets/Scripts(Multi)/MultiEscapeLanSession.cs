@@ -478,7 +478,7 @@ namespace FacilityEscape
             var remote = IsHost ? playerB : playerA;
             // Bound players can turn their heads, but cannot leave their chairs.
             remotePosition = game.Rules.Stage == EscapeStage.Escaped ? pose.position : remote.transform.position;
-            remotePosition = new Vector3(Mathf.Clamp(remotePosition.x, game.Campaign != null && game.Campaign.State.chapter != EscapeChapter.Search ? -41 : -5, 5), Mathf.Clamp(remotePosition.y, -1, 3), Mathf.Clamp(remotePosition.z, -4, game.Campaign != null ? 66 : 10));
+            remotePosition = new Vector3(Mathf.Clamp(remotePosition.x, game.Campaign != null && game.Campaign.State.chapter != EscapeChapter.Search ? -47 : -5, 5), Mathf.Clamp(remotePosition.y, -1, 3), Mathf.Clamp(remotePosition.z, -4, game.Campaign != null ? 66 : 10));
             if (game.Campaign != null && IsHost)
             {
                 var campaign = game.Campaign.State;

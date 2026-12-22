@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -99,7 +100,7 @@ namespace FacilityEscape
                 (colors ? "안내받은 번호 순서로 누르세요." : "기호를 맞추고 레버를 당기세요.");
         }
         private Vector3 killerScale;
-        public static bool AtVent(Vector3 p) => p.x < -13.1f && p.x > -18.9f && Mathf.Abs(p.z - 24) < 1.55f;
+        public static bool AtVent(Vector3 p) => p.x < -13.1f && p.x > -24.9f && Mathf.Abs(p.z - 24) < 1.55f;
         private static bool AtBend(Vector3 p) => p.x < -9.7f && p.x > -14.3f && p.z < 29 && p.z > 16;
         public static float ShutterDrop(double age) => Mathf.Clamp01((float)age / .58f) * Mathf.Clamp01((float)age / .58f);
         private int seenFeedback;
@@ -163,13 +164,15 @@ namespace FacilityEscape
             original.enabled=false;
             if(saw) saw.SetParent(joints[8],true);
         }
-        private void OnDestroy(){if(runnerMesh)Destroy(runnerMesh);}
+        private void OnDestroy(){if(runnerMesh)Destroy(runnerMesh); foreach(var o in owned)if(o)Destroy(o);}
         private void AnimateRunner()
         {
             if(joints==null)return;
             float d=State.killerDistance;
             float dt=Mathf.Max(Time.unscaledDeltaTime,.001f);
             float rate=Mathf.Clamp01((d-previousDistance)/(dt*2.92f));
+            if(!game.HasAuthority && State.chaseElapsed>MultiEscapeCampaignRules.PursuitHeadStart)
+                rate=Rules.Distracted ? .18f : Rules.WindingUp ? .4f : Rules.Rushing ? 1 : .82f;
             previousDistance=d;
             motion=Mathf.Lerp(motion,rate,1-Mathf.Exp(-9*dt));
             float phase=d*3.54f, swing=Mathf.Sin(phase)*motion;
@@ -191,8 +194,8 @@ namespace FacilityEscape
                 Turn(3+k,-sign*swing*(30+9*rush)-7*motion,0,0);
                 Turn(5+k,Mathf.Pow(Mathf.Max(0,sign*Mathf.Cos(phase+.32f)),2)*(48+13*rush)+5*motion,0,0);
             }
-            Turn(7,26*Mathf.Sin(phase-.21f)*motion-5*motion,0,-5*motion);
-            Turn(8,-12*swing-24*wind-18*rush+1.2f*Mathf.Sin(Time.time*42),0,4*motion);
+            Turn(7,31*Mathf.Sin(phase-.21f)*motion-8*motion-10*rush,4*swing,-6*motion);
+            Turn(8,-12-8*swing-27*wind-19*rush+1.6f*Mathf.Sin(Time.time*42),-9-7*rush,5*motion);
         }
 
         private Vector3 shutterBase;
@@ -254,7 +257,7 @@ namespace FacilityEscape
             // Flat walkway and capsule guides keep the camera inside the curved liner.
             foreach(int side in new[]{-1,1})
                 Block(-16,.55f,24+side*.71f,4.46f,1.1f,.54f,steel).enabled=false;
-            Physics.SyncTransforms();
+            StretchPassage(bend,steel,concrete);
         }
 
         private void Awake()
@@ -267,12 +270,13 @@ namespace FacilityEscape
                     part.name.StartsWith("Dial_") || part.name=="ColorButtons_KeepLogicRoots")
                     foreach(var child in part.GetComponentsInChildren<Renderer>(true))
                         if(child.gameObject.layer != 30) child.gameObject.layer = 29;
-            killerScale = killer.localScale;
+            killerScale = killer.localScale * 1.19f;
             doorClosed = searchDoor.localPosition; gateClosed = teamGate.localPosition;
             atmosphere = gameObject.AddComponent<MultiEscapeAtmosphere>();
             atmosphere.campaign = this;
             rope = transform.Find("03_Pursuit/RescueRope");
             RigRunner();
+            InstallEffects();
             float travelled = 0;
             for (int i = 1; i < pursuitRoute.Length; i++)
             {
@@ -479,7 +483,7 @@ namespace FacilityEscape
             if (killer.gameObject.activeSelf)
             {
                 killer.position = RoutePosition(State.killerDistance);
-                killer.localScale = Vector3.Scale(killerScale, new Vector3(1, Mathf.Lerp(.48f,1,Mathf.SmoothStep(0,1,(Mathf.Max(Mathf.Abs(killer.position.x+16)-2.32f,Mathf.Abs(killer.position.z-24)-.85f))/.72f)), 1));
+                killer.localScale = Vector3.Scale(killerScale, new Vector3(1, Mathf.Lerp(.48f,1,Mathf.SmoothStep(0,1,(Mathf.Max(Mathf.Abs(killer.position.x+19)-5.32f,Mathf.Abs(killer.position.z-24)-.85f))/.72f)), 1));
                 Vector3 direction = RoutePosition(State.killerDistance + .2f) - killer.position;
                 direction.y=0;
                 if(direction.sqrMagnitude>.001f) killer.rotation=Quaternion.Slerp(killer.rotation,Quaternion.LookRotation(direction),1-Mathf.Exp(-13*Time.unscaledDeltaTime));
@@ -496,6 +500,7 @@ namespace FacilityEscape
                 else if (i == 13 || i == 14) targets[i].display.text = (i == 13 ? "A / " : "B / ") + ((State.powerRelays & (1 << (i - 13))) != 0 ? "POWER ON" : "RESTORE POWER / E");
                 else if (i == 15 || i == 16) targets[i].display.text = (State.distractions & (1 << (i - 15))) != 0 ? "USED" : "NOISE LURE / E";
             }
+            TickEffects();
             UpdateHud();
         }
         private void UpdateHud()
@@ -590,7 +595,13 @@ namespace FacilityEscape
                 var target = hit.collider.GetComponentInParent<MultiEscapeCampaignTarget>();
                 if (target != null) prompt.text = "[E" + (target.hold ? " 유지" : "") + "] " + target.prompt;
             }
-            root.Q("modal").EnableInClassList("hidden", !Rules.Terminal);
+            if(State.chapter==EscapeChapter.Chase && State.shutterAt>=0){
+                var pos=LocalPlayer.transform.position;
+                if(pos.z<32 && pos.x < -10 && pos.x > -28)
+                    root.Q<Label>("statusLabel").text = AtVent(pos) ? "청록색 화살표를 따라 계속 전진하세요." :
+                        pos.x > -15 ? "셔터 앞에서 오른쪽 청록색 통로로 이동하세요. 자동으로 몸을 숙입니다." : "통로에서 나와 오른쪽으로 이동하세요. 왼쪽 벽에 B 전원이 있습니다.";
+            }
+            root.Q("modal").EnableInClassList("hidden", !Rules.Terminal || frightening);
             if (Rules.Terminal)
             {
                 prompt.text = "";
@@ -605,5 +616,162 @@ namespace FacilityEscape
             }
         }
         private string Evidence(int index, string title) => title + ": " + ((State.evidence & 1 << index) != 0 ? State.code[index].ToString() : "미발견");
+        private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        private readonly Transform[] relics = new Transform[3];
+        private readonly Material[] pulses = new Material[6];
+        private AudioSource score, sting;
+        private Light scareLight;
+        private float frightAt = -1;
+        private bool frightening;
+        private Material Glow(Color color)
+        {
+            var m = new Material(Shader.Find("Standard"));
+            owned.Add(m); m.color=color; m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor",color); return m;
+        }
+
+        private void StretchPassage(Transform bend, Material steel, Material concrete)
+        {
+            // Insert six metres between the two existing portal frames.
+            var delta=Vector3.left*6;
+            foreach(Transform t in bend.parent)
+            {
+                if(t==bend || !t.gameObject.activeSelf) continue;
+                if(t.name=="ExpandedChase")
+                {
+                    foreach(Transform item in t) if(item.position.x < -17.99f) item.position+=delta;
+                }
+                else if(t.position.x < -17.99f)t.position+=delta;
+            }
+            foreach(Transform t in bend)
+            {
+                if(t==shutter)continue;
+                if(t.name=="Shell"||t.name=="Route")
+                {
+                    foreach(Transform item in t)if(item.position.x < -17.99f)item.position+=delta;
+                }
+                else if(t.position.x < -17.99f)t.position+=delta;
+            }
+            void Panel(string name,Vector3 pos,Vector3 size, Material mat,bool solid)
+            {
+                var p=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                p.name=name;p.transform.SetParent(bend,false);p.transform.position=pos;
+                p.transform.localScale=size;p.GetComponent<Renderer>().sharedMaterial=mat;
+                p.GetComponent<Collider>().enabled=solid;
+            }
+            var teal=Glow(new Color(.06f,.94f,.78f));
+            Panel("Duct floor",new Vector3(-21,-.12f,24),new Vector3(6,.24f,4),concrete,true);
+            Panel("Duct crown",new Vector3(-21,1.34f,24),new Vector3(6,.26f,4),steel,true);
+            foreach(int side in new[]{-1,1})
+            {
+                Panel("Duct wall",new Vector3(-21,.64f,24+side*1.05f),new Vector3(6,1.32f,.18f),steel,true);
+                Panel("Guide strip",new Vector3(-21,.24f,24+side*.94f),new Vector3(6,.043f,.04f),teal,false);
+                for(int i=0;i<6;i++)
+                    Panel("Rib",new Vector3(-18.5f-i,.6f,24+side*.93f),new Vector3(.09f,1.2f,.06f),concrete,false);
+                Panel("Vent marker",new Vector3(-13.79f,.63f,24+side*.92f),new Vector3(.06f,1.22f,.08f),teal,false);
+            }
+            Panel("Vent header",new Vector3(-13.79f,1.24f,24),new Vector3(.07f,.075f,1.91f),teal,false);
+            Panel("Seal service bay",new Vector3(-18,1.8f,20),new Vector3(.22f,3.6f,4),steel,true);
+            Panel("Seal return bay",new Vector3(-24,1.8f,20),new Vector3(.22f,3.6f,4),steel,true);
+            foreach(var n in bend.GetComponentsInChildren<TextMesh>())
+                if(n.text.Contains("TURN BACK"))n.gameObject.SetActive(false);
+            var sign=new GameObject("Emergency diversion").AddComponent<TextMesh>();
+            sign.transform.SetParent(shutter,false);
+            sign.transform.position=new Vector3(-12,1.64f,21.97f)+Vector3.up*3.68f;
+            sign.transform.rotation=Quaternion.Euler(0,180,0);
+            sign.anchor=TextAnchor.MiddleCenter;sign.fontSize=72;sign.characterSize=.031f;
+            sign.text="VENT   >>>";sign.color=new Color(.21f,1,.83f);
+            foreach(var text in shutter.GetComponentsInChildren<TextMesh>())
+                if(text!=sign)text.gameObject.SetActive(false);
+            foreach(var t in bend.GetComponentsInChildren<MeshRenderer>())
+                if(t.name=="Direction")t.enabled=false;
+            var arrow = new Mesh { name="Bevel chevron" };
+            owned.Add(arrow);
+            arrow.vertices=new[]{new Vector3(-.46f,0,-.22f),new Vector3(-.46f,0,.02f),new Vector3(0,0,.32f),
+                new Vector3(.46f,0,.02f),new Vector3(.46f,0,-.22f),new Vector3(0,0,.06f)};
+            arrow.triangles=new[]{0,1,2,0,2,5,5,2,3,5,3,4};arrow.RecalculateNormals();
+            for(int i=0;i<6;i++)pulses[i]=Glow(i<3?new Color(1,.57f,.045f):new Color(.08f,1,.78f));
+            int count=0;
+            for(int i=3;i<pursuitRoute.Length-1;i++)
+            {
+                Vector3 a=pursuitRoute[i].position,b=pursuitRoute[i+1].position;
+                if(a.y+b.y>.1f)continue;
+                var dir=(b-a).normalized;
+                for(float d=.58f;d<(b-a).magnitude-.1f;d+=1.42f)
+                {
+                    Vector3 p=a+dir*d;
+                    bool vent=p.x<=-10 && p.x>=-27 && p.z<30;
+                    for(int j=0;j<2;j++){
+                        var go=new GameObject("Route chevron",typeof(MeshFilter),typeof(MeshRenderer));
+                        go.transform.SetParent(bend,false);go.transform.position=p-dir*j*.31f+Vector3.up*.035f;
+                        go.transform.rotation=Quaternion.LookRotation(dir);
+                        go.GetComponent<MeshFilter>().sharedMesh=arrow;
+                        go.GetComponent<MeshRenderer>().sharedMaterial=pulses[(vent?3:0)+count%3];
+                    }
+                    count++;
+                }
+            }
+            Physics.SyncTransforms();
+        }
+
+        private void InstallEffects()
+        {
+            string[] ids={"RelicHeart","RelicEye","RelicHand"};
+            for(int i=0;i<3;i++)
+            {
+                var f=Resources.Load<GameObject>(ids[i]); if(!f)continue;
+                var anchor=new GameObject(ids[i]+" pivot").transform;
+                anchor.SetParent(targets[i].transform,true);
+                anchor.position=targets[i].display.transform.position+Vector3.up*.57f+Vector3.back*.31f;
+                relics[i]=anchor;
+                var obj=Instantiate(f,anchor,false);
+                var r=obj.GetComponentInChildren<Renderer>();
+                obj.transform.localScale*=.49f/Mathf.Max(.001f,r.bounds.size.magnitude);
+                obj.transform.position+=anchor.position-r.bounds.center;
+                var m=Glow(Color.white);m.mainTexture=Resources.Load<Texture2D>(ids[i]);
+                m.SetTexture("_EmissionMap",m.mainTexture);m.SetColor("_EmissionColor",Color.white*.36f);
+                m.SetFloat("_Glossiness",.42f);r.sharedMaterial=m;
+            }
+            score=gameObject.AddComponent<AudioSource>();score.loop=true;score.playOnAwake=false;
+            score.clip=Resources.Load<AudioClip>("SunoChase") ?? Resources.Load<AudioClip>("PursuitPulse");
+            score.volume=0;
+            sting=gameObject.AddComponent<AudioSource>();sting.playOnAwake=false;
+            sting.clip=Resources.Load<AudioClip>("FinalSting");sting.volume=.67f;
+            scareLight=new GameObject("Breach flash").AddComponent<Light>();
+            scareLight.transform.SetParent(transform,false);scareLight.color=new Color(1,.28f,.12f);
+            scareLight.range=3;scareLight.enabled=false;
+        }
+
+        private void TickEffects()
+        {
+            float t=Time.unscaledTime;
+            for(int i=0;i<3;i++)if(relics[i])relics[i].rotation=Quaternion.Euler(0,t*33+120*i,0)*Quaternion.Euler(0,0,13);
+            bool chase=State.chapter==EscapeChapter.Chase;
+            if(chase && !score.isPlaying && score.clip)score.Play();
+            score.volume=Mathf.MoveTowards(score.volume,chase?(Rules.Rushing ? .47f : .33f):0,Time.unscaledDeltaTime*1.4f);
+            if(!chase && score.volume==0 && score.isPlaying)score.Stop();
+            if(chase)for(int j=0;j<6;j++)if(pulses[j])
+                pulses[j].SetColor("_EmissionColor",pulses[j].color*(.62f+.73f*(1+Mathf.Cos(7*t-j*2.0944f))));
+            bool timeout=State.chapter==EscapeChapter.Failed && (State.elapsed>=MultiEscapeCampaignRules.SearchDuration ||
+                State.chaseElapsed>=MultiEscapeCampaignRules.ChaseDuration || State.roomTime>=180);
+            if(!timeout)frightAt=-1;
+            if(timeout && frightAt<0){frightAt=t;sting.Play();}
+            float age=t-frightAt;
+            frightening=timeout&&age<1.18f;
+            scareLight.enabled=frightening;
+            if(!frightening)return;
+            var cam=LocalPlayer.ViewCamera.transform;
+            var rot=Quaternion.LookRotation(-cam.forward,cam.up);
+            killer.gameObject.SetActive(true);
+            killer.localScale=killerScale;
+            killer.rotation=rot*Quaternion.Euler(0,0,Mathf.Sin(age*26)*4);
+            killer.position=cam.position+cam.forward*Mathf.Lerp(2.2f,.83f,Mathf.SmoothStep(0,1,age/.32f))-killer.up*1.91f;
+            scareLight.transform.position=cam.position+cam.up*.18f;
+            scareLight.intensity=2.5f+3*Mathf.Exp(-age*7);
+            if(joints!=null){
+                joints[8].localRotation=Quaternion.Euler(-62+46*Mathf.SmoothStep(0,1,age/.53f),-15,12);
+                joints[2].localRotation=Quaternion.Euler(6,0,12*Mathf.Sin(age*13));
+            }
+        }
     }
 }

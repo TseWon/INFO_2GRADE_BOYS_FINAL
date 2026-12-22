@@ -10,9 +10,30 @@ namespace FacilityEscape
         private Transform blindfold, earDefenders;
         private Vector3 standingScale;
 
+        private readonly System.Collections.Generic.Dictionary<Material,Material> fades = new System.Collections.Generic.Dictionary<Material,Material>();
+        private void OnDestroy(){foreach(var m in fades.Values) if(m) Destroy(m);}
         private void Awake()
         {
-            if (visualRoot) standingScale = visualRoot.localScale;
+            if (visualRoot) {
+                standingScale = visualRoot.localScale;
+                foreach(var renderer in visualRoot.GetComponentsInChildren<Renderer>(true)){
+                    var materials=renderer.sharedMaterials;
+                    for(int i=0;i<materials.Length;i++){
+                        var src=materials[i];
+                        if(!src || src.shader.name!="Standard")continue;
+                        if(!fades.TryGetValue(src,out var m)){
+                            m=new Material(src); fades.Add(src,m);
+                            var color=m.color;color.a=.75f;m.color=color;
+                            m.SetOverrideTag("RenderType","Transparent");m.SetFloat("_Mode",2);
+                            m.SetInt("_SrcBlend",5);m.SetInt("_DstBlend",10);m.SetInt("_ZWrite",0);
+                            m.DisableKeyword("_ALPHATEST_ON");m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                            m.EnableKeyword("_ALPHABLEND_ON");m.renderQueue=3000;
+                        }
+                        materials[i]=m;
+                    }
+                    renderer.sharedMaterials=materials;
+                }
+            }
             if (head == null) return;
             blindfold = head.Find("Blindfold");
             earDefenders = head.Find("EarDefenders");

@@ -190,7 +190,7 @@ namespace FacilityEscape
         private static readonly Vector3[] traps = {
             new Vector3(-1.87f, 2.12f, 26.95f),
             new Vector3(-10.13f, 1.62f, 34.85f),
-            new Vector3(-27.08f, 1.65f, 39.87f)
+            new Vector3(-33.08f, 1.65f, 39.87f)
         };
         private int nextTrap;
         private float trapStart;
@@ -351,7 +351,7 @@ namespace FacilityEscape
                 if (nextTrap >= traps.Length) return;
                 var p = campaign.LocalPlayer.transform.position;
                 var delta = traps[nextTrap] - p;
-                if ((nextTrap == 0 && p.z > 28) || (nextTrap == 1 && p.x < -14) || (nextTrap == 2 && p.x < -30)) { bundles[nextTrap++].gameObject.SetActive(false); trapStart = Time.time-3; return; }
+                if ((nextTrap == 0 && p.z > 28) || (nextTrap == 1 && p.x < -14) || (nextTrap == 2 && p.x < -36)) { bundles[nextTrap++].gameObject.SetActive(false); trapStart = Time.time-3; return; }
                 if (delta.z*delta.z + delta.x*delta.x > 21.16f) return;
                 trapStart = Time.time; armed = true;
                 flare.transform.position = fuse.transform.position = traps[nextTrap]+Vector3.up*.44f;
@@ -436,7 +436,7 @@ namespace FacilityEscape
             }
             if(Mathf.Abs(p.z-24)<.85f && Mathf.Abs(p.x+16)<.6f) crossed=true;
             if(crossed && p.x>-13.1f) crossed=false;
-            if(crossed && !dropped && p.x<=-18.9f && Mathf.Abs(p.z-24)<1.55f)
+            if(crossed && !dropped && p.x<=-24.9f && Mathf.Abs(p.z-24)<1.55f)
             {
                 dropped=true;
                 fall=0;
@@ -453,7 +453,7 @@ namespace FacilityEscape
                 float bounce=Mathf.Max(0,fall-.5f);
                 float y=Mathf.Max(.54f,3.24f-10.8f*fall*fall)+.19f*Mathf.Abs(Mathf.Sin(16*bounce))*Mathf.Exp(-6*bounce);
                 float tip=Mathf.SmoothStep(0,1,bounce*3);
-                doll.SetPositionAndRotation(new Vector3(-20.45f,y-.27f*tip,24),
+                doll.SetPositionAndRotation(new Vector3(-26.45f,y-.27f*tip,24),
                     Quaternion.Euler(-85*tip,90,18*Mathf.Cos(fall*10)));
                 if(fall>3) doll.gameObject.SetActive(false);
             }
