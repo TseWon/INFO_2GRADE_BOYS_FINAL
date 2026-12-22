@@ -3,6 +3,9 @@ import {spawn} from 'node:child_process'
 import {randomInt,randomBytes} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {join} from 'node:path'
+import network from '../Assets/StreamingAssets/BoothRelay/network.cjs'
+import { WebSocket, WebSocketServer } from 'ws'
+network.install()
 const directory='https://facility-booth-9354.vercel.app/api/room?code='
 const owner=randomBytes(24).toString('hex')
 booth.key=process.env.BOOTH_KEY
@@ -34,11 +37,13 @@ process.on('exit',()=>child?.kill())
 process.on('SIGTERM',stop)
 process.on('SIGINT',stop)
 async function testTunnel(port){
+ const targets=await network.addresses('localhost.run',4)
+ if(closing)return
  // SSH host key pinned to the ED25519 fingerprint published by localhost.run.
  child=spawn(join(process.env.SystemRoot,'System32','OpenSSH','ssh.exe'),[
   '-F','NUL','-T','-o','BatchMode=yes','-o','IdentityAgent=none','-o','PubkeyAuthentication=no',
   '-o','UserKnownHostsFile=booth_hosts.txt','-o','StrictHostKeyChecking=yes','-o','ExitOnForwardFailure=yes',
-  '-o','ServerAliveInterval=15','-o','ConnectTimeout=12','-R','80:127.0.0.1:'+port,'nokey@localhost.run'
+  '-o','ServerAliveInterval=15','-o','ConnectTimeout=12','-R','80:127.0.0.1:'+port,'-o','HostKeyAlias=localhost.run','nokey@'+targets[0].address
  ],{windowsHide:true,stdio:['ignore','pipe','ignore']})
  child.on('error',()=>{console.log('ERROR OpenSSH');stop()})
  child.on('exit',()=>{if(!closing&&!booth.code)console.log('ERROR Test tunnel closed');stop()})
@@ -117,4 +122,4 @@ async function run(){
  }
  throw Error('Room numbers busy')
 }
-run().catch(error=>{console.log('ERROR '+error.message);stop()})
+;(process.env.BOOTH_JOIN ? network.guest(WebSocket,WebSocketServer,directory) : run()).catch(error=>{console.log('ERROR '+error.message);stop()})

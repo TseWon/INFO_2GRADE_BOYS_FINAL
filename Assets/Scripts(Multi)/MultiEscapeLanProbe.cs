@@ -64,6 +64,11 @@ namespace FacilityEscape
             var players = FindObjectsByType<MultiEscapePlayer>();
             a = players.Single(p => p.Role == EscapeRole.HostA); b = players.Single(p => p.Role == EscapeRole.ParticipantB);
         }
+        void CampaignInput(int action)
+        {
+            if (lan.IsHost && game.Campaign != null) game.Campaign.Act(EscapeRole.HostA, action);
+            else lan.SendCampaignAction(action);
+        }
         void LateUpdate()
         {
             int catchup = 0;
@@ -77,7 +82,7 @@ namespace FacilityEscape
             }
             if (string.IsNullOrEmpty(output) || Time.realtimeSinceStartupAsDouble < nextWrite) return;
             nextWrite = Time.realtimeSinceStartupAsDouble + .1;
-            if (heldCampaignAction >= 0 && lan.Connected) lan.SendCampaignAction(heldCampaignAction);
+            if (heldCampaignAction >= 0 && lan.Connected) CampaignInput(heldCampaignAction);
             try
             {
                 string commandPath = output + ".command.json";
@@ -101,7 +106,7 @@ namespace FacilityEscape
                         if (command.action == "screenshot") ScreenCapture.CaptureScreenshot(output + ".png");
                         if (command.action == "voice-mute") lan.Voice.ToggleMute();
                         if (command.action == "voice-tone") { voiceTestFrames = 50; voiceTestSequence = 0; nextVoiceTest = Time.realtimeSinceStartupAsDouble; }
-                        if (command.action == "campaign") lan.SendCampaignAction(command.controlId);
+                        if (command.action == "campaign") CampaignInput(command.controlId);
                         if (command.action == "campaign-hold") heldCampaignAction = command.controlId;
                     }
                 }

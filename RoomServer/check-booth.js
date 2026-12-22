@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 const cwd=fileURLToPath(new URL('../Assets/StreamingAssets/BoothRelay/',import.meta.url))
 const key=randomBytes(16).toString('hex')
 const test=process.argv.includes('--test-room')
+let guest
 const child=spawn(cwd+'/node.exe',test?['booth.cjs','--test-room']:['booth.cjs'],{cwd,windowsHide:true,env:{...process.env,BOOTH_KEY:key},stdio:['pipe','pipe','inherit']})
 const timer=setTimeout(()=>{child.stdin.end();process.exit(2)},130000)
 try{
@@ -22,7 +23,10 @@ try{
  a.send('A new 000000 '+key)
  assert.equal((await once(a,'message'))[0].data,code)
  console.log('PASS host',test?'test invite':'directory')
- const b=new WebSocket(url.replace('https:','wss:')+'/play')
+ guest=spawn(cwd+'/node.exe',['booth.cjs'],{cwd,windowsHide:true,env:{...process.env,BOOTH_KEY:randomBytes(16).toString('hex'),BOOTH_JOIN:code,BOOTH_INVITE:test?invite:''},stdio:['pipe','pipe','inherit']})
+ const reply=String((await once(guest.stdout,'data'))[0]).trim()
+ assert.match(reply,/^GUEST [0-9]+ [0-9]{6} OK$/)
+ const b=new WebSocket('ws://127.0.0.1:'+reply.split(' ')[1]+'/play')
  await once(b,'open',{signal:AbortSignal.timeout(18000)})
  b.send('B new '+code+' '+randomBytes(16).toString('hex'))
  assert.equal((await once(b,'message'))[0].data,code)
@@ -40,4 +44,4 @@ try{
  assert.equal((await fetch(lookup)).status,404)
  }
  console.log('PASS shutdown')
-}finally{child.stdin.end();clearTimeout(timer)}
+}finally{guest?.stdin.end();child.stdin.end();clearTimeout(timer)}

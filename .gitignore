@@ -113,3 +113,5 @@ InitTestScene*.unity*
 
 # Local Blender source retained outside Git uploads
 /artifacts/MultiScene1_Meshy_Assets.blend
+# Temporary files
+tmp/
