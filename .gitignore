@@ -115,3 +115,5 @@ InitTestScene*.unity*
 /artifacts/MultiScene1_Meshy_Assets.blend
 # Temporary files
 tmp/
+# Local imageio-ffmpeg installation for video previews
+/artifacts/rightTools/
