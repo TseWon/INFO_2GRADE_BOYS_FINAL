@@ -4,18 +4,18 @@ namespace FacilityEscape
 {
     public enum EscapeRole { HostA = 0, ParticipantB = 1 }
     public enum EscapeStage { Ready, ColorLock, SymbolLock, Escaped, Failed }
-    public enum LockColor { Red, Blue, Yellow, Green }
+    public enum LockColor { Red, Blue, Yellow, Green, White }
     public enum DialSymbol { Circle, Triangle, Square, Star, Diamond, Cross }
     public enum EscapeInputResult { Ignored, Accepted, Wrong, Unlocked, Escaped }
 
     /// <summary>Unity/네트워크와 독립적인 규칙. 한 게임당 하나만 생성합니다.</summary>
     public sealed class MultiEscapeRules
     {
-        public const int DialCount = 3;
+        public int DialCount => dials.Length;
         public const int SymbolCount = 6;
         private readonly LockColor[] colorAnswer;
         private readonly DialSymbol[] symbolAnswer;
-        private readonly int[] dials = new int[DialCount];
+        private readonly int[] dials;
         private readonly double timeLimit, damageInterval, lockoutDuration;
         private readonly int maxHearts;
         private readonly bool mistakeDamage;
@@ -35,8 +35,8 @@ namespace FacilityEscape
         {
             if (colors == null || colors.Length == 0)
                 throw new ArgumentException("색상 정답을 하나 이상 지정하세요.", nameof(colors));
-            if (symbols == null || symbols.Length != DialCount)
-                throw new ArgumentException("기호 정답은 정확히 3개여야 합니다.", nameof(symbols));
+            if (symbols == null || symbols.Length < 3 || symbols.Length > 5)
+                throw new ArgumentException("기호 정답은 3~5개여야 합니다.", nameof(symbols));
             if (!PositiveFinite(duration) || !PositiveFinite(shockInterval) ||
                 !PositiveFinite(lockout) || hearts < 1)
                 throw new ArgumentException("시간, 피해 간격, 잠금 시간과 HP는 양수여야 합니다.");
@@ -45,6 +45,7 @@ namespace FacilityEscape
             foreach (var symbol in symbols)
                 if (!Enum.IsDefined(typeof(DialSymbol), symbol)) throw new ArgumentException("잘못된 기호 값입니다.");
             colorAnswer = (LockColor[])colors.Clone();
+            dials = new int[symbols.Length];
             symbolAnswer = (DialSymbol[])symbols.Clone();
             timeLimit = duration;
             maxHearts = hearts;
@@ -90,7 +91,7 @@ namespace FacilityEscape
         public EscapeInputResult PressColor(EscapeRole role, int color)
         {
             if (role != EscapeRole.ParticipantB || Stage != EscapeStage.ColorLock ||
-                ColorLockoutSeconds > 0 || color < 0 || color > 3) return EscapeInputResult.Ignored;
+                ColorLockoutSeconds > 0 || color < 0 || color > (int)LockColor.White) return EscapeInputResult.Ignored;
             if ((LockColor)color != colorAnswer[ColorProgress])
             {
                 ColorProgress = 0;
@@ -160,7 +161,7 @@ namespace FacilityEscape
             replica.HeartsA = state.heartsA; replica.HeartsB = state.heartsB;
             replica.ColorProgress = state.progress;
             replica.elapsed = state.elapsed; replica.nextShock = state.nextShock; replica.lockedUntil = state.lockedUntil;
-            Array.Copy(state.dials, replica.dials, DialCount);
+            Array.Copy(state.dials, replica.dials, replica.DialCount);
             return replica;
         }
         public DialSymbol GetSymbolAnswer(int index) => symbolAnswer[index];

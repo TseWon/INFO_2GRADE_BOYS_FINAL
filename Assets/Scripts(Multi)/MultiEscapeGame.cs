@@ -67,7 +67,7 @@ namespace FacilityEscape
                 var colors = colorAnswer;
                 var symbols = symbolAnswer;
                 if (newRound && randomizeAnswers)
-                    MultiEscapePuzzleGenerator.Generate(puzzleRandom, Rules, out colors, out symbols);
+                    MultiEscapePuzzleGenerator.Generate(puzzleRandom, out colors, out symbols);
                 Rules = new MultiEscapeRules(colors, symbols, timeLimit,
                     maxHearts, damageInterval, wrongColorLockSeconds, damageOnMistake);
                 return true;

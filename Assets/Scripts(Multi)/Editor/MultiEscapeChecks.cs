@@ -38,6 +38,27 @@ namespace FacilityEscape.Editor
         public static string Run()
         {
             checks = 0;
+            var rng = new System.Random(42);
+            var seen = new System.Collections.Generic.HashSet<int>();
+            string[] buttons = { "013", "2031", "30142" };
+            string[] shapes = { "420", "0342", "43502" };
+            for (int sample = 0; sample < 200; sample++)
+            {
+                MultiEscapePuzzleGenerator.Generate(rng, out var colors, out var symbols);
+                var board = new MultiEscapeRules(colors, symbols);
+                board.StartRound();
+                if (!seen.Add(10 * colors.Length + symbols.Length)) continue;
+                foreach (char key in buttons[colors.Length - 3])
+                    board.PressColor(EscapeRole.ParticipantB, key - '0');
+                Check(board.Stage == EscapeStage.SymbolLock, "manual color row");
+                for (int d = 0; d < symbols.Length; d++)
+                    for (int step = 0; step < shapes[symbols.Length - 3][d] - '0'; step++)
+                        board.RotateDial(EscapeRole.ParticipantB, d, 1);
+                var copy = MultiEscapeRules.FromSnapshot(board.Capture());
+                Check(copy.DialCount == symbols.Length && copy.ColorCount == colors.Length &&
+                    copy.PullLever(EscapeRole.ParticipantB) == EscapeInputResult.Escaped, "manual dial replica");
+            }
+            Check(seen.Count == 9, "all manual pairs");
             var rules = NewRound();
             Check(rules.HeartsA == 3 && rules.HeartsB == 3 && rules.RemainingSeconds == 60, "initial state");
             Check(rules.Advance(19.5) == 0 && rules.HeartsA == 3, "before first shock");

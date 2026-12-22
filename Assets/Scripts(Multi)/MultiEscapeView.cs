@@ -22,8 +22,80 @@ namespace FacilityEscape
         [SerializeField] private TextMesh[] dialTexts = new TextMesh[3];
         private Quaternion[] initialDialRotations;
 
+        private readonly Transform[] buttons = new Transform[5];
+        private readonly Transform[] numbers = new Transform[5];
+        private readonly Transform[] roots = new Transform[5];
+        private int shownColors, shownDials;
+
+        private void PreparePanel()
+        {
+            var panel = GameObject.Find("ColorButtons_KeepLogicRoots").transform;
+            for (int i = 0; i < 4; i++)
+            {
+                buttons[i] = panel.GetChild(i * 2);
+                numbers[i] = panel.GetChild(i * 2 + 1);
+            }
+            buttons[4] = Instantiate(buttons[0], panel, false);
+            buttons[4].name = "Button_5_White";
+            buttons[4].GetComponent<MultiEscapeInteractable>().SetColor(LockColor.White);
+            var cap = buttons[4].GetComponentInChildren<MeshRenderer>(true);
+            var tint = new MaterialPropertyBlock();
+            tint.SetColor("_Color", Color.white);
+            tint.SetColor("_EmissionColor", Color.white * .52f);
+            cap.SetPropertyBlock(tint, cap.sharedMaterials.Length - 1);
+            numbers[4] = Instantiate(numbers[0], panel, false);
+
+            System.Array.Resize(ref dialVisuals, 5);
+            System.Array.Resize(ref dialTexts, 5);
+            for (int i = 0; i < 3; i++) roots[i] = dialVisuals[i].parent;
+            for (int i = 3; i < 5; i++)
+            {
+                var root = Instantiate(roots[0], roots[0].parent, false);
+                roots[i] = root;
+                root.name = "Dial_" + i;
+                dialVisuals[i] = root.Find("Rotor_Visual_ReplaceMesh");
+                dialTexts[i] = root.Find("SelectedSymbol").GetComponent<TextMesh>();
+                root.Find("DialNumber").GetComponent<TextMesh>().text = "D" + (i + 1);
+                foreach (var key in root.GetComponentsInChildren<MultiEscapeInteractable>(true))
+                    key.SetDial(i);
+            }
+        }
+
+        private void LayoutPanel(int colors, int dials)
+        {
+            if (shownColors == colors && shownDials == dials) return;
+            shownColors = colors;
+            shownDials = dials;
+            int slot = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                // Blue, yellow, red, green, white. The shortest row omits yellow.
+                bool visible = (i != 1 || colors >= 4) && (i != 4 || colors == 5);
+                buttons[i].gameObject.SetActive(visible);
+                numbers[i].gameObject.SetActive(visible);
+                if (visible)
+                {
+                    float x = -1.45f + (slot - (colors - 1) * .5f) * (colors == 5 ? .39f : .48f);
+                    buttons[i].localPosition = new Vector3(x, 1.46f, .08f);
+                    buttons[i].localScale = Vector3.one * (colors == 5 ? .81f : 1f);
+                    numbers[i].localPosition = new Vector3(x, 1.267f, -.015f);
+                    numbers[i].GetComponent<TextMesh>().text = (++slot).ToString();
+                }
+
+                roots[i].gameObject.SetActive(i < dials);
+                if (i >= dials) continue;
+                // The scene stores each rotor offset in its children. Scale around its own pivot.
+                float scale = 3f / dials;
+                float center = -1.57f + (i - (dials - 1) * .5f) * .58f * scale;
+                roots[i].localScale = new Vector3(scale, scale, 1);
+                roots[i].localPosition = new Vector3(center - dialVisuals[i].localPosition.x * scale,
+                    .88f * (1 - scale), 0);
+            }
+        }
+
         private void Awake()
         {
+            PreparePanel();
             initialDialRotations = new Quaternion[dialVisuals.Length];
             for (int i = 0; i < dialVisuals.Length; i++)
                 initialDialRotations[i] = dialVisuals[i] != null ? dialVisuals[i].localRotation : Quaternion.identity;
@@ -42,6 +114,7 @@ namespace FacilityEscape
         {
             if (game == null || game.Rules == null) return;
             var rules = game.Rules;
+            LayoutPanel(rules.ColorCount, rules.DialCount);
             bool escaped = rules.Stage == EscapeStage.Escaped;
             // 시간 종료 후에도 이미 풀린 손목은 다시 잠그지 않습니다.
             bool wristReleased = rules.ColorProgress == rules.ColorCount;
@@ -59,7 +132,7 @@ namespace FacilityEscape
                 timerText.text = Mathf.CeilToInt((float)rules.RemainingSeconds).ToString("00");
             }
             if (statusText != null) statusText.text = Status(rules);
-            for (int i = 0; i < MultiEscapeRules.DialCount; i++)
+            for (int i = 0; i < rules.DialCount; i++)
             {
                 int value = (int)rules.GetDial(i);
                 if (i < dialVisuals.Length && dialVisuals[i] != null)

@@ -124405,7 +124405,7 @@ MonoBehaviour:
   maxHearts: 3
   damageInterval: 20
   wrongColorLockSeconds: 3
-  randomizeAnswers: 0
+  randomizeAnswers: 1
   damageOnMistake: 1
   colorAnswer: 02000000000000000300000001000000
   symbolAnswer: 040000000200000000000000

@@ -69,7 +69,7 @@ namespace FacilityEscape
         [SerializeField] private MultiEscapePlayer playerA, playerB;
         [SerializeField] private ushort port = 7777;
         private const string StateMessage = "Facility.State.v1", PoseMessage = "Facility.Pose.v1";
-        private const string Protocol = "FacilityEscape-7-UTF8";
+        private const string Protocol = "FacilityEscape-8-UTF8";
         private const string CampaignMessage = "Facility.Campaign.v1";
         private const string VoiceMessage = "Facility.Voice.v2";
         private readonly short[] voiceFrame = new short[MultiEscapeVoiceBuffer.FrameSamples];
@@ -341,7 +341,7 @@ namespace FacilityEscape
                 online == null ? "0.0.0.0" : "127.0.0.1");
             manager.NetworkConfig = new NetworkConfig {
                 NetworkTransport = transport, EnableSceneManagement = false,
-                ConnectionApproval = true, ForceSamePrefabs = false, ProtocolVersion = 7,
+                ConnectionApproval = true, ForceSamePrefabs = false, ProtocolVersion = 8,
                 ConnectionData = Encoding.UTF8.GetBytes(Handshake), TickRate = 20
             };
             manager.ConnectionApprovalCallback = Approve;
@@ -548,9 +548,9 @@ namespace FacilityEscape
             switch (control)
             {
                 case EscapeControl.ColorButton: SendCampaignAction(-1 - color); break;
-                case EscapeControl.DialClockwise: SendCampaignAction(-5 - dial); break;
-                case EscapeControl.DialCounterclockwise: SendCampaignAction(-8 - dial); break;
-                case EscapeControl.ConfirmLever: SendCampaignAction(-11); break;
+                case EscapeControl.DialClockwise: SendCampaignAction(-6 - dial); break;
+                case EscapeControl.DialCounterclockwise: SendCampaignAction(-11 - dial); break;
+                case EscapeControl.ConfirmLever: SendCampaignAction(-16); break;
             }
         }
 
@@ -574,10 +574,10 @@ namespace FacilityEscape
                 return;
             }
             if (!game.Rules.IsRunning) return;
-            if (action >= -4) game.PressColor(playerB, (LockColor)(-1 - action));
-            else if (action >= -7) game.RotateDial(playerB, -5 - action, 1);
-            else if (action >= -10) game.RotateDial(playerB, -8 - action, -1);
-            else if (action == -11) game.PullLever(playerB);
+            if (action >= -5) game.PressColor(playerB, (LockColor)(-1 - action));
+            else if (action >= -10) game.RotateDial(playerB, -6 - action, 1);
+            else if (action >= -15) game.RotateDial(playerB, -11 - action, -1);
+            else if (action == -16) game.PullLever(playerB);
         }
 
         public void SendVoice(uint sequence, short[] samples)

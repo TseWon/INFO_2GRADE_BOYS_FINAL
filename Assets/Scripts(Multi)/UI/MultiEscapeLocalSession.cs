@@ -251,10 +251,10 @@ namespace FacilityEscape
                     break;
                 case EscapeStage.ColorLock:
                     statusLabel.text = rules.ColorLockoutSeconds > 0 ? $"PANEL LOCKED / {rules.ColorLockoutSeconds:0.0}s"
-                        : observer ? "색상 버튼을 설명하고 순서대로 누르세요" : $"LOCK 01 / COLOR SEQUENCE / {rules.ColorProgress} OF {rules.ColorCount}";
+                        : observer ? $"색깔 버튼 {rules.ColorCount}개 · 개수를 알려 주고 순서대로 누르세요" : "종이 매뉴얼로 색깔 순서를 알려 주세요";
                     break;
                 case EscapeStage.SymbolLock:
-                    statusLabel.text = observer ? "다이얼을 맞춘 뒤 레버를 당기세요" : "종이 매뉴얼로 다이얼 순서를 알려 주세요";
+                    statusLabel.text = observer ? $"모양 다이얼 {rules.DialCount}개 · 맞춘 뒤 레버를 당기세요" : "종이 매뉴얼로 다이얼 순서를 알려 주세요";
                     break;
                 case EscapeStage.Escaped:
                     statusLabel.text = "구속 해제 / 양방향 음성";

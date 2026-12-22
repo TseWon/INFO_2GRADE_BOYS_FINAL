@@ -10,7 +10,10 @@ namespace FacilityEscape
         [SerializeField] private MultiEscapeGame game;
         [SerializeField] private EscapeControl control;
         [SerializeField] private LockColor color;
-        [SerializeField, Range(0, 2)] private int dialIndex;
+        [SerializeField, Range(0, 4)] private int dialIndex;
+
+        internal void SetDial(int index) => dialIndex = index;
+        internal void SetColor(LockColor value) => color = value;
 
         // 각 장치 또는 자식에 비 Trigger Collider를 추가하세요.
         public void Interact(MultiEscapePlayer player)
