@@ -71,8 +71,8 @@ namespace FacilityEscape
                 {
                     try
                     {
-                        bool testRelay = !Host && serverUri.Host.EndsWith(".lhr.life", StringComparison.OrdinalIgnoreCase);
-                        limit.CancelAfter(testRelay ? (Code == null ? 35000 : 14000) : (Code == null ? 6000 : 4000));
+                        // A connects locally. B's loopback bridge still needs a public TLS handshake.
+                        limit.CancelAfter(Host ? (Code == null ? 6000 : 4000) : (Code == null ? 35000 : 14000));
                         var endpoint = await ResolveEndpoint(limit.Token);
                         await ws.ConnectAsync(endpoint, limit.Token);
                         detail = "Room server did not reply.";

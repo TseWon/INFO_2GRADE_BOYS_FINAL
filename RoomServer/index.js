@@ -1,3 +1,4 @@
+import network from '../Assets/StreamingAssets/BoothRelay/network.cjs'
 import { createServer } from 'node:http'
 import { randomInt } from 'node:crypto'
 import { WebSocketServer } from 'ws'
@@ -34,9 +35,10 @@ sockets.on('connection', (ws, req) => {
     if (Date.now() - since > 1000) { count = 0; since = Date.now() }
     if (++count > 200) return ws.close(1008)
     if (player) {
+      if (!binary && seat==='B' && player.socket===ws) return network.signal(ws,bytes)
       if (!binary || player.socket !== ws) return ws.close(1008)
       const peer = room[seat === 'A' ? 'B' : 'A']?.socket
-      if (peer?.readyState === 1 && peer.bufferedAmount < 65536) peer.send(bytes)
+      if (peer?.readyState === 1) network.forward(peer,bytes)
       return
     }
     const match = !binary && /^([AB]) (new|resume) (\d{6}) ([a-f0-9]{32})$/.exec(bytes.toString())
@@ -60,6 +62,7 @@ sockets.on('connection', (ws, req) => {
     player.socket = ws
     clearTimeout(deadline)
     ws.send(room.code)
+    if(seat==="B" && room.A?.socket)network.negotiate(ws,()=>room.A?.socket,true)
   })
 })
 

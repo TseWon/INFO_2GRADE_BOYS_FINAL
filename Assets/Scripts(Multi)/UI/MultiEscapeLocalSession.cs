@@ -61,7 +61,7 @@ namespace FacilityEscape
             connectionControls = root.Q("connectionControls"); connectionLabel = root.Q<Label>("connectionLabel");
             if (lan != null)
             {
-                if (testButton != null) testButton.clicked += lan.HostTestRoom;
+                if (testButton != null) testButton.clicked += lan.HostNumberRoom;
                 if (inviteButton != null) inviteButton.clicked += lan.CopyInvite;
                 if (lanButton != null) lanButton.clicked += lan.CreateLanRoom;
                 hostButton.clicked += lan.Host; joinButton.clicked += Join;
@@ -93,7 +93,7 @@ namespace FacilityEscape
             if (microphoneMute != null) microphoneMute.clicked -= MuteMicrophone;
             if (lan != null)
             {
-                if (testButton != null) testButton.clicked -= lan.HostTestRoom;
+                if (testButton != null) testButton.clicked -= lan.HostNumberRoom;
                 if (inviteButton != null) inviteButton.clicked -= lan.CopyInvite;
                 if (lanButton != null) lanButton.clicked -= lan.CreateLanRoom;
                 hostButton.clicked -= lan.Host; joinButton.clicked -= Join;

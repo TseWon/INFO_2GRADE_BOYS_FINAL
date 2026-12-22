@@ -69,7 +69,7 @@ namespace FacilityEscape
         [SerializeField] private MultiEscapePlayer playerA, playerB;
         [SerializeField] private ushort port = 7777;
         private const string StateMessage = "Facility.State.v1", PoseMessage = "Facility.Pose.v1";
-        private const string Protocol = "FacilityEscape-LAN-5-Climb";
+        private const string Protocol = "FacilityEscape-7-UTF8";
         private const string CampaignMessage = "Facility.Campaign.v1";
         private const string VoiceMessage = "Facility.Voice.v2";
         private readonly short[] voiceFrame = new short[MultiEscapeVoiceBuffer.FrameSamples];
@@ -88,13 +88,13 @@ namespace FacilityEscape
         private bool hasRemotePose;
         public event Action Changed;
         public bool IsHost => manager != null && manager.IsHost && !stopping;
-        public bool IsBusy => manager != null || discovery != null || online != null || relay != null || lookup != null;
+        public bool IsBusy => manager != null || discovery != null || online != null || relay != null;
         private bool CanSend => manager != null && !stopping && manager.IsListening && !manager.ShutdownInProgress;
         public bool Connected => CanSend && (manager.IsHost
             ? manager.ConnectedClientsIds.Count == 2 : manager.IsConnectedClient && receivedState);
         public bool CanStartRound => IsHost && Connected;
         public EscapeRole LocalRole { get; private set; } = EscapeRole.HostA;
-        public string Status { get; private set; } = "같은 네트워크라면 LAN 방 만들기 · B는 6자리 방 번호로 참가";
+        public string Status { get; private set; } = "A가 인터넷 방 생성 후 초대 주소 전달 · B는 주소 전체를 붙여 넣고 참가";
 
         public ushort Port => port;
 
@@ -120,12 +120,10 @@ namespace FacilityEscape
             using (var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
                 return (ushort)((IPEndPoint)probe.Client.LocalEndPoint).Port;
         }
-        private const string DirectoryUrl = "https://facility-booth-9354.vercel.app/api/room?code=";
         private System.Diagnostics.Process relay;
         private System.Threading.Tasks.Task<string> launch;
-        private UnityEngine.Networking.UnityWebRequest lookup;
         private string hostKey, pendingCode, invitation;
-        private bool directOnly;
+        private bool directOnly, alternateTunnel;
         public bool CanCopyInvite => IsHost && invitation != null;
         public void CopyInvite()
         {
@@ -136,12 +134,12 @@ namespace FacilityEscape
         }
         private double launchTime;
 
-        public void HostTestRoom()
+        public void HostNumberRoom()
         {
-            if (!IsBusy && Application.isPlaying) LaunchRoom(true);
+            if (!IsBusy && Application.isPlaying) LaunchRoom();
         }
 
-        private void LaunchRoom(bool testRoom = false)
+        private void LaunchRoom(bool testRoom = false, string guestCode = null, string invite = null)
         {
             var dir = System.IO.Path.Combine(Application.streamingAssetsPath, "BoothRelay");
             var info = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(dir, "node.exe"), testRoom ? "booth.cjs --test-room" : "booth.cjs") {
@@ -150,12 +148,16 @@ namespace FacilityEscape
             };
             hostKey = Guid.NewGuid().ToString("N");
             info.EnvironmentVariables["BOOTH_KEY"] = hostKey;
+            pendingCode = guestCode;
+            alternateTunnel = testRoom;
+            info.EnvironmentVariables["BOOTH_JOIN"] = guestCode ?? "";
+            info.EnvironmentVariables["BOOTH_INVITE"] = invite ?? "";
             try
             {
                 relay = System.Diagnostics.Process.Start(info);
                 launch = relay.StandardOutput.ReadLineAsync();
                 launchTime = Time.realtimeSinceStartupAsDouble;
-                Status = testRoom ? "테스트 방 생성 중 · localhost.run" : "Cloudflare 외부 접속 확인 중… 최대 2분 소요";
+                Status = guestCode != null ? "호스트 PC에 연결 중…" : testRoom ? "초대 주소 방 생성 중 · localhost.run" : "Cloudflare 외부 접속 확인 중… 최대 2분 소요";
                 Changed?.Invoke();
             }
             catch(Exception e) { Debug.LogWarning(e.Message); RelayFailed("relay launch failed"); }
@@ -163,59 +165,42 @@ namespace FacilityEscape
 
         private void FindRoom(string code)
         {
-            if(code.Contains("#"))
+            var parts = code.Split('#');
+            string number = parts[parts.Length-1];
+            if(parts.Length>2 || !System.Text.RegularExpressions.Regex.IsMatch(number, @"^[1-9][0-9]{5}\z") ||
+               (parts.Length==2 && !System.Text.RegularExpressions.Regex.IsMatch(parts[0],
+                   @"^https://[a-z0-9-]{1,63}(?:(?:\.z[0-9]{1,3})?\.trycloudflare\.com|(?:\.app)?\.lhr\.life)\z")))
             {
-                var parts = code.Split('#');
-                if(parts.Length==2){ ConnectGuest(parts[0],parts[1],true); return; }
+                Status = "방 번호 6자리 또는 초대 주소 전체를 입력하세요.";
+                Changed?.Invoke();
+                return;
             }
-            if(!System.Text.RegularExpressions.Regex.IsMatch(code, @"^[0-9]{6}\z"))
-            {
-                Status = "방 번호 6자리를 입력하세요."; Changed?.Invoke(); return;
-            }
-            pendingCode = code;
-            lookup = UnityEngine.Networking.UnityWebRequest.Get(DirectoryUrl + code);
-            lookup.timeout = 15;
-            lookup.redirectLimit = 0;
-            lookup.SendWebRequest();
-            Status = "방 번호를 확인하고 있습니다…";
-            Changed?.Invoke();
-        }
-
-        private void ConnectGuest(string url,string code,bool pasted=false)
-        {
-            url = System.Text.RegularExpressions.Regex.Replace(url,
-                @"^https://(z[0-9]{1,3})--([a-z0-9-]{1,55})\.trycloudflare\.com\z",
-                "https://$2.$1.trycloudflare.com");
-            bool testInvite = pasted && System.Text.RegularExpressions.Regex.IsMatch(url,
-                @"^https://[a-z0-9-]{1,63}(?:\.app)?\.lhr\.life\z");
-            if((!testInvite && !System.Text.RegularExpressions.Regex.IsMatch(url, @"^https://[a-z0-9-]{1,63}(?:\.z[0-9]{1,3})?\.trycloudflare\.com\z")) ||
-                !System.Text.RegularExpressions.Regex.IsMatch(code, @"^[0-9]{6}\z"))
-            { Leave("올바른 방 주소와 번호를 확인하세요."); return; }
-            try { online = new InternetRoom(false,port,code,new Uri("wss://" + new Uri(url).Host + "/play")); }
-            catch(SocketException){ Leave("게임 연결을 열 수 없습니다.");return; }
-            Status = "방에 참가 중…"; Changed?.Invoke();
+            LaunchRoom(false,number,parts.Length==2 ? parts[0] : null);
         }
 
         private void PollRoom()
         {
-            if(lookup != null && lookup.isDone)
-            {
-                var request = lookup;
-                lookup = null;
-                using(request)
-                {
-                    if(request.result != UnityEngine.Networking.UnityWebRequest.Result.Success)
-                    { Leave(request.responseCode==404 ? "방이 없거나 종료됐습니다. 번호를 확인하세요." : "방 조회 실패 · 인터넷 연결을 확인하세요."); return; }
-                    ConnectGuest(request.downloadHandler.text.Trim(),pendingCode);
-                }
-            }
             if(relay == null) return;
             if(relay.HasExited && launch == null){ Leave("중계 서버 연결이 종료됐습니다. 방을 다시 만들어 주세요.");return; }
             if(launch == null) return;
-            if(Time.realtimeSinceStartupAsDouble-launchTime > 120){ RelayFailed("relay startup timeout");return; }
+            if(Time.realtimeSinceStartupAsDouble-launchTime > (pendingCode != null ? 15 : alternateTunnel ? 85 : 70)){ RelayFailed("relay startup timeout");return; }
             if(!launch.IsCompleted) return;
             var fields = (launch.IsFaulted || launch.IsCanceled ? "" : launch.Result ?? "").Split(' ');
             launch = null;
+            if(pendingCode != null)
+            {
+                if(fields.Length!=4 || fields[0]!="GUEST" || fields[2]!=pendingCode ||
+                    !ushort.TryParse(fields[1],out var guestPort) || guestPort==0)
+                {
+                    Leave(string.Join(" ",fields).Contains("Directory 404") ?
+                        "방이 없거나 종료됐습니다. 번호를 확인하세요." :
+                        "방 조회 실패 · A의 초대 주소 전체를 붙여 넣어 주세요.");
+                    return;
+                }
+                try { online = new InternetRoom(false,port,pendingCode,new Uri("ws://127.0.0.1:"+guestPort+"/play")); }
+                catch(SocketException){ Leave("게임 연결을 열 수 없습니다."); }
+                return;
+            }
             if(fields.Length!=4 || (fields[0]!="READY" && fields[0]!="DIRECT") || !ushort.TryParse(fields[1],out var localPort) || localPort==0)
             { RelayFailed(fields[0]=="ERROR" ? string.Join(" ",fields) : "relay closed before READY");return; }
             try
@@ -230,7 +215,7 @@ namespace FacilityEscape
 
         private void CloseOnline()
         {
-            lookup?.Dispose(); lookup=null;
+            pendingCode=null;
             online?.Dispose(); online=null;
             launch=null; hostKey=null; invitation=null; directOnly=false;
             if(relay!=null)
@@ -248,13 +233,19 @@ namespace FacilityEscape
         public void Host()
         {
             if (IsBusy || !Application.isPlaying) return;
-            if (!lanOnly) { LaunchRoom(); return; }
+            if (!lanOnly) { LaunchRoom(true); return; }
             HostLan();
         }
 
         private void RelayFailed(string reason)
         {
             Debug.LogWarning("Internet room unavailable: "+reason);
+            if(pendingCode == null && alternateTunnel && relay != null)
+            {
+                CloseOnline();
+                LaunchRoom();
+                return;
+            }
             Leave(reason.Contains("OpenSSH") ? "Windows OpenSSH 클라이언트를 확인하세요." :
                 reason.Contains("Test tunnel") ? "테스트 중계 연결 실패 · 다른 PC에서 방을 만들어 보세요." :
                 reason.Contains("429") ? "Cloudflare 방 발급 한도 초과 · 잠시 후 다시 시도하세요." :
@@ -350,7 +341,7 @@ namespace FacilityEscape
                 online == null ? "0.0.0.0" : "127.0.0.1");
             manager.NetworkConfig = new NetworkConfig {
                 NetworkTransport = transport, EnableSceneManagement = false,
-                ConnectionApproval = true, ForceSamePrefabs = false, ProtocolVersion = 6,
+                ConnectionApproval = true, ForceSamePrefabs = false, ProtocolVersion = 7,
                 ConnectionData = Encoding.UTF8.GetBytes(Handshake), TickRate = 20
             };
             manager.ConnectionApprovalCallback = Approve;
@@ -433,7 +424,7 @@ namespace FacilityEscape
                     {
                         if (directOnly) { CopyInvite(); return; }
                         GUIUtility.systemCopyBuffer = RoomCode;
-                        Status = "방 번호 " + RoomCode + " 복사 완료 · B 참가 대기 중";
+                        Status = "방 번호 " + RoomCode + " 복사 완료 · 조회 실패 시 초대 주소 복사";
                         Changed?.Invoke();
                     }
                 }
@@ -473,7 +464,7 @@ namespace FacilityEscape
             }
             double now = Time.realtimeSinceStartupAsDouble;
             if (!CanSend || now < nextSend) return;
-            nextSend = now + .05;
+            nextSend = now + (online == null ? .05 : .08);
             if (IsHost && Connected)
             {
                 ulong peer = manager.ConnectedClientsIds.First(id => id != NetworkManager.ServerClientId);
@@ -485,12 +476,22 @@ namespace FacilityEscape
 
         private void Send(string name, ulong recipient, string json)
         {
-            using (var writer = new FastBufferWriter(FastBufferWriter.GetWriteSize(json), Allocator.Temp))
+            // Each snapshot is complete. Retransmitting stale frames stalls long-distance links.
+            var data = Encoding.UTF8.GetBytes(json);
+            using (var writer = new FastBufferWriter(data.Length, Allocator.Temp))
             {
-                writer.WriteValueSafe(json);
+                writer.WriteBytesSafe(data, data.Length);
                 manager.CustomMessagingManager.SendNamedMessage(name, recipient, writer,
-                    NetworkDelivery.ReliableFragmentedSequenced);
+                    data.Length <= 1200 ? NetworkDelivery.UnreliableSequenced : NetworkDelivery.ReliableFragmentedSequenced);
             }
+        }
+
+        private static string ReadSnapshot(FastBufferReader reader)
+        {
+            int count = reader.Length - reader.Position;
+            var data = new byte[count];
+            reader.ReadBytesSafe(ref data, count);
+            return Encoding.UTF8.GetString(data);
         }
 
         [Serializable]
@@ -509,7 +510,7 @@ namespace FacilityEscape
         private void ReceiveState(ulong sender, FastBufferReader reader)
         {
             if (IsHost || sender != NetworkManager.ServerClientId || stopping) return;
-            reader.ReadValueSafe(out string json);
+            string json = ReadSnapshot(reader);
             var state = JsonUtility.FromJson<MultiEscapeSnapshot>(json);
             if (state.round != game.RoundNumber) hasRemotePose = false;
             game.ApplyRemoteSnapshot(state);
@@ -520,7 +521,7 @@ namespace FacilityEscape
         {
             if (stopping || (IsHost ? !manager.ConnectedClients.ContainsKey(sender) || sender == NetworkManager.ServerClientId
                 : sender != NetworkManager.ServerClientId)) return;
-            reader.ReadValueSafe(out string json);
+            string json = ReadSnapshot(reader);
             var pose = JsonUtility.FromJson<Pose>(json);
             if (game.Campaign != null && pose.lifted != game.Campaign.State.lifted) { hasRemotePose = false; return; }
             if (pose.round != game.RoundNumber || !Finite(pose.position.x) || !Finite(pose.position.y) || !Finite(pose.position.z)
