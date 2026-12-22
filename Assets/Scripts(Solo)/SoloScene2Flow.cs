@@ -44,9 +44,10 @@ namespace HollowCreek
             doors.transform.localScale *= height / Mathf.Max(.001f,frame.size.y);
             frame = FrameBounds();
             doors.transform.position += new Vector3(-frame.center.x,floor-frame.min.y,0);
-            travel = frame.extents.x + .04f;
+            travel = Mathf.Min(frame.extents.x + .04f,1.74f);
             barrier=StationPanels.Cabin();
             indicator = StationPanels.Lift(height,frame.extents.x);
+            indicator.transform.parent.gameObject.SetActive(false);
             foreach(var panel in doors.GetComponentsInChildren<MeshRenderer>()){
                 if(panel.name=="Frame") continue;
                 if(panel.bounds.center.x<0)leftPanel=panel.transform;
@@ -61,6 +62,10 @@ namespace HollowCreek
         }
         void Update()
         {
+            if(indicator){
+                var at=transform.position;
+                indicator.transform.parent.gameObject.SetActive(opened && at.z < -19.3f && at.z > -25.65f && Mathf.Abs(at.x)<1.8f);
+            }
             if (interactionHint && interactionHint.Panel.IsOpen && !interactionHint.Panel.Paused){
                 if(Input.GetKeyDown(KeyCode.Escape))interactionHint.Panel.Close();
                 return;
@@ -74,7 +79,7 @@ namespace HollowCreek
             bool inRange = Mathf.Abs(delta.y) <= 2.5f && new Vector2(delta.x, delta.z).magnitude <= interactionRadius;
             if(opened){
                 var panel=StationPanels.ButtonPosition;
-                inRange=pos.z < -19.55f && pos.z > -22.7f && Mathf.Abs(pos.x)<1.85f &&
+                inRange=pos.z < -19.55f && pos.z > -25.5f && Mathf.Abs(pos.x)<1.85f &&
                     Vector2.Distance(new Vector2(pos.x,pos.z),new Vector2(panel.x,panel.z))<1.95f;
             }
             if (interactionHint != null) interactionHint.SetVisible(inRange && !loading,opened);

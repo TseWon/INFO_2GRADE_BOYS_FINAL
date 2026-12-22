@@ -110,13 +110,6 @@ namespace HollowCreek
                     lamp.range = 1.65f;
                     lamp.intensity = .75f;
                 }
-                // Gate gantry above the moving leaves and a weather hood over the reader.
-                Part(new Vector3(0,4.35f,-80),new Vector3(11,.32f,1.3f),steel);
-                Part(new Vector3(0,4.55f,-80),new Vector3(11.2f,.1f,1.46f),Color.white);
-                for(int i=-1;i<=1;i+=2){
-                    Part(new Vector3(i*5.24f,2.1f,-80),new Vector3(.23f,4.2f,.36f),steel);
-                    Part(new Vector3(i*5.24f,1.28f,-80.19f),new Vector3(.24f,.43f,.04f),ivory);
-                }
                 Part(new Vector3(1.5f,2.95f,-61.45f),new Vector3(1.55f,.11f,1.1f),steel);
             }
             if(scene.name=="SoloScene2"){
@@ -138,16 +131,6 @@ namespace HollowCreek
                 Part(new Vector3(0,4.00f,-18.8f),new Vector3(3.3f,.16f,.33f),steel);
                 Part(new Vector3(0,3.93f,-18.8f),new Vector3(2,.08f,.3f),ivory);
             }
-            if(scene.name=="SoloScene3"){
-                foreach(var root in scene.GetRootGameObjects())
-                foreach(var sign in root.GetComponentsInChildren<TextMesh>(true)){
-                    if(!sign.text.Contains("B2 / CONTAINMENT"))continue;
-                    sign.color=ivory;
-                    sign.characterSize*=.8f;
-                    var b=sign.GetComponent<Renderer>().bounds;
-                    Part(b.center+sign.transform.forward*.025f,b.size+new Vector3(.14f,.10f,.018f),new Color(.035f,.045f,.05f));
-                }
-            }
             if(scene.name=="SoloScene4"){
                 // Parent desk details to the corresponding route and preserve the document hit area.
                 foreach(var root in scene.GetRootGameObjects())
@@ -162,8 +145,6 @@ namespace HollowCreek
                     Part(edge+new Vector3(.045f,.053f,0),new Vector3(.012f,.008f,.21f),steel,side*23);
                     while(group.transform.childCount>start)group.transform.GetChild(start).SetParent(desk,true);
                 }
-                Part(new Vector3(83,3.15f,4.6f),new Vector3(.095f,1.82f,.095f),steel);
-                Part(new Vector3(83,3.95f,4.6f),new Vector3(.48f,.10f,.48f),steel);
                 // Ceiling service runs above the two banks of archive desks.
                 foreach(int side in new[]{-1,1}){
                     Part(new Vector3(side*5,3.55f,-23),new Vector3(.28f,.18f,31),steel);

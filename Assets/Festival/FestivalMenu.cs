@@ -63,6 +63,26 @@ namespace HollowCreek
             reveal.SetFloat("_Fade", Mathf.SmoothStep(0, 1, alpha));
             Graphics.DrawTexture(new Rect(0, 0, W, H), tex, reveal);
         }
+        Texture2D lampMask;
+        void Flicker(){
+            float t=Time.unscaledTime%5;
+            if(t>.34f)return;
+            if(!lampMask){
+                lampMask=new Texture2D(256,64,TextureFormat.RGBA32,false);
+                lampMask.wrapMode=TextureWrapMode.Clamp;
+                for(int y=0;y<64;y++)for(int x=0;x<256;x++){
+                    float u=Mathf.Abs(x-127.5f)/128,v=Mathf.Abs(y-31.5f)/32;
+                    float falloff=Mathf.Clamp01((1-u)*6)*Mathf.Clamp01((1-v)*2);
+                    lampMask.SetPixel(x,y,new Color(0,0,0,falloff));
+                }
+                lampMask.Apply(false,true);
+            }
+            float dip=Mathf.Exp(-Mathf.Pow((t-.065f)/.033f,2))+.78f*Mathf.Exp(-Mathf.Pow((t-.21f)/.055f,2));
+            GUI.color=new Color(1,1,1,dip*.86f);
+            GUI.DrawTexture(new Rect(420,-12,580,78),lampMask);
+            GUI.color=Color.white;
+            Fill(new Rect(0,0,W,H),new Color(0,0,0,dip*.12f));
+        }
         void TitleScreen(){
             GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-W*Scale)/2,
                 (Screen.height-H*Scale)/2),Quaternion.identity,Vector3.one*Scale);
@@ -70,6 +90,7 @@ namespace HollowCreek
             GUI.DrawTexture(new Rect(0,0,W,H),backdrop);
             Preview(solo, soloFade, soloReveal);
             Preview(multi, multiFade, multiReveal);
+            Flicker();
             Fill(new Rect(0,0,W,H),new Color(0,0,0,1-PlayerPrefs.GetFloat("HC.Brightness",1)));
             Fill(new Rect(166,728,805,110),new Color(0,0,0,.76f));
             Text(new Rect(185,737,770,37),"단독 잠입   혼자 단서를 찾아 탈출하세요.     멀티   두 부스에서 대화하며 탈출하세요.",19,false,true);
@@ -145,7 +166,7 @@ namespace HollowCreek
             if(Screen.fullScreen!=full)Screen.fullScreen=full;
             page=0;
         }
-        void OnDestroy(){Destroy(soloReveal);Destroy(multiReveal);Destroy(font);Destroy(serif);Destroy(shade);}
+        void OnDestroy(){Destroy(lampMask);Destroy(soloReveal);Destroy(multiReveal);Destroy(font);Destroy(serif);Destroy(shade);}
         void Choose(int i){
             if(i>=2){Read();page=i==2?1:2;return;}
             if(booth!=0 && booth!=i+1){blockedUntil=Time.unscaledTime+2;return;}

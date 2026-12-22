@@ -89,7 +89,8 @@ namespace FacilityEscape
         public event Action Changed;
         public bool IsHost => manager != null && manager.IsHost && !stopping;
         public bool IsBusy => manager != null || discovery != null || online != null || relay != null || lookup != null;
-        public bool Connected => manager != null && !stopping && (manager.IsHost
+        private bool CanSend => manager != null && !stopping && manager.IsListening && !manager.ShutdownInProgress;
+        public bool Connected => CanSend && (manager.IsHost
             ? manager.ConnectedClientsIds.Count == 2 : manager.IsConnectedClient && receivedState);
         public bool CanStartRound => IsHost && Connected;
         public EscapeRole LocalRole { get; private set; } = EscapeRole.Blindfolded;
@@ -365,7 +366,7 @@ namespace FacilityEscape
             Status = message;
             stopping = manager != null;
             receivedState = hasRemotePose = false;
-            if (manager != null) manager.Shutdown();
+            if (manager != null && !manager.ShutdownInProgress) manager.Shutdown(discardMessageQueue: true);
             game.ReturnToLobby();
             Changed?.Invoke();
         }
@@ -422,7 +423,7 @@ namespace FacilityEscape
                     remoteRotation, 1 - Mathf.Exp(-18 * Time.unscaledDeltaTime));
             }
             double now = Time.realtimeSinceStartupAsDouble;
-            if (now < nextSend) return;
+            if (!CanSend || now < nextSend) return;
             nextSend = now + .05;
             if (IsHost && Connected)
             {
@@ -435,7 +436,7 @@ namespace FacilityEscape
 
         private void Send(string name, ulong recipient, string json)
         {
-            using (var writer = new FastBufferWriter(8192, Allocator.Temp))
+            using (var writer = new FastBufferWriter(FastBufferWriter.GetWriteSize(json), Allocator.Temp))
             {
                 writer.WriteValueSafe(json);
                 manager.CustomMessagingManager.SendNamedMessage(name, recipient, writer,
@@ -538,7 +539,11 @@ namespace FacilityEscape
             CloseOnline();
             CloseDiscovery();
             stopping = true;
-            if (manager != null) { manager.Shutdown(); Destroy(manager.gameObject); }
+            if (manager != null)
+            {
+                if (!manager.ShutdownInProgress) manager.Shutdown(discardMessageQueue: true);
+                Destroy(manager.gameObject);
+            }
             if (game != null && game.Lan == this) game.Lan = null;
             if (game != null) game.onRoundStarted.RemoveListener(ResetRemotePose);
             Application.runInBackground = savedBackground;

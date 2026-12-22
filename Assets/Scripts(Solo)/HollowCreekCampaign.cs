@@ -63,6 +63,9 @@ namespace HollowCreek
         void Start()
         {
             sliding = new SlidingPuzzle(19531224);
+            DressRoute();
+            if(sceneNumber is 2 or 3) PrepareLabReview();
+            if(sceneNumber is 2 or 3) WreckFacility();
             player.minimumY = -15; player.boundary = 230;
             ApplyWorld();
             if (sceneNumber == 1)
@@ -73,7 +76,7 @@ namespace HollowCreek
             else if (sceneNumber == 2 && Rules.stage == Stage.Lift)
             {
 
-                Say("승강기 조작반을 찾아 E로 작동하세요.", 5);
+                StartCoroutine(LiftSequence());
             }
             else if (sceneNumber == 3)
             {
@@ -101,17 +104,188 @@ namespace HollowCreek
             if (sceneNumber == 2 && Rules.route != Route.Undecided && Rules.stage != Stage.Lift) spawn = upper ? upperSpawn : prisonSpawn;
             if (sceneNumber == 3) spawn = upper ? upperSpawn : prisonSpawn;
             if (Rules.stage == Stage.Vent && ventSpawn != null) spawn = ventSpawn;
-            if (spawn != null) player.Teleport(spawn.position, spawn.rotation);
+            if(sceneNumber==3 && Rules.route==Route.Prison && HollowCreekSession.CorridorPose is Pose pose){
+                HollowCreekSession.CorridorPose=null;
+                player.Teleport(pose.position,Quaternion.Euler(0,pose.rotation.eulerAngles.y,0));
+                player.RestorePitch(Mathf.DeltaAngle(0,pose.rotation.eulerAngles.x));
+            } else if (spawn != null) player.Teleport(spawn.position, spawn.rotation);
             player.SetCrawling(Rules.stage == Stage.Vent);
 
             if (sceneNumber == 2 && Rules.stage == Stage.Acrostic && teammates != null)
                 for (int i = 2; i < teammates.Length; i++) if (teammates[i] != null) teammates[i].gameObject.SetActive(false);
         }
+        bool startled;
+        IEnumerator WindowScare(){
+            startled=true;
+            var camera=player.viewCamera;
+            var view=camera.transform;
+            Transform left=null,right=null;
+            foreach(var bone in monster.GetComponentsInChildren<Transform>(true)){
+                if(bone.name=="Eye.L")left=bone;
+                if(bone.name=="Eye.R")right=bone;
+            }
+            var oldPosition=monster.position;
+            var oldRotation=monster.rotation;
+            monster.gameObject.SetActive(true);
+            var flash=new GameObject("Face flash").AddComponent<Light>();
+            flash.transform.SetParent(view,false);
+            flash.transform.localPosition=new Vector3(-.12f,.13f,0);
+            flash.range=1.8f;
+            flash.color=new Color(.75f,.86f,1);
+            Impact();
+            for(float t=0;t<.82f;t+=Time.deltaTime){
+                monster.rotation=view.rotation*Quaternion.Euler(0,180,0);
+                bool rigged=left && right;
+                var eyes=rigged?(left.position+right.position)*.5f:monster.TransformPoint(new Vector3(.12f,2.52f,.29f));
+                float span=rigged?Vector3.Distance(left.position,right.position):.18f;
+                float close=Mathf.Max(camera.nearClipPlane+.105f,span*1.25f/Mathf.Tan(camera.fieldOfView*Mathf.Deg2Rad*.5f)/camera.aspect);
+                float rush=Mathf.Clamp01(1-t/.14f);
+                monster.position+=view.TransformPoint(0,span*.32f,close+rush*rush*1.65f)-eyes;
+                flash.intensity=.65f+1.2f*rush;
+                yield return null;
+            }
+            Destroy(flash.gameObject);
+            monster.SetPositionAndRotation(oldPosition,oldRotation);
+            monster.gameObject.SetActive(false);
+        }
+        void DressRoute(){
+            void Place(GameObject model,Vector3 center,Vector3 size,float yaw){
+                if(!model)return;
+                var mount=new GameObject(model.name+" mount").transform;
+                model.transform.SetParent(mount,false);
+                model.transform.Rotate(Vector3.up,yaw,Space.World);
+                var parts=model.GetComponentsInChildren<Renderer>();
+                var b=parts[0].bounds;
+                foreach(var r in parts)b.Encapsulate(r.bounds);
+                model.transform.position-=b.center;
+                mount.localScale=new Vector3(size.x/b.size.x,size.y/b.size.y,size.z/b.size.z);
+                mount.position=center;
+            }
+            if(sceneNumber==1){
+                var plant=Instantiate(Resources.Load<GameObject>("D9/DistantPlant"));
+                var silhouette=new Material(Resources.Load<Shader>("D9/PlantSilhouette"));
+                plant.AddComponent<PropMaterialLifetime>().owned=silhouette;
+                foreach(var r in plant.GetComponentsInChildren<Renderer>()){
+                    if(r.name.StartsWith("Sphere"))r.gameObject.SetActive(false);
+                    r.sharedMaterial=silhouette;
+                }
+                Place(plant,new Vector3(-69,16,37),new Vector3(21,36,21),0);
+                Place(ReviewedProps.Create("ShatteredLamp",null),new Vector3(0,3.95f,-61.48f),new Vector3(1.6f,.43f,.34f),0);
+                foreach(int sign in new[]{-1,1}){
+                    var side=new GameObject("Snow boundary").AddComponent<BoxCollider>();
+                    side.center=new Vector3(sign*31,2,-65);side.size=new Vector3(1,12,130);
+                    var end=new GameObject("Snow boundary").AddComponent<BoxCollider>();
+                    end.center=new Vector3(0,2,-65+sign*61);end.size=new Vector3(64,12,1);
+                }
+                return;
+            }
+            if(sceneNumber!=2 && sceneNumber!=3)return;
+            foreach(var root in gameObject.scene.GetRootGameObjects())
+            foreach(var t in root.GetComponentsInChildren<Transform>(true)){
+                string n=t.name;
+                var pos=t.position;
+                if(t.TryGetComponent<TextMesh>(out var text) && System.Text.RegularExpressions.Regex.IsMatch(text.text,"[A-Za-z]{3}"))text.gameObject.SetActive(false);
+                // Use authored identifiers even when Unity has combined static mesh bounds.
+                if((n.EndsWith("| ceiling") && !n.Contains("hexagonal")) ||
+                    n is "Ceiling panel · 7" or "Ceiling panel · 9" or "Ceiling panel · 13" or "Ceiling panel · 20"
+                    or "Ceiling panel · 33" or "Ceiling panel · 35" or "Ceiling panel · 40" or "Ceiling panel · 49" or "Ceiling panel · 55")
+                    t.gameObject.SetActive(false);
+                if(n=="Resin floor tile · 43" || n=="Resin floor tile · 42" || n=="Resin floor tile · 46" ||
+                   n=="Ceramic wall tile · 44" || n=="Ceramic wall tile · 45" || n=="Ceramic wall tile · 29" || n=="Ceramic wall tile · 30")
+                    t.gameObject.SetActive(false);
+                if(n.EndsWith("| lower walkway floor") && t.TryGetComponent<Renderer>(out var walk)){
+                    // Replace the combined floor with a recessed slab even in statically batched builds.
+                    var slab=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    slab.name="Recessed perimeter floor";
+                    slab.transform.position=walk.bounds.center+Vector3.down*.11f;
+                    slab.transform.localScale=new Vector3(walk.bounds.size.x,.12f,walk.bounds.size.z);
+                    slab.GetComponent<Renderer>().sharedMaterial=walk.sharedMaterial;
+                    t.gameObject.SetActive(false);
+                }
+                if(n=="DeconPartition · 32" || n=="Resin floor tile · 32" || n.StartsWith("NextArea · 감옥"))t.gameObject.SetActive(false);
+                if((n.StartsWith("B2 Unity-sized") || n.StartsWith("B2 widened cage") || n.StartsWith("B2 experiment room")) && (n.EndsWith("wall 0") || n.EndsWith("outer wall")) &&
+                    t.TryGetComponent<MeshRenderer>(out var pane) && pane.bounds.size.x>4)
+                    ObservationWindow(pane);
+                if(n=="Indicator anchor" && Mathf.Abs(pos.x-94)<.1f && Mathf.Abs(pos.z-1.3f)<.1f)
+                    t.position=new Vector3(94,2.72f,2.3f);
+                if(n.StartsWith("Sliding ·") && hud.flagPreview){
+                    t.position=new Vector3(94,1.65f,2.38f);
+                    t.rotation=Quaternion.Euler(0,0,180);t.localScale=new Vector3(3.4f,1.79f,.075f);
+                    var flag=new Material(Resources.Load<Material>("D9/Sleeve"));
+                    flag.mainTextureScale=Vector2.one;flag.mainTextureOffset=Vector2.zero;flag.color=Color.white;flag.mainTexture=hud.flagPreview;
+                    t.GetComponent<Renderer>().sharedMaterial=flag;t.gameObject.AddComponent<PropMaterialLifetime>().owned=flag;
+                }
+                if(!t.parent)continue;
+                string parent=t.parent.name;
+                if(parent=="CASE 2 search objects"){
+                    if(pos.x>77.3f && pos.x<91)t.position+=new Vector3(-11.5f,0,.5f);
+                    if(Mathf.Abs(pos.x-62)<1 && Mathf.Abs(pos.z)<.6f)t.position+=new Vector3(-7.3f,0,1.85f);
+                }
+                if(pos.x<56 || pos.x>91)continue;
+                if(parent=="Laboratory Prop Expansion" && pos.x>77.3f && Mathf.Abs(pos.z)<7)
+                    t.gameObject.SetActive(false);
+                if(parent=="Laboratory Fixtures & Missing Props" && (n.StartsWith("ModularLabBench") ||
+                   n.StartsWith("MobileInstrumentCart") || n.StartsWith("FloorDrain") || n.StartsWith("CleanroomAirFilter")))
+                    t.gameObject.SetActive(false);
+                if(parent.StartsWith("Lab Props") || parent.StartsWith("LabProps_")){
+                    t.position=new Vector3(pos.x,pos.y,8.65f);
+                }
+                if(parent=="Laboratory Prop Expansion" && n.Contains(" · ") && pos.y<1 && pos.z>6 && pos.x<77){
+                    bool meshy=System.Array.Exists(t.GetComponentsInChildren<Transform>(true),child=>child.name.Contains("Meshy"));
+                    if(!meshy)t.position=new Vector3(pos.x,pos.y,-8.7f);
+                }
+            }
+            foreach(int side in new[]{-1,1}){
+                var center=new Vector3(114.2f,1.35f,side*1.8f);
+                Place(ReviewedProps.Create("BentBulkhead",null),center,new Vector3(2.23f,2.7f,.29f),side>0?180:0);
+                var barrier=new GameObject("Damaged bulkhead").AddComponent<BoxCollider>();
+                barrier.center=center;barrier.size=new Vector3(2.23f,2.7f,.29f);
+            }
+        }
+        // Use the original wall as the collision envelope. Frame the transparent middle band.
+        void ObservationWindow(MeshRenderer wall){
+            var b=wall.bounds;
+            Vector3 axis;
+            if(wall.name=="Original wall side panel")axis=Vector3.forward;
+            else if(wall.name.StartsWith("B2 Unity-sized")){
+                float sign=(b.center.x-106)*b.center.z>0?-1:1;
+                axis=new Vector3(5.4f,0,sign*2.35f).normalized;
+            }else axis=Vector3.right;
+            float length=axis==Vector3.forward?b.size.z:Mathf.Abs(axis.z)>.01f?5.9f:b.size.x;
+            var frame=new GameObject("Observation window").transform;
+            frame.position=new Vector3(b.center.x,0,b.center.z);
+            frame.rotation=Quaternion.FromToRotation(Vector3.right,axis);
+            var glass=new Material(Resources.Load<Material>("D9/Sleeve"));
+            glass.mainTexture=null;glass.color=new Color(.44f,.72f,.8f,.18f);
+            glass.SetFloat("_Mode",2);glass.SetInt("_SrcBlend",5);glass.SetInt("_DstBlend",10);
+            glass.SetInt("_ZWrite",0);glass.EnableKeyword("_ALPHABLEND_ON");glass.renderQueue=3000;
+            frame.gameObject.AddComponent<PropMaterialLifetime>().owned=glass;
+            void Section(float x,float y,float w,float h,float thickness,Material mat){
+                var o=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                o.GetComponent<Collider>().enabled=false;
+                o.transform.SetParent(frame,false);o.transform.localPosition=new Vector3(x,y,0);
+                o.transform.localScale=new Vector3(w,h,thickness);o.GetComponent<Renderer>().sharedMaterial=mat;
+            }
+            wall.enabled=false;
+            Section(0,.45f,length,.9f,.3f,wall.sharedMaterial);
+            Section(0,3.25f,length,1.1f,.3f,wall.sharedMaterial);
+            Section(0,1.8f,length,1.8f,.035f,glass);
+            int panes=Mathf.CeilToInt(length/2.6f);
+            var metal=Resources.Load<Material>("D9/Sleeve");
+            for(int i=0;i<=panes;i++)Section(length*((float)i/panes-.5f),1.8f,.095f,1.8f,.17f,metal);
+            foreach(float y in new[]{.9f,2.7f})Section(0,y,length,.075f,.32f,metal);
+        }
         void Update()
         {
+            if(sceneNumber==1 && !startled && monster && !Busy && !hud.IsOpen && !loading && player.transform.position.z>-66.5f && player.transform.position.z<-61)StartCoroutine(WindowScare());
             if (loading) return;
+            if(sceneNumber==2 && Rules.route==Route.Prison && Rules.passageOpen && !Busy && !hud.IsOpen && player.transform.position.x<117.5f){
+                HollowCreekSession.CorridorPose=new Pose(player.transform.position,player.viewCamera.transform.rotation);
+                Load(3);
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.Escape) && !Busy && Rules.stage != Stage.Ending && Rules.stage != Stage.Dead) hud.Pause();
-            if (Input.GetKeyDown(KeyCode.J) && !hud.IsOpen && !Busy && !InPursuit) hud.Journal(Rules);
+            if (Input.GetKeyDown(KeyCode.J) && !hud.IsOpen && !Busy && !InPursuit && Rules.stage!=Stage.Sealed && Rules.stage!=Stage.Dead && Rules.stage!=Stage.Ending) hud.Journal(Rules);
             player.InputBlocked = Busy || hud.IsOpen || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending || Rules.stage == Stage.Rescue;
             if (hud.Paused) return;
             trauma = Mathf.MoveTowards(trauma, 0, Time.deltaTime * .65f); hud.Flash(trauma);
@@ -181,6 +355,9 @@ namespace HollowCreek
         public bool IsAvailable(HollowCreekTarget target)
         {
             if (loading || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending) return false;
+            // The original scene also contains exit markers for the retired chase layout.
+            if (escape && (target.interaction == Interaction.Exit || target.interaction == Interaction.Vent ||
+                target.interaction == Interaction.SealDoor) && !target.transform.IsChildOf(escape)) return false;
             if (target.route != Route.Undecided && target.route != Rules.route) return false;
             switch (target.interaction)
             {
@@ -240,7 +417,7 @@ namespace HollowCreek
                 case Interaction.SealDoor:
                     if (Rules.Seal()) StartCoroutine(SealSequence()); break;
                 case Interaction.Vent:
-                    if(escape && Rules.EnterVent()){Load(4);break;}
+                    if(escape && Rules.EnterVent()){RestoreLighting();Load(4);break;}
                     if (Rules.EnterVent()) { player.Teleport(ventSpawn.position, ventSpawn.rotation); player.SetCrawling(true); BeginPursuit(true); Say("환풍구 안에서는 자동으로 몸을 낮춥니다. 빛이 보이는 출구로 이동하세요.", 7); } break;
                 case Interaction.Exit: if (Rules.Escape()) StartCoroutine(Ending()); break;
                 case Interaction.Guide: Say(Rules.route == Route.Upper ? "리드: 문서부터 읽어. 숫자의 값이 아니라 표시기에 켜진 막대를 세는 거야." : "밀러: 통신 규정은 벽에 붙은 서약서에 있을 거야."); break;
@@ -285,7 +462,19 @@ namespace HollowCreek
             if (!Rules.StartLift()) yield break;
             Busy = true; player.InputBlocked = true;
             Say("지하 격리 구역으로 내려간다.", 2);
+            var tile=GameObject.Find("Resin floor tile · 1");
+            if(tile && lift)tile.SetActive(false);
             var deck = lift ? FindLiftDeck(lift) : null;
+            // Static batched floors cannot follow a moving transform.
+            if(deck && deck.TryGetComponent<Renderer>(out var surface)){
+                var copy=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                copy.name="Moving cabin deck";
+                copy.transform.position=surface.bounds.center;
+                copy.transform.localScale=surface.bounds.size;
+                copy.GetComponent<Renderer>().sharedMaterial=tile?tile.GetComponent<Renderer>().sharedMaterial:surface.sharedMaterial;
+                deck.gameObject.SetActive(false);
+                deck=copy.transform;
+            }
             Vector3 deckStart = deck ? deck.position : Vector3.zero;
             Vector3 liftStart = lift != null ? lift.position : Vector3.zero;
             Vector3 playerStart = player.transform.position;
@@ -316,11 +505,27 @@ namespace HollowCreek
                 MoveCab(drop);
                 yield return null;
             }
-            if (lift != null) lift.position = liftStart;
-            if (deck) deck.position = deckStart;
-            if (control) control.transform.position = controlStart;
+            // Hide the change between the two authored shaft levels during impact.
+            var cam=player.viewCamera;
+            var mask=cam.cullingMask;
+            var flags=cam.clearFlags;
+            var color=cam.backgroundColor;
+            cam.clearFlags=CameraClearFlags.SolidColor;
+            cam.backgroundColor=Color.black;
+            cam.cullingMask=0;
+            Impact();
+            yield return new WaitForSeconds(.65f);
+
+
             Busy = false;
             ResolveRescue(false);
+            if(lift)lift.position=liftStart;
+            if(deck)deck.position=deckStart;
+            if(control)control.transform.position=controlStart;
+            cam.cullingMask=mask;
+            cam.clearFlags=flags;
+            cam.backgroundColor=color;
+            Cursor.lockState=CursorLockMode.Locked;
             player.InputBlocked = false;
         }
         public bool ResolveRescue(bool success)
@@ -329,7 +534,7 @@ namespace HollowCreek
             rescueRemaining = 0; hud.Rescue(0, rescueWindow);
             if (monster != null) monster.gameObject.SetActive(false);
             ApplyWorld(); Impact();
-            Say("승강기가 추락했다. 철창 옆 금이 간 벽을 E로 밀어 탈출하세요.", 7);
+            Say("지하 2층에 추락했다. 정면의 금이 간 벽을 E로 밀어 탈출하세요.", 7);
             return true;
         }
         void PoseLowerTeam()
@@ -350,7 +555,7 @@ namespace HollowCreek
             Rules.OpenPassage("PUSH"); if (passageBarrier != null) passageBarrier.SetActive(false);
             if (prisonBarrier != null) prisonBarrier.SetActive(false);
             if (teammates != null && teammates.Length > 3 && teammates[3] != null) teammates[3].gameObject.SetActive(false);
-            Impact(); Say("벽 너머에 지하 연구실로 이어지는 통로가 있다.", 5);
+            Impact(); Say("벽이 무너졌다. 복도를 따라 육각형 격리실로 이동하세요.",5);
             Busy = false;
         }
         IEnumerator CabinetScare()
@@ -461,7 +666,7 @@ namespace HollowCreek
         }
         void Retry() {
             if(sceneNumber==3 && escape){
-                Destroy(escape.gameObject);escape=null;coatings.Clear();practicals.Clear();
+                StopAllCoroutines();RestoreLighting();Destroy(escape.gameObject);escape=null;coatings.Clear();practicals.Clear();
                 deathShown=falling=burst=sealedRoom=slidingUnder=ventReady=false;
                 Time.timeScale=1;
                 StartEscape(false);
@@ -507,10 +712,10 @@ namespace HollowCreek
             switch (Rules.stage) {
                 case Stage.Arrival: text = Rules.profileRead ? "정문 인증기 · 연구자 프로필로 출입 암호 찾기" : "군용차 앞 임무 수첩을 조사하세요  [E]"; break;
                 case Stage.Entrance: text = "인증 완료 · 연구소 문 열기  [E]"; break;
-                case Stage.Lift: text = "승강기 안의 조작반을 작동하세요  [E]"; break;
-                case Stage.Rescue: text = "승강기 비상 정지"; break;
+                case Stage.Lift: text = "지하 격리 구역으로 이동 중"; break;
+                case Stage.Rescue: text = "승강기 케이블 이상"; break;
                 case Stage.Acrostic: text = Rules.passageOpen ? "열린 정비 통로로 이동" : "벽면 서약으로 정비실 잠금 해제"; break;
-                case Stage.WeakWall: text = Rules.passageOpen ? "연구실 통로로 탈출" : "감옥 탈출 · 균열 난 벽 밀기"; break;
+                case Stage.WeakWall: text = Rules.passageOpen ? "복도를 따라 육각형 격리실로 이동" : "추락한 승강기에서 탈출 · 균열 난 벽 밀기"; break;
                 case Stage.Search: text = Rules.route == Route.Upper ? "실종자 수색 · 디지털 표시기 규칙으로 전원 복구" : "지하 연구실 · 성조기 조각을 복원해 문 열기"; break;
                 case Stage.Radio: text = "연구일지 수집 / 통신 규정을 찾아 무전 채널 입력"; break;
                 case Stage.Chase: text = "SHIFT 달리기 · CTRL / C 슬라이딩"; break;
@@ -523,6 +728,6 @@ namespace HollowCreek
             lastObjective = text;
             hud.SetMission(text);
         }
-        void OnDestroy() { Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+        void OnDestroy() { RestoreLighting(); Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
     }
 }

@@ -18,7 +18,8 @@ namespace HollowCreek
             var t=new GameObject("Legend").transform;t.SetParent(parent,false);t.localPosition=at;
             var m=t.gameObject.AddComponent<TextMesh>();m.text=text;m.anchor=TextAnchor.MiddleCenter;
             m.fontSize=80;m.characterSize=size/6;m.color=new Color(1,.72f,.29f);
-            t.gameObject.AddComponent<SignSight>();return m;
+            t.gameObject.AddComponent<SignSight>();
+            return m;
         }
         static readonly Color steel=new Color(.54f,.57f,.59f),black=new Color(.045f,.059f,.067f);
         static Transform leaf;
@@ -39,7 +40,7 @@ namespace HollowCreek
                 // Preserve the FBX axis conversion. Local Y is depth, Z is height.
                 var r=model.GetComponentInChildren<Renderer>();
                 var b=r.bounds.size;
-                model.transform.localScale=Vector3.Scale(model.transform.localScale,new Vector3(3.86f/b.x,3.65f/b.z,4.35f/b.y));
+                model.transform.localScale=Vector3.Scale(model.transform.localScale,new Vector3(3.86f/b.x,6.65f/b.z,4.35f/b.y));
                 var box=r.bounds;
                 model.transform.position+=new Vector3(-box.center.x,.04f-box.min.y,-19.16f-box.max.z);
             }
@@ -51,12 +52,19 @@ namespace HollowCreek
                 c.transform.position=p;c.size=size;return c;
             }
             foreach(int side in new[]{-1,1}){
-                Block(new Vector3(side*1.8f,2,-21),new Vector3(.2f,4,4));
-                var trim=Piece(null,PrimitiveType.Cube,new Vector3(side*2.58f,2,-19.27f),new Vector3(1.7f,4,.13f),steel,true);
+                Block(new Vector3(side*1.8f,2,-22.37f),new Vector3(.2f,4,6.78f));
+                var trim=Piece(null,PrimitiveType.Cube,new Vector3(side*3.14f,2.15f,-18.45f),new Vector3(3.04f,4.42f,.37f),steel,true);
                 trim.GetComponent<BoxCollider>().enabled=true;
             }
-            Block(new Vector3(0,2,-22.58f),new Vector3(4,4,.2f));
-            Block(new Vector3(0,.025f,-21),new Vector3(3.6f,.15f,3.8f));
+            Block(new Vector3(0,2,-25.52f),new Vector3(4,4,.2f));
+            Block(new Vector3(0,.025f,-22.37f),new Vector3(3.6f,.15f,6.78f));
+            Piece(null,PrimitiveType.Cube,new Vector3(0,4,-18.45f),new Vector3(3.24f,.7f,.37f),steel,true);
+            foreach(int side in new[]{-1,1})
+                Piece(null,PrimitiveType.Cube,new Vector3(side*3.02f,2.13f,-19.48f),new Vector3(2.64f,4.26f,.22f),steel,true);
+            foreach(int side in new[]{-1,1}){
+                var cover=Piece(null,PrimitiveType.Cube,new Vector3(side*4.46f,2.12f,-22.1f),new Vector3(.4f,4.36f,7.4f),steel,true);
+                cover.GetComponent<Collider>().enabled=true;
+            }
             return Block(new Vector3(0,2,-19.05f),new Vector3(3.6f,4,.32f));
         }
         public static TextMesh Lift(float height, float halfWidth){
@@ -70,7 +78,7 @@ namespace HollowCreek
                 var pos=new Vector3(0,.32f-i*.16f,-.04f);
                 Piece(panel,PrimitiveType.Cylinder,pos,new Vector3(.131f,.012f,.131f),steel,true);
                 Piece(panel,PrimitiveType.Cylinder,pos-Vector3.forward*.014f,new Vector3(.11f,.006f,.11f),black);
-                Label(panel,pos-Vector3.forward*.022f,i==0?"1":"B"+i,.046f);
+                Label(panel,pos-Vector3.forward*.029f,i==0?"1":"B"+i,.046f);
             }
             var top=new Vector3(0,.63f,-.06f);
             Piece(panel,PrimitiveType.Cube,top,new Vector3(1.1f,.29f,.07f),steel,true);

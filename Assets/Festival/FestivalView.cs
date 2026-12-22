@@ -19,6 +19,7 @@ namespace HollowCreek
         static bool selected, powered;
         const float Capacity=60f;
         static float remaining=Capacity;
+        internal static void EmergencyReserve()=>remaining=Mathf.Max(remaining,17f);
         float sprint, withdraw, switchTime;
         Transform support;
         Vector3 supportRest;

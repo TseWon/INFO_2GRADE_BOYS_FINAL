@@ -129,7 +129,7 @@ namespace HollowCreek
                 foreach(int side in new[]{-1,1}){
                     Panel(50.6f,side*8.1f,11,.2f);
                     Panel(81.3f,side*10.6f,50.4f,.2f);
-                    Panel(117.5f,side*3.6f,22,.2f);
+                    Panel(117.5f,side*3.6f,22,.2f,4,false);
                 }
             }
             if(scene.name=="SoloScene1")
@@ -162,7 +162,11 @@ namespace HollowCreek
                 if(!r)continue;
                 if(!t.GetComponent<Collider>()){
                     if(t.name=="Exterior Glass")t.gameObject.AddComponent<BoxCollider>();
-                    else t.gameObject.AddComponent<MeshCollider>().sharedMesh=t.GetComponent<MeshFilter>().sharedMesh;
+                    else {
+                        // A static batch includes unrelated geometry, including the lift entrance.
+                        var glazing=Resources.Load<Mesh>("D9/ObservationCollision");
+                        if(glazing)t.gameObject.AddComponent<MeshCollider>().sharedMesh=glazing;
+                    }
                 }
                 var props=new MaterialPropertyBlock();
                 r.GetPropertyBlock(props);

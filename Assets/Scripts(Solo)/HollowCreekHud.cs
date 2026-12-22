@@ -24,12 +24,16 @@ namespace HollowCreek
         {
             if (root != null) root.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
         }
-        void Awake()
+        void OnEnable()
         {
-            root = GetComponent<UIDocument>().rootVisualElement;
+            var document = GetComponent<UIDocument>();
+            if (document.rootVisualElement == null || (root == document.rootVisualElement && prompt != null)) return;
+            root = document.rootVisualElement;
+            canClose = true;
+            if (paused) { paused = false; Time.timeScale = 1; }
             root.Clear(); root.pickingMode = PickingMode.Ignore;
             if (stylesheet != null) root.styleSheets.Add(stylesheet);
-            font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 22);
+            if (!font) font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 22);
             root.style.unityFontDefinition = FontDefinition.FromFont(font);
             dimmer = Element(root, "field-dimmer");
             dimmer.pickingMode = PickingMode.Ignore;
@@ -266,7 +270,8 @@ namespace HollowCreek
         VisualElement dimmer, mission;
         public void AttachStyle(StyleSheet sheet)
         {
-            if (sheet) root.styleSheets.Add(sheet);
+            stylesheet = sheet;
+            if (sheet && root != null && !root.styleSheets.Contains(sheet)) root.styleSheets.Add(sheet);
         }
 
         void PauseHome()

@@ -76,6 +76,7 @@ Shader "SignalZero/WeatheredStation"
    }
    o.Normal=normalize(lerp(normal,float3(0,0,1),snow*.85));
    o.Metallic=lerp(surface.r,0,snow);o.Smoothness=lerp(surface.a,.16,snow);o.Alpha=1;
+   if(_SnowAmount==0 && _Iron==0 && _Glass==0){o.Metallic=.08;o.Smoothness=.13;o.Albedo*=.72;}
   }
   ENDCG
  }

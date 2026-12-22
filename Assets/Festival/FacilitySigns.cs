@@ -12,6 +12,7 @@ namespace HollowCreek
         }
         static void Install(Scene scene, LoadSceneMode mode)
         {
+            if(scene.name=="SoloScene3" || scene.name=="SoloScene4") return;
             if (!scene.path.StartsWith("Assets/Scene/SoloScene")) return;
             var roots = scene.GetRootGameObjects();
             Transform eye = null;

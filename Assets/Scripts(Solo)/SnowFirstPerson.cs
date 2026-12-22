@@ -118,6 +118,11 @@ public class SnowFirstPerson : MonoBehaviour
         viewCamera.transform.localRotation = Quaternion.identity;
         motor.enabled = true;
     }
+    public void RestorePitch(float angle)
+    {
+        pitch = Mathf.Clamp(angle,-80,80);
+        viewCamera.transform.localRotation = Quaternion.Euler(pitch,0,0);
+    }
     public void SetCrawling(bool value)
     {
         IsCrawling = value;
