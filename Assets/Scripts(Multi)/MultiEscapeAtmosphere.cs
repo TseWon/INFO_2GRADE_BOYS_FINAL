@@ -157,7 +157,12 @@ namespace FacilityEscape
                             + (Mathf.Sin(toe*343)*.41f+filtered*.58f)*Mathf.Min(1,toe*140)*Mathf.Exp(-toe*22)
                             + n*.055f*Mathf.Exp(-Mathf.Abs(t-.113f)*28);
                         break;
-                    case 2: wave = (Mathf.PingPong(t * 87, 1) * 2 - 1) * .38f + n * .17f; break;
+                    case 2:
+                        float crank=2*Mathf.PI*89*t+4*Mathf.Sin(2*Mathf.PI*t)+.25f*Mathf.Sin(37.699f*t);
+                        float chain=Mathf.Sin(15*crank+.7f*n)*.09f+n*.13f;
+                        wave=.31f*Mathf.Sin(crank)+.17f*Mathf.Sin(2*crank)+.12f*Mathf.Sin(5*crank)
+                            +chain*(1+.55f*Mathf.Cos(crank));
+                        break;
                     case 3: wave = Mathf.Sin(2 * Mathf.PI * 460 * t - 170 * Mathf.Cos(Mathf.PI * t)) * .35f; break;
                     case 4: wave = n * .35f + Mathf.Sin(t * 1450) * Mathf.Sin(t * 91) * .24f; break;
                     case 7: wave = (n-filtered)*(.24f+.55f*Mathf.Pow(Mathf.Abs(n),12)); break;
@@ -369,6 +374,99 @@ namespace FacilityEscape
             boom.Play();
         }
 
+        private Transform doll;
+        private AudioSource call, thud;
+        private readonly AudioClip[] lines = new AudioClip[3];
+        private bool crossed, dropped;
+        private float fall;
+        private int line;
+        private double nextCall;
+
+        private void PrepareScare()
+        {
+            call = new GameObject("Hunter voice").AddComponent<AudioSource>();
+            call.transform.SetParent(transform,false);
+            call.spatialBlend=.55f;
+            call.minDistance=5;
+            call.maxDistance=32;
+            call.volume=.85f;
+            for(int i=0;i<lines.Length;i++) lines[i]=Resources.Load<AudioClip>("Foundry/Call"+i);
+            thud=Source("Porcelain knock",5,.55f,false);
+            thud.pitch=1.6f;
+            thud.volume=.8f;
+            doll=new GameObject("Discarded doll").transform;
+            doll.SetParent(transform,false);
+            doll.gameObject.SetActive(false);
+            void Part(string label,Vector3 p,Vector3 scale,Material mat,float roll=0)
+            {
+                var obj=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                obj.GetComponent<Collider>().enabled=false;
+                obj.name=label;
+                obj.transform.SetParent(doll,false);
+                obj.transform.localPosition=p;
+                obj.transform.localScale=scale;
+                obj.transform.localRotation=Quaternion.Euler(0,0,roll);
+                obj.GetComponent<Renderer>().sharedMaterial=mat;
+            }
+            Part("Smock",Vector3.zero,new Vector3(.38f,.5f,.3f),redPaper);
+            Part("Porcelain",new Vector3(0,.38f,0),Vector3.one*.48f,plaster);
+            Part("Hair",new Vector3(0,.48f,-.04f),new Vector3(.51f,.37f,.47f),strap);
+            for(int s=-1;s<=1;s+=2)
+            {
+                Part("Bun",new Vector3(s*.24f,.53f,0),Vector3.one*.19f,strap);
+                Part("Button",new Vector3(s*.09f,.38f,.22f),Vector3.one*.093f,strap);
+                Part("Glint",new Vector3(s*.09f,.39f,.264f),Vector3.one*.022f,redPaper);
+                Part("Arm",new Vector3(s*.25f,.02f,0),new Vector3(.11f,.39f,.12f),plaster,s*32);
+                Part("Leg",new Vector3(s*.11f,-.32f,0),new Vector3(.14f,.32f,.14f),plaster,s*13);
+                Part("Shoe",new Vector3(s*.14f,-.46f,.03f),new Vector3(.16f,.14f,.21f),strap);
+                Part("Smile",new Vector3(s*.04f,.287f,.219f),new Vector3(.1f,.018f,.023f),strap,s*18);
+            }
+        }
+
+        private void UpdateScare(bool chase,Vector3 p,float distance)
+        {
+            if(!chase)
+            {
+                crossed=dropped=false;
+                doll.gameObject.SetActive(false);
+                line=0;
+                nextCall=MultiEscapeCampaignRules.PursuitHeadStart;
+                if(call.isPlaying) call.Stop();
+                return;
+            }
+            if(Mathf.Abs(p.z-24)<.85f && Mathf.Abs(p.x+16)<.6f) crossed=true;
+            if(crossed && p.x>-13.1f) crossed=false;
+            if(crossed && !dropped && p.x<=-18.9f && Mathf.Abs(p.z-24)<1.55f)
+            {
+                dropped=true;
+                fall=0;
+                doll.gameObject.SetActive(true);
+                call.Stop();
+                nextCall=campaign.State.chaseElapsed+4;
+                thud.pitch=1.6f; thud.Play();
+            }
+            if(doll.gameObject.activeSelf)
+            {
+                float last=fall;
+                fall+=Time.unscaledDeltaTime;
+                if(last<.5f && fall>=.5f) { thud.pitch=.72f; thud.Play(); }
+                float bounce=Mathf.Max(0,fall-.5f);
+                float y=Mathf.Max(.54f,3.24f-10.8f*fall*fall)+.19f*Mathf.Abs(Mathf.Sin(16*bounce))*Mathf.Exp(-6*bounce);
+                float tip=Mathf.SmoothStep(0,1,bounce*3);
+                doll.SetPositionAndRotation(new Vector3(-20.45f,y-.27f*tip,24),
+                    Quaternion.Euler(-85*tip,90,18*Mathf.Cos(fall*10)));
+                if(fall>3) doll.gameObject.SetActive(false);
+            }
+            call.transform.position=campaign.killer.position+Vector3.up*1.5f;
+            if(distance<22 && campaign.State.chaseElapsed>=nextCall && !call.isPlaying)
+            {
+                call.clip=lines[line];
+                call.Play();
+                line=(line+1)%lines.Length;
+                nextCall=campaign.State.chaseElapsed+13;
+            }
+        }
+
         private void LateUpdate()
         {
             if (breath == null) return;
@@ -428,6 +526,9 @@ namespace FacilityEscape
             if (state.swarmHit && !hitPlayed) { impact.volume = .7f; impact.Play(); hitPlayed = true; }
             if (state.chapter == EscapeChapter.Chair) { hitPlayed = false; footDistance = 0; }
             var position = campaign.LocalPlayer.transform.position;
+            if(!doll) PrepareScare();
+            UpdateScare(chase,position,distance);
+            if(call.isPlaying) saw.volume*=.45f;
             float delta = Vector3.Distance(position, previousPosition);
             if ((search || chase) && delta < 1) footDistance += delta;
             previousPosition = position;

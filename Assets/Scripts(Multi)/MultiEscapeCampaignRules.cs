@@ -151,7 +151,7 @@ namespace FacilityEscape
                 double phase = (time - PursuitHeadStart) % 9;
                 double boundary = phase < 4 ? 4 : phase < 5.5 ? 5.5 : phase < 7 ? 7 : 9;
                 double end = Math.Min(to, time + boundary - phase);
-                double speed = phase < 4 ? 2.75 : phase < 5.5 ? 1.2 : phase < 7 ? 4.45 : 2.1;
+                double speed = phase < 4 ? 2.92 : phase < 5.5 ? 1.2 : phase < 7 ? 4.72 : 2.23;
                 if (time < State.distractionUntil)
                 { end = Math.Min(end, State.distractionUntil); speed = .45; }
                 double duration = end - time;

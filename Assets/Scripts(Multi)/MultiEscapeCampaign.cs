@@ -169,10 +169,10 @@ namespace FacilityEscape
             if(joints==null)return;
             float d=State.killerDistance;
             float dt=Mathf.Max(Time.unscaledDeltaTime,.001f);
-            float rate=Mathf.Clamp01((d-previousDistance)/(dt*2.75f));
+            float rate=Mathf.Clamp01((d-previousDistance)/(dt*2.92f));
             previousDistance=d;
             motion=Mathf.Lerp(motion,rate,1-Mathf.Exp(-9*dt));
-            float phase=d*3.85f, swing=Mathf.Sin(phase)*motion;
+            float phase=d*3.54f, swing=Mathf.Sin(phase)*motion;
             float breath=Mathf.Sin((float)State.chaseElapsed*4);
             float rush=Rules.Rushing?1:0;
             float wind=Rules.WindingUp?1:0;
@@ -181,7 +181,7 @@ namespace FacilityEscape
             {
                 joints[n].localRotation=Quaternion.Slerp(joints[n].localRotation,Quaternion.Euler(pitch,yaw,roll),blend);
             }
-            joints[0].localPosition=new Vector3(.025f*swing,.92f+.036f*motion*Mathf.Abs(Mathf.Sin(phase)),0);
+            joints[0].localPosition=new Vector3(.025f*swing,.92f+.022f*motion*(1+Mathf.Cos(2*phase))+.005f*breath,0);
             Turn(0,0,7*swing,2*swing);
             Turn(1,6+7*motion+9*rush-4*wind+breath,-15*swing,3*swing);
             Turn(2,-6-7*motion-6*rush,7*swing,-3*swing);
@@ -189,9 +189,9 @@ namespace FacilityEscape
             {
                 float sign=k==0?1:-1;
                 Turn(3+k,-sign*swing*(30+9*rush)-7*motion,0,0);
-                Turn(5+k,Mathf.Max(0,sign*Mathf.Cos(phase))*(42+12*rush)*motion,0,0);
+                Turn(5+k,Mathf.Pow(Mathf.Max(0,sign*Mathf.Cos(phase+.32f)),2)*(48+13*rush)+5*motion,0,0);
             }
-            Turn(7,27*swing-5*motion,0,-5*motion);
+            Turn(7,26*Mathf.Sin(phase-.21f)*motion-5*motion,0,-5*motion);
             Turn(8,-12*swing-24*wind-18*rush+1.2f*Mathf.Sin(Time.time*42),0,4*motion);
         }
 
@@ -217,7 +217,7 @@ namespace FacilityEscape
                 if(Lower(node.position)) node.position += Vector3.back*6;
             foreach(Transform lamp in bend.parent)
                 if(lamp.name=="PracticalLight" && Lower(lamp.position)) lamp.position += Vector3.back*6;
-            void Block(float x,float y,float z,float w,float h,float d,Material mat,bool solid=true)
+            MeshRenderer Block(float x,float y,float z,float w,float h,float d,Material mat,bool solid=true)
             {
                 var o = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 o.name="Switchback extension";
@@ -226,6 +226,7 @@ namespace FacilityEscape
                 o.transform.localScale=new Vector3(w,h,d);
                 o.GetComponent<BoxCollider>().enabled=solid;
                 if(mat) o.GetComponent<Renderer>().sharedMaterial=mat;
+                return o.GetComponent<MeshRenderer>();
             }
             foreach(float x in new[]{-12f,-20f})
             {
@@ -245,6 +246,14 @@ namespace FacilityEscape
             foreach(float x in new[]{-13.86f,-10.14f})
                 Block(x,1.8f,21.8f,.24f,3.6f,.35f,steel);
             Block(-12,3.46f,21.8f,4,.28f,.55f,steel);
+            var pipe = Instantiate(Resources.Load<GameObject>("Foundry/Culvert"),bend,false);
+            pipe.transform.position = new Vector3(-16,.56f,24);
+            foreach(var part in pipe.GetComponentsInChildren<MeshRenderer>())
+                part.sharedMaterial = part.name.StartsWith("Face") ? concrete :
+                    part.name.StartsWith("Lip") ? paint : steel;
+            // Flat walkway and capsule guides keep the camera inside the curved liner.
+            foreach(int side in new[]{-1,1})
+                Block(-16,.55f,24+side*.71f,4.46f,1.1f,.54f,steel).enabled=false;
             Physics.SyncTransforms();
         }
 
@@ -470,7 +479,7 @@ namespace FacilityEscape
             if (killer.gameObject.activeSelf)
             {
                 killer.position = RoutePosition(State.killerDistance);
-                killer.localScale = Vector3.Scale(killerScale, new Vector3(1, AtVent(killer.position) ? .48f : 1, 1));
+                killer.localScale = Vector3.Scale(killerScale, new Vector3(1, Mathf.Lerp(.48f,1,Mathf.SmoothStep(0,1,(Mathf.Max(Mathf.Abs(killer.position.x+16)-2.32f,Mathf.Abs(killer.position.z-24)-.85f))/.72f)), 1));
                 Vector3 direction = RoutePosition(State.killerDistance + .2f) - killer.position;
                 direction.y=0;
                 if(direction.sqrMagnitude>.001f) killer.rotation=Quaternion.Slerp(killer.rotation,Quaternion.LookRotation(direction),1-Mathf.Exp(-13*Time.unscaledDeltaTime));
