@@ -1,0 +1,48 @@
+CargoRack preview {
+  "task_id": "01a29f2e-dcea-7510-9e2d-1068d59f5d98",
+  "status": "PENDING",
+  "message": "3D generation task created successfully. Task ID: 01a29f2e-dcea-7510-9e2d-1068d59f5d98",
+  "estimated_time": "2-3 minutes"
+}
+LiftTruck preview {
+  "task_id": "01a29f2e-e8ed-7467-a5d8-745c591d2b7d",
+  "status": "PENDING",
+  "message": "3D generation task created successfully. Task ID: 01a29f2e-e8ed-7467-a5d8-745c591d2b7d",
+  "estimated_time": "2-3 minutes"
+}
+TimberFreight preview {
+  "task_id": "01a29f2e-fc42-716a-b468-68e53c233a01",
+  "status": "PENDING",
+  "message": "3D generation task created successfully. Task ID: 01a29f2e-fc42-716a-b468-68e53c233a01",
+  "estimated_time": "2-3 minutes"
+}
+PalletPile preview {
+  "task_id": "01a29f2f-05db-729f-8d34-0a1f38d8b2f5",
+  "status": "PENDING",
+  "message": "3D generation task created successfully. Task ID: 01a29f2f-05db-729f-8d34-0a1f38d8b2f5",
+  "estimated_time": "2-3 minutes"
+}
+LiftTruck paint {
+  "task_id": "01a29f30-3d4e-73b3-85d6-5ae365733b56",
+  "status": "PENDING",
+  "message": "Text-to-3D refine task created successfully. Task ID: 01a29f30-3d4e-73b3-85d6-5ae365733b56",
+  "estimated_time": "2-3 minutes"
+}
+CargoRack paint {
+  "task_id": "01a29f30-976c-736b-b78f-300e9a937461",
+  "status": "PENDING",
+  "message": "Text-to-3D refine task created successfully. Task ID: 01a29f30-976c-736b-b78f-300e9a937461",
+  "estimated_time": "2-3 minutes"
+}
+TimberFreight paint {
+  "task_id": "01a29f30-a85f-713b-b9ab-fc784583d71b",
+  "status": "PENDING",
+  "message": "Text-to-3D refine task created successfully. Task ID: 01a29f30-a85f-713b-b9ab-fc784583d71b",
+  "estimated_time": "2-3 minutes"
+}
+PalletPile paint {
+  "task_id": "01a29f31-f94d-73a8-a390-b99d0ff4f315",
+  "status": "PENDING",
+  "message": "Text-to-3D refine task created successfully. Task ID: 01a29f31-f94d-73a8-a390-b99d0ff4f315",
+  "estimated_time": "2-3 minutes"
+}

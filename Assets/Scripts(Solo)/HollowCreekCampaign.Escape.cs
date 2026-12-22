@@ -195,6 +195,52 @@ namespace HollowCreek
             CoolingPhase.Alarm => crossed ? "격리문으로 달리세요!" : "경보 발생 · 녹색 화살표를 따라 냉각실 탈출",
             _ => "오른쪽으로 꺾어 보관실까지 달리세요"
         };
+        void BuildStorageDust()
+        {
+            var shader = Resources.Load<Shader>("D9/StorageDust");
+            if (!shader) return;
+            var dust = new Material(shader);
+            escape.gameObject.AddComponent<PropMaterialLifetime>().owned = dust;
+            void Layer(string label, float rate, float min, float max, Color tint)
+            {
+                var node = new GameObject(label);
+                node.transform.SetParent(escape, false);
+                node.transform.localPosition = new Vector3(64,2.35f,-148);
+                var ps = node.AddComponent<ParticleSystem>();
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = ps.main;
+                main.loop = main.prewarm = true;
+                main.startSpeed = 0;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(8,12);
+                main.startColor = tint;
+                main.startSize = new ParticleSystem.MinMaxCurve(min,max);
+                main.maxParticles = Mathf.CeilToInt(rate*13);
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.scale = new Vector3(19,3.9f,19);
+                var emission = ps.emission;
+                emission.rateOverTime = rate;
+                var flow = ps.velocityOverLifetime;
+                flow.enabled = true;
+                flow.x = new ParticleSystem.MinMaxCurve(-.065f,.105f);
+                flow.y = new ParticleSystem.MinMaxCurve(-.07f,.015f);
+                flow.z = new ParticleSystem.MinMaxCurve(-.04f,.06f);
+                var fade = ps.colorOverLifetime;
+                fade.enabled = true;
+                var gradient = new Gradient();
+                gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
+                    new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(1,.2f),
+                          new GradientAlphaKey(1,.8f),new GradientAlphaKey(0,1)});
+                fade.color = gradient;
+                var renderer = ps.GetComponent<ParticleSystemRenderer>();
+                renderer.sharedMaterial = dust;
+                renderer.maxParticleSize = 2;
+                ps.Play();
+            }
+            Layer("Suspended silt", 23, 3.2f, 6.4f, new Color(.51f,.49f,.45f,.035f));
+            Layer("Drifting dust", 210, .009f, .038f, new Color(.88f,.82f,.7f,.48f));
+        }
+
         void DressStorage()
         {
             var stock = new System.Collections.Generic.Dictionary<string, GameObject>();
@@ -216,14 +262,69 @@ namespace HollowCreek
                 }
             }
 
+            // Suspended picking aisle markers, load beams and painted forklift lanes.
+            var ochre = new Color(.82f,.52f,.095f);
+            var iron = new Color(.15f,.20f,.22f);
+            var beam = new Color(.69f,.245f,.068f);
+            void Marker(string key, float depth)
+            {
+                foreach (int sign in new[] { -1, 1 })
+                    Box("Hanger", new Vector3(64+sign*1.21f,4,-depth), new Vector3(.045f,.56f,.045f), iron, false);
+                Box("Bay sign", new Vector3(64,3.46f,-depth), new Vector3(3.24f,.68f,.09f), iron, false);
+                var face = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                face.name = key;
+                face.transform.SetParent(escape,false);
+                face.transform.localPosition = new Vector3(64,3.46f,.05f-depth);
+                face.transform.localRotation = Quaternion.Euler(0,180,0);
+                face.transform.localScale = new Vector3(3.2f,.64f,1);
+                face.GetComponent<Collider>().enabled = false;
+                var paint = new Material(Finish(iron));
+                paint.mainTexture = Resources.Load<Texture2D>("D9/" + key);
+                paint.color = Color.white;
+                paint.EnableKeyword("_EMISSION");
+                paint.SetTexture("_EmissionMap",paint.mainTexture);
+                paint.SetColor("_EmissionColor",Color.white*.42f);
+                face.GetComponent<Renderer>().sharedMaterial = paint;
+                face.AddComponent<PropMaterialLifetime>().owned = paint;
+            }
+            Marker("BayInbound",144);
+            Marker("BayDispatch",156);
+            Beacon(new Vector3(64,3.25f,-141),new Color(1,.76f,.45f),7);
+            Beacon(new Vector3(64,3.15f,-153),new Color(.82f,.74f,.6f),6);
+            foreach (int side in new[] {-1,1})
+            {
+                float edge = 64 + side*1.62f;
+                Box("Traffic line",new Vector3(edge,.009f,-144.75f),new Vector3(.09f,.008f,11.5f),ochre,false);
+                Box("Exit line",new Vector3(edge,.009f,-155.38f),new Vector3(.09f,.008f,4.22f),ochre,false);
+                foreach (float depth in new[]{150.55f,153.2f})
+                    Box("Loading boundary",new Vector3(64+side*4.62f,.009f,-depth),new Vector3(6,.008f,.085f),ochre,false);
+                foreach (float height in new[]{.2f,1,2.2f,3.2f})
+                    Box("Load beam",new Vector3(64+side*5,height,-144.48f),new Vector3(5.7f,.13f,.09f),beam,false);
+                foreach (float depth in new[]{144.54f,146.8f})
+                    Box("Rack post",new Vector3(64+side*2.15f,1.9f,-depth),new Vector3(.125f,3.8f,.14f),iron,false);
+                foreach (float depth in new[]{144.54f,150.4f})
+                    Box("Fork guard",new Vector3(64+side*2.15f,.29f,-depth),new Vector3(.32f,.58f,.28f),ochre,true);
+            }
+
             var bins = new[] { "ToolChest", "ArchiveStack", "CanvasBundle", "PartsBin" };
             foreach (int side in new[] { -1, 1 })
             {
                 float X(float distance) => 64 + side * distance;
                 bool left = side < 0;
-                Place(left ? "FilterSkid" : "SwitchRack", X(8.5f), 141, 2, 3.5f, 1.6f, side * 87);
-                Place("DrumCradle", X(6.2f), 142.6f, 2, 1.65f, 2, side * 8);
-                Place(left ? "WireCart" : "PalletWrap", X(3.65f), 143, 1.92f, 2.72f, 1.85f, -side * 6);
+                // Inbound pallet bays face the centre aisle. Keep the cross aisle at 152 free.
+                Place("CargoRack", X(left ? 5.05f : 3.15f), 141.5f, 4.65f, 3.8f, 1.65f, side * 90);
+                if (left)
+                {
+                    Place("LiftTruck", X(2.96f), 141.45f, 3.75f, 2.65f, 1.57f, 84);
+                    Place("PalletPile", X(7.4f), 142.92f, 1.8f, 1.38f, 1.56f, 5);
+                    Place("DrumCradle", X(7.5f), 140.2f, 2, 1.65f, 2, -4);
+                }
+                else
+                {
+                    Place("TimberFreight", X(5.46f), 140, 2.3f, 1.72f, 1.8f, 2);
+                    Place("PalletPile", X(5.48f), 142.38f, 1.94f, 1.62f, 1.7f, -8);
+                    Place("CargoRack", X(8.45f), 141.5f, 4.6f, 3.74f, 1.62f, 90);
+                }
                 for (int row = 0; row < 3; row++)
                 for (int col = 0; col < 4; col++)
                 {
@@ -248,10 +349,10 @@ namespace HollowCreek
                 Place("PalletWrap", X(7.27f), 149.26f, 2.26f, 3.2f, 2.28f, side * 5);
                 Place("SwitchRack", X(9.16f), 148, 2.6f, 3.55f, 1.12f, side * 90);
                 Place("WireCart", X(8.83f), 151.12f, 1.72f, 2.6f, 1.74f, side * 7);
-                Place(left ? "WireCart" : "FilterSkid", X(3.45f), 154.54f, 2, 3, 2, 180 + side * 5);
-                Place("PalletWrap", X(5.94f), 154.63f, 2.57f, 3.46f, 2.36f, 180 - side * 4);
-                Place(left ? "CableDrum" : "DrumCradle", X(8.51f), 154, 2, 1.85f, 2, 174);
-                Place("PumpManifold", X(6.74f), 157, 5, 2.8f, 1.42f, 180);
+                Place("CargoRack", X(5), 154.63f, 5.4f, 3.82f, 1.82f, 180);
+                Place(left ? "PalletPile" : "TimberFreight", X(8.65f), 154.58f, 1.53f, 1.6f, 1.85f, 178);
+                Place("TimberFreight", X(5.45f), 156.79f, 2.56f, 1.65f, 1.78f, 180);
+                Place("TimberFreight", X(5.45f), 156.79f, 2.19f, 1.38f, 1.56f, 175, 1.65f);
                 Place("SpillKit", X(3), 156.83f, 1, 1.3f, 1, side * 72);
             }
         }
@@ -414,6 +515,7 @@ namespace HollowCreek
             Chevron(80,-119.8f,-90,Signal);Chevron(77,-120,-90,Signal);
             BuildCooling();
             DressStorage();
+            BuildStorageDust();
             Target(new Vector3(53.6f,.85f,-124),Interaction.Vent,"환풍구 진입");
         }
 
