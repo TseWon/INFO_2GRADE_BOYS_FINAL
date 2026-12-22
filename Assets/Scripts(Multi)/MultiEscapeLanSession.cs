@@ -94,7 +94,7 @@ namespace FacilityEscape
             ? manager.ConnectedClientsIds.Count == 2 : manager.IsConnectedClient && receivedState);
         public bool CanStartRound => IsHost && Connected;
         public EscapeRole LocalRole { get; private set; } = EscapeRole.HostA;
-        public string Status { get; private set; } = "방을 만들거나 6자리 방 번호를 입력하세요.";
+        public string Status { get; private set; } = "같은 네트워크라면 LAN 방 만들기 · B는 6자리 방 번호로 참가";
 
         public ushort Port => port;
 
@@ -124,13 +124,27 @@ namespace FacilityEscape
         private System.Diagnostics.Process relay;
         private System.Threading.Tasks.Task<string> launch;
         private UnityEngine.Networking.UnityWebRequest lookup;
-        private string hostKey, pendingCode;
+        private string hostKey, pendingCode, invitation;
+        private bool directOnly;
+        public bool CanCopyInvite => IsHost && invitation != null;
+        public void CopyInvite()
+        {
+            if (!CanCopyInvite) return;
+            GUIUtility.systemCopyBuffer=invitation;
+            Status="초대 주소 복사 완료 · B가 방 번호 칸에 주소 전체를 붙여 넣으세요.";
+            Changed?.Invoke();
+        }
         private double launchTime;
 
-        private void LaunchRoom()
+        public void HostTestRoom()
+        {
+            if (!IsBusy && Application.isPlaying) LaunchRoom(true);
+        }
+
+        private void LaunchRoom(bool testRoom = false)
         {
             var dir = System.IO.Path.Combine(Application.streamingAssetsPath, "BoothRelay");
-            var info = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(dir, "node.exe"), "booth.cjs") {
+            var info = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(dir, "node.exe"), testRoom ? "booth.cjs --test-room" : "booth.cjs") {
                 WorkingDirectory = dir, CreateNoWindow = true, UseShellExecute = false,
                 RedirectStandardInput = true, RedirectStandardOutput = true
             };
@@ -141,10 +155,10 @@ namespace FacilityEscape
                 relay = System.Diagnostics.Process.Start(info);
                 launch = relay.StandardOutput.ReadLineAsync();
                 launchTime = Time.realtimeSinceStartupAsDouble;
-                Status = "인터넷 방 생성 중… 최대 2분 정도 걸릴 수 있습니다.";
+                Status = testRoom ? "테스트 방 생성 중 · localhost.run" : "Cloudflare 외부 접속 확인 중… 최대 2분 소요";
                 Changed?.Invoke();
             }
-            catch(Exception e) { Debug.LogWarning(e.Message); Leave("서버 시작 실패 · BoothRelay 폴더를 확인하세요."); }
+            catch(Exception e) { Debug.LogWarning(e.Message); RelayFailed("relay launch failed"); }
         }
 
         private void FindRoom(string code)
@@ -152,7 +166,7 @@ namespace FacilityEscape
             if(code.Contains("#"))
             {
                 var parts = code.Split('#');
-                if(parts.Length==2){ ConnectGuest(parts[0],parts[1]); return; }
+                if(parts.Length==2){ ConnectGuest(parts[0],parts[1],true); return; }
             }
             if(!System.Text.RegularExpressions.Regex.IsMatch(code, @"^[0-9]{6}\z"))
             {
@@ -167,9 +181,14 @@ namespace FacilityEscape
             Changed?.Invoke();
         }
 
-        private void ConnectGuest(string url,string code)
+        private void ConnectGuest(string url,string code,bool pasted=false)
         {
-            if(!System.Text.RegularExpressions.Regex.IsMatch(url, @"^https://[a-z0-9-]{1,63}\.trycloudflare\.com\z") ||
+            url = System.Text.RegularExpressions.Regex.Replace(url,
+                @"^https://(z[0-9]{1,3})--([a-z0-9-]{1,55})\.trycloudflare\.com\z",
+                "https://$2.$1.trycloudflare.com");
+            bool testInvite = pasted && System.Text.RegularExpressions.Regex.IsMatch(url,
+                @"^https://[a-z0-9-]{1,63}(?:\.app)?\.lhr\.life\z");
+            if((!testInvite && !System.Text.RegularExpressions.Regex.IsMatch(url, @"^https://[a-z0-9-]{1,63}(?:\.z[0-9]{1,3})?\.trycloudflare\.com\z")) ||
                 !System.Text.RegularExpressions.Regex.IsMatch(code, @"^[0-9]{6}\z"))
             { Leave("올바른 방 주소와 번호를 확인하세요."); return; }
             try { online = new InternetRoom(false,port,code,new Uri("wss://" + new Uri(url).Host + "/play")); }
@@ -191,16 +210,18 @@ namespace FacilityEscape
                 }
             }
             if(relay == null) return;
-            if(relay.HasExited){ Leave("중계 서버 연결이 종료됐습니다. 방을 다시 만들어 주세요.");return; }
+            if(relay.HasExited && launch == null){ Leave("중계 서버 연결이 종료됐습니다. 방을 다시 만들어 주세요.");return; }
             if(launch == null) return;
-            if(Time.realtimeSinceStartupAsDouble-launchTime > 120){ Leave("방 생성 시간 초과 · 네트워크를 확인하세요.");return; }
+            if(Time.realtimeSinceStartupAsDouble-launchTime > 120){ RelayFailed("relay startup timeout");return; }
             if(!launch.IsCompleted) return;
             var fields = (launch.IsFaulted || launch.IsCanceled ? "" : launch.Result ?? "").Split(' ');
             launch = null;
-            if(fields.Length!=3 || fields[0]!="READY" || !ushort.TryParse(fields[1],out var localPort))
-            { Leave("인터넷 방 생성 실패 · 다시 시도하세요.");return; }
+            if(fields.Length!=4 || (fields[0]!="READY" && fields[0]!="DIRECT") || !ushort.TryParse(fields[1],out var localPort) || localPort==0)
+            { RelayFailed(fields[0]=="ERROR" ? string.Join(" ",fields) : "relay closed before READY");return; }
             try
             {
+                directOnly=fields[0]=="DIRECT";
+                invitation=fields[3]+"#"+fields[2];
                 onlineHostPort = FindLocalPort();
                 online = new InternetRoom(true,onlineHostPort,null,new Uri("ws://127.0.0.1:"+localPort+"/play"),hostKey);
             }
@@ -211,11 +232,12 @@ namespace FacilityEscape
         {
             lookup?.Dispose(); lookup=null;
             online?.Dispose(); online=null;
-            launch=null; hostKey=null;
+            launch=null; hostKey=null; invitation=null; directOnly=false;
             if(relay!=null)
             {
                 try { relay.StandardInput.Close(); }
                 catch(System.IO.IOException) {}
+                catch(InvalidOperationException) {}
                 finally { relay.Dispose(); relay=null; }
             }
         }
@@ -227,8 +249,32 @@ namespace FacilityEscape
         {
             if (IsBusy || !Application.isPlaying) return;
             if (!lanOnly) { LaunchRoom(); return; }
-            RoomCode = UnityEngine.Random.Range(100000, 1000000).ToString();
-            if (OpenDiscovery(true)) Begin(true, "127.0.0.1");
+            HostLan();
+        }
+
+        private void RelayFailed(string reason)
+        {
+            Debug.LogWarning("Internet room unavailable: "+reason);
+            Leave(reason.Contains("OpenSSH") ? "Windows OpenSSH 클라이언트를 확인하세요." :
+                reason.Contains("Test tunnel") ? "테스트 중계 연결 실패 · 다른 PC에서 방을 만들어 보세요." :
+                reason.Contains("429") ? "Cloudflare 방 발급 한도 초과 · 잠시 후 다시 시도하세요." :
+                reason.Contains("Public") ? "외부 중계 주소 확인 실패 · 잠시 후 다시 시도하세요." :
+                "인터넷 방 생성 실패 · 중계 프로그램과 인터넷 연결을 확인하세요.");
+        }
+
+        public void CreateLanRoom() => HostLan();
+
+        private void HostLan()
+        {
+            if (IsBusy || !Application.isPlaying) return;
+            // Public codes range from 100000 to 999999. Reserve a leading zero for LAN.
+            RoomCode = UnityEngine.Random.Range(0,100000).ToString("D6");
+            if (!OpenDiscovery(true)) return;
+            Begin(true, "127.0.0.1");
+            if (!IsHost || !manager.IsListening) return;
+            GUIUtility.systemCopyBuffer = RoomCode;
+            Status = "같은 네트워크 전용 방 " + RoomCode + " · B 참가 대기 중";
+            Changed?.Invoke();
         }
 
         private void ResetRemotePose() => hasRemotePose = false;
@@ -237,7 +283,7 @@ namespace FacilityEscape
         {
             if (IsBusy || !Application.isPlaying) return;
             code = code?.Trim();
-            if (!lanOnly) { FindRoom(code ?? ""); return; }
+            if (!lanOnly && !(code != null && code.Length == 6 && code[0] == '0')) { FindRoom(code ?? ""); return; }
             if (code == null || code.Length != 6 || code.Any(c => c < '0' || c > '9'))
             {
                 Status = "Enter the 6-digit room code.";
@@ -248,7 +294,7 @@ namespace FacilityEscape
             RoomCode = code;
             if (!OpenDiscovery(false)) return;
             connectingSince = Time.realtimeSinceStartupAsDouble;
-            Status = "Searching for room " + code + "...";
+            Status = "같은 네트워크에서 방 검색 중 " + code + "...";
             Changed?.Invoke();
         }
 
@@ -277,7 +323,7 @@ namespace FacilityEscape
             double now = Time.realtimeSinceStartupAsDouble;
             if (manager == null && now - connectingSince > 6)
             {
-                Leave("Room not found. Check the code and Wi-Fi.");
+                Leave("방을 찾지 못했습니다. 같은 네트워크인지와 방 번호를 확인하세요.");
                 return;
             }
             string address;
@@ -385,6 +431,7 @@ namespace FacilityEscape
                     if (hosting && IsHost && manager.IsListening && online != null &&
                         RoomCode != null && RoomCode.Length == 6 && RoomCode == online.Code)
                     {
+                        if (directOnly) { CopyInvite(); return; }
                         GUIUtility.systemCopyBuffer = RoomCode;
                         Status = "방 번호 " + RoomCode + " 복사 완료 · B 참가 대기 중";
                         Changed?.Invoke();

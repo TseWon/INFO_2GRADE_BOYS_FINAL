@@ -37,7 +37,10 @@
                 <ui:Label name="modalBody" class="body" />
                 <ui:VisualElement name="connectionControls" class="connection-controls">
                     <ui:Button name="hostButton" text="방 만들기 / A" class="control" focusable="false" />
-                    <ui:TextField name="addressField" label="방 번호" max-length="128" class="address-field" />
+                    <ui:Button name="testButton" text="외부 테스트 방" tooltip="localhost.run 중계 · 초대 주소로 참가" class="control" focusable="false" />
+                    <ui:Button name="lanButton" text="LAN 방 만들기" class="control" focusable="false" />
+                    <ui:Button name="inviteButton" text="초대 주소 복사" class="control hidden" focusable="false" />
+                    <ui:TextField name="addressField" label="번호 / 주소" max-length="128" class="address-field" />
                     <ui:Button name="joinButton" text="방 참가 / B" class="control" focusable="false" />
                 </ui:VisualElement>
                 <ui:Label name="connectionLabel" class="body connection-status" />

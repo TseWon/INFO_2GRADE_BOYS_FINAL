@@ -71,7 +71,8 @@ namespace FacilityEscape
                 {
                     try
                     {
-                        limit.CancelAfter(Code == null ? 6000 : 4000);
+                        bool testRelay = !Host && serverUri.Host.EndsWith(".lhr.life", StringComparison.OrdinalIgnoreCase);
+                        limit.CancelAfter(testRelay ? (Code == null ? 35000 : 14000) : (Code == null ? 6000 : 4000));
                         var endpoint = await ResolveEndpoint(limit.Token);
                         await ws.ConnectAsync(endpoint, limit.Token);
                         detail = "Room server did not reply.";
@@ -117,25 +118,25 @@ namespace FacilityEscape
                         var cause = ex.GetBaseException();
                         var socket = cause as SocketException;
                         if (limit.IsCancellationRequested)
-                            detail = "Tunnel timed out. Check room number or try a hotspot.";
+                            detail = "중계 연결 시간 초과 · 방 번호와 인터넷 연결을 확인하세요.";
                         else if (socket != null && (socket.SocketErrorCode == SocketError.HostNotFound ||
                                  socket.SocketErrorCode == SocketError.TryAgain || socket.SocketErrorCode == SocketError.NoData))
-                            detail = "DNS lookup failed. Check room number or try another network.";
+                            detail = "중계 주소를 찾지 못했습니다. 잠시 후 같은 방 번호로 다시 참가하세요.";
                         else if (cause is System.Security.Authentication.AuthenticationException)
                             detail = "TLS failed. Check device clock and network.";
                         else
                             detail = "Tunnel failed: " + (socket == null ? cause.GetType().Name : socket.SocketErrorCode.ToString());
                         UnityEngine.Debug.LogWarning("Room relay: " + cause.GetType().Name + " " + cause.Message);
-                        if (Code == null && limit.IsCancellationRequested) { Error = detail; return; }
+                        if (cause is System.Security.Authentication.AuthenticationException) { Error = detail; return; }
                     }
                     finally { active = null; }
                 }
-                if (++failures >= (Code == null ? 2 : 4))
+                if (++failures >= (Code == null ? (Host ? 2 : 3) : 4))
                 {
                     Error = detail;
                     return;
                 }
-                await Task.Delay(350 * failures, token);
+                await Task.Delay((Code == null && !Host ? 1500 : 350) * failures, token);
             }
         }
 
