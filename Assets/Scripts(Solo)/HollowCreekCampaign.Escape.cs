@@ -195,6 +195,67 @@ namespace HollowCreek
             CoolingPhase.Alarm => crossed ? "격리문으로 달리세요!" : "경보 발생 · 녹색 화살표를 따라 냉각실 탈출",
             _ => "오른쪽으로 꺾어 보관실까지 달리세요"
         };
+        void DressStorage()
+        {
+            var stock = new System.Collections.Generic.Dictionary<string, GameObject>();
+            void Place(string key, float x, float depth, float width, float height, float length,
+                       float yaw = 0, float bottom = 0)
+            {
+                if (!stock.TryGetValue(key, out var prefab))
+                    stock[key] = prefab = Resources.Load<GameObject>("D9/Storage/" + key);
+                if (!prefab) return;
+                var item = Instantiate(prefab, escape, false);
+                item.transform.localPosition = new Vector3(x, bottom, -depth);
+                item.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+                item.transform.localScale = new Vector3(width, height, length);
+                if (bottom == 0)
+                {
+                    var block = item.AddComponent<BoxCollider>();
+                    block.center = Vector3.up * .5f;
+                    block.size = new Vector3(.96f, 1, .96f);
+                }
+            }
+
+            var bins = new[] { "ToolChest", "ArchiveStack", "CanvasBundle", "PartsBin" };
+            foreach (int side in new[] { -1, 1 })
+            {
+                float X(float distance) => 64 + side * distance;
+                bool left = side < 0;
+                Place(left ? "FilterSkid" : "SwitchRack", X(8.5f), 141, 2, 3.5f, 1.6f, side * 87);
+                Place("DrumCradle", X(6.2f), 142.6f, 2, 1.65f, 2, side * 8);
+                Place(left ? "WireCart" : "PalletWrap", X(3.65f), 143, 1.92f, 2.72f, 1.85f, -side * 6);
+                for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 4; col++)
+                {
+                    int kind = (col + row + (left ? 0 : 2)) % 4;
+                    float y = row == 0 ? 1.07f : row == 1 ? 2.27f : 3.27f;
+                    Place(bins[kind], X(3.05f + col * 1.3f), 145.52f, 1.18f,
+                          kind == 1 ? .86f : .62f, 1.47f, (col - row) * 2, y);
+                }
+
+                // The searcher's head stays visible between the two stacks.
+                float slot = X(2.1f);
+                foreach (float d in new[] { 148.07f, 149.68f })
+                {
+                    Place("ArchiveStack", slot, d, .57f, .93f, .53f, side * 90, 1.17f);
+                    Place("CanvasBundle", slot, d, .55f, .42f, .49f, side * 90, 2.1f);
+                }
+                Place("ToolChest", slot, 148.89f, 1.02f, .25f, .51f, side * 90, 1.17f);
+                Box("Shelf lip", new Vector3(slot, 2.34f, -148.89f),
+                    new Vector3(.5f, .07f, 1.12f), new Color(.16f,.18f,.17f), false);
+                Place("PartsBin", slot, 148.89f, 1, .2f, .44f, side * 90, 2.38f);
+
+                Place("PalletWrap", X(7.27f), 149.26f, 2.26f, 3.2f, 2.28f, side * 5);
+                Place("SwitchRack", X(9.16f), 148, 2.6f, 3.55f, 1.12f, side * 90);
+                Place("WireCart", X(8.83f), 151.12f, 1.72f, 2.6f, 1.74f, side * 7);
+                Place(left ? "WireCart" : "FilterSkid", X(3.45f), 154.54f, 2, 3, 2, 180 + side * 5);
+                Place("PalletWrap", X(5.94f), 154.63f, 2.57f, 3.46f, 2.36f, 180 - side * 4);
+                Place(left ? "CableDrum" : "DrumCradle", X(8.51f), 154, 2, 1.85f, 2, 174);
+                Place("PumpManifold", X(6.74f), 157, 5, 2.8f, 1.42f, 180);
+                Place("SpillKit", X(3), 156.83f, 1, 1.3f, 1, side * 72);
+            }
+        }
+
         void BuildCooling()
         {
             cooling=CoolingPhase.Approach;
@@ -352,6 +413,7 @@ namespace HollowCreek
             Chevron(79,-112,180,Signal);
             Chevron(80,-119.8f,-90,Signal);Chevron(77,-120,-90,Signal);
             BuildCooling();
+            DressStorage();
             Target(new Vector3(53.6f,.85f,-124),Interaction.Vent,"환풍구 진입");
         }
 

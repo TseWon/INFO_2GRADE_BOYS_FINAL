@@ -4,20 +4,21 @@ using HollowCreek;
 using System.IO;
 using Unity.Collections;
 public static class FilmShelf {
-public static string Main(){var c=Object.FindAnyObjectByType<HollowCreekCampaign>();if(!Application.isPlaying||c==null||c.sceneNumber!=3)return "not in scene";
+public static string Main(){AssetDatabase.ImportAsset("Assets/Festival/Resources/D9/NullShelfBreath.wav",ImportAssetOptions.ForceSynchronousImport);
+var c=Object.FindAnyObjectByType<HollowCreekCampaign>();if(!Application.isPlaying||c==null||c.sceneNumber!=3)return "not in scene";
 var f=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;var type=c.GetType();var o=new Vector3(-140,0,-120);var p=c.player;var cam=p.viewCamera;var m=c.monster;
 EditorApplication.isPaused=false;Time.timeScale=1;
-var hud=Object.FindAnyObjectByType<HollowCreekHud>();hud.GetType().GetField("canClose",f).SetValue(hud,true);hud.Close();
+GameObject.Find("N close rasp").GetComponent<AudioSource>().clip=Resources.Load<AudioClip>("D9/NullShelfBreath");var hud=Object.FindAnyObjectByType<HollowCreekHud>();hud.GetType().GetField("canClose",f).SetValue(hud,true);hud.Close();
 if((Transform)type.GetField("escape",f).GetValue(c))type.GetMethod("Retry",f).Invoke(c,null);else type.GetMethod("StartEscape",f).Invoke(c,new object[]{false});
 foreach(string key in new[]{"falling","burst","sealedRoom","inPumps","finalRun","gatePassed","gateBroken"})type.GetField(key,f).SetValue(c,true);
 type.GetField("gateClock",f).SetValue(c,10f);
 p.Teleport(o+new Vector3(64,.04f,-130),Quaternion.Euler(0,180,0));m.position=o+new Vector3(64,0,-120);
 var trail=(System.Collections.Generic.Queue<Vector3>)type.GetField("trail",f).GetValue(c);trail.Clear();trail.Enqueue(p.transform.position);type.GetField("lastTrail",f).SetValue(c,p.transform.position);
-string folder="artifacts/ShelfFilm/";Directory.CreateDirectory(folder);
+string folder="artifacts/FinalRasp/";Directory.CreateDirectory(folder);
 var config=AudioSettings.GetConfiguration();
 c.StartCoroutine(Capture());return "start "+config.sampleRate+" "+config.speakerMode;
 System.Collections.IEnumerator Capture(){
-int fps=30;var prev=Time.captureDeltaTime;var bg=Application.runInBackground;Application.runInBackground=true;
+var close=GameObject.Find("N close rasp").GetComponent<AudioSource>();int fps=30;var prev=Time.captureDeltaTime;var bg=Application.runInBackground;Application.runInBackground=true;
 var rt=RenderTexture.GetTemporary(1280,720,24);var tex=new Texture2D(1280,720,TextureFormat.RGB24,false);var before=cam.targetTexture;
 var late=p.GetType().GetMethod("LateUpdate",f);var dest=new[]{new Vector3(64,0,-152),new Vector3(59,0,-152),new Vector3(59,0,-149)};
 int leg=0;int wait=0;int count=0;int channels=config.speakerMode==AudioSpeakerMode.Stereo?2:1;
@@ -42,7 +43,7 @@ if(i<95)continue;
 int n=AudioRenderer.GetSampleCountForCaptureFrame()*channels;
 if(n>0){using(var samples=new NativeArray<float>(n,Allocator.Temp)){
 AudioRenderer.Render(samples);var bytes=new byte[n*4];System.Buffer.BlockCopy(samples.ToArray(),0,bytes,0,bytes.Length);outFile.Write(bytes,0,bytes.Length);}}
-if(count%30==0)File.AppendAllText(folder+"log.txt",count+" "+n+" "+(p.transform.position-o)+" "+(m.position-o)+" "+c.InspectionWeight+" "+c.Rules.stage+"\n");
+if(count%30==0)File.AppendAllText(folder+"log.txt",count+" "+n+" "+(p.transform.position-o)+" "+(m.position-o)+" "+c.InspectionWeight+" "+close.timeSamples+" "+close.volume+" "+c.Rules.stage+"\n");
 var old=RenderTexture.active;cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;tex.ReadPixels(new Rect(0,0,1280,720),0,0,false);RenderTexture.active=old;cam.targetTexture=before;
 File.WriteAllBytes(folder+count.ToString("D4")+".jpg",tex.EncodeToJPG(93));count++;}}
 }finally{if(rendering)AudioRenderer.Stop();Time.captureDeltaTime=prev;Application.runInBackground=bg;p.enabled=true;cam.targetTexture=before;RenderTexture.ReleaseTemporary(rt);Object.Destroy(tex);File.AppendAllText(folder+"log.txt","end "+count+"\n");}

@@ -1,0 +1,2 @@
+using UnityEngine;using UnityEditor;using System.IO;using HollowCreek;
+public static class StartStorage{public static string Main(){if(EditorUtility.scriptCompilationFailed)return "compile failed";if(Application.isPlaying)return "playing";UnityEditor.SceneManagement.EditorSceneManager.playModeStartScene=AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scene/SoloScene4.unity");EditorApplication.isPlaying=true;return "started";}}

@@ -17,12 +17,14 @@ namespace HollowCreek
         AudioSource heavyStep, closeBreath;
         Vector3 lastHunter;
         float stride;
+        bool wasSearching;
         void HunterSound(bool chasing)
         {
             if(!heavyStep)return;
             var hunter=campaign.monster;
             if(!hunter || !chasing || !hunter.gameObject.activeInHierarchy){
                 if(closeBreath.isPlaying)closeBreath.Stop();
+                wasSearching=false;
                 closeBreath.volume=0;stride=0;lastHunter=Vector3.zero;return;
             }
             float focus=campaign.InspectionWeight;
@@ -34,8 +36,9 @@ namespace HollowCreek
             closeBreath.transform.position=pos+hunter.right*(.72f+.4f*focus)+Vector3.up*(2.15f-.34f*focus);
             closeBreath.volume=Mathf.MoveTowards(closeBreath.volume,
                 campaign.SearchingShelf?.24f+.32f*near+.36f*focus:0,Time.deltaTime*1.3f);
-            closeBreath.pitch=.95f-.16f*focus;
-            if(campaign.SearchingShelf && !closeBreath.isPlaying)closeBreath.Play();
+            // Keep the swallow aligned with the inspection, even across a pause.
+            if(campaign.SearchingShelf && !wasSearching)closeBreath.Play();
+            wasSearching=campaign.SearchingShelf;
             if(closeBreath.volume==0 && closeBreath.isPlaying)closeBreath.Stop();
             float travel=Vector3.Distance(pos,lastHunter);lastHunter=pos;
             if(travel>2){stride=0;return;}
@@ -69,8 +72,12 @@ namespace HollowCreek
             threat = Make("N breathing", 3, 3, true);
             if(campaign.sceneNumber==3){
                 heavyStep=Make("N heavy footfall",13,.49f,false);
-                closeBreath=Make("N close rasp",14,3.2f,false);
-                closeBreath.loop=true;
+                var breathObject=new GameObject("N close rasp");
+                breathObject.transform.SetParent(transform,false);
+                closeBreath=breathObject.AddComponent<AudioSource>();
+                closeBreath.playOnAwake=false;
+                closeBreath.volume=0;
+                closeBreath.clip=Resources.Load<AudioClip>("D9/NullShelfBreath");
                 foreach(var sound in new[]{heavyStep,closeBreath}){
                     sound.spatialBlend=1;sound.minDistance=3.3f;sound.maxDistance=20;
                     sound.dopplerLevel=0;sound.rolloffMode=AudioRolloffMode.Linear;
@@ -97,12 +104,6 @@ namespace HollowCreek
                     case 13:
                         wave=(.65f*Mathf.Sin(2*Mathf.PI*(83*t-54*t*t))+filtered*2.3f)*Mathf.Exp(-t*11)
                             +(.24f*noise+.45f*Mathf.Sin(t*765))*Mathf.Exp(-Mathf.Abs(t-.082f)*37);
-                        break;
-                    case 14:
-                        float cycle=t*2*Mathf.PI/3.2f;
-                        float air=Mathf.Sin(cycle);
-                        wave=(filtered*2.7f+noise*.043f+.17f*Mathf.Sin(2*Mathf.PI*66*t+3*Mathf.Sin(11*t)))*
-                            (.1f+Mathf.Abs(air)*(air>0?.7f:1.07f));
                         break;
                     case 12:
                         wave=(noise*.72f*Mathf.Exp(-t*12)+filtered*2.6f+.63f*Mathf.Sin(260*t+14*Mathf.Sin(12*t)))*Mathf.Exp(-t*3.7f);
@@ -154,7 +155,8 @@ namespace HollowCreek
             bool chasing = campaign.Rules.stage == Stage.Chase || campaign.Rules.stage == Stage.Vent;
             alarm.volume = Mathf.MoveTowards(alarm.volume, chasing ? (campaign.Rules.stage==Stage.Vent ? .09f : .22f) : 0, Time.deltaTime*.55f);
             HunterSound(chasing);
-            threat.volume = chasing ? Mathf.Lerp(.38f, .025f, Mathf.Clamp01(campaign.PursuerDistance / 28)) : 0;
+            float baseBreath=chasing ? Mathf.Lerp(.38f, .025f, Mathf.Clamp01(campaign.PursuerDistance / 28)) : 0;
+            threat.volume=baseBreath*(closeBreath?1f-closeBreath.volume:1f);
             if (campaign.monster != null) threat.transform.position = campaign.monster.position + Vector3.up;
             threat.spatialBlend = 1; threat.minDistance = 2; threat.maxDistance = 35;
             musicBox.volume = campaign.sceneNumber==1?.12f:chasing ? .018f : .05f;
