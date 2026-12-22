@@ -75,7 +75,7 @@ namespace FacilityEscape
         {
             UnityEngine.Cursor.lockState = CursorLockMode.None;
             UnityEngine.Cursor.visible = true;
-            SelectRole(EscapeRole.Blindfolded);
+            SelectRole(EscapeRole.HostA);
             Refresh();
         }
 
@@ -112,7 +112,7 @@ namespace FacilityEscape
             if (Input.GetKeyDown(KeyCode.Escape)) SetMouseCaptured(false);
             else if (!MouseCaptured && CanLook() && Input.GetMouseButtonDown(0) && !PointerBlocked())
                 SetMouseCaptured(true);
-            if (Input.GetKeyDown(KeyCode.Tab)) SwitchRole();
+            if (Input.GetKeyDown(KeyCode.Tab) && game.Campaign?.State.chapter != EscapeChapter.SafeRoom) SwitchRole();
             bool typing = addressField != null && addressField.Contains(root.focusController.focusedElement as VisualElement);
             if (!typing && (Input.GetKeyDown(KeyCode.R) ||
                 (Input.GetKeyDown(KeyCode.Space) && game.Rules != null &&
@@ -165,7 +165,7 @@ namespace FacilityEscape
         {
             if (!Application.isPlaying || (lan != null && !lan.CanStartRound)) return;
             noticeUntil = 0;
-            SelectRole(EscapeRole.Blindfolded);
+            SelectRole(EscapeRole.HostA);
             playerA.ResetView(); playerB.ResetView();
             game.StartRound();
             if (game.Rules != null && game.Rules.IsRunning) SetMouseCaptured(true);
@@ -180,14 +180,14 @@ namespace FacilityEscape
         }
         public void SwitchRole()
         {
-            if (lan == null) SelectRole(ActiveRole == EscapeRole.Blindfolded ? EscapeRole.Observer : EscapeRole.Blindfolded);
+            if (lan == null) SelectRole(ActiveRole == EscapeRole.HostA ? EscapeRole.ParticipantB : EscapeRole.HostA);
         }
         public void SelectRole(EscapeRole role)
         {
             if (lan != null) role = lan.LocalRole;
             ActiveRole = role;
-            SetActivePlayer(playerA, role == EscapeRole.Blindfolded);
-            SetActivePlayer(playerB, role == EscapeRole.Observer);
+            SetActivePlayer(playerA, role == EscapeRole.HostA);
+            SetActivePlayer(playerB, role == EscapeRole.ParticipantB);
             playerA.SuppressMouseForTwoFrames(); playerB.SuppressMouseForTwoFrames();
             Refresh();
         }
@@ -221,10 +221,10 @@ namespace FacilityEscape
         {
             if (root == null || game == null || game.Rules == null) return;
             var rules = game.Rules;
-            bool observer = ActiveRole == EscapeRole.Observer;
+            bool observer = ActiveRole == EscapeRole.ParticipantB;
             roleLabel.text = rules.Stage == EscapeStage.Escaped
                 ? (observer ? "B" : "A") + " / FREE / COLOR"
-                : observer ? "B / 매뉴얼 / 양방향 음성" : "A / 흑백 제어판 / 양방향 음성";
+                : observer ? "B / 왼쪽 제어판" : "A / 오른쪽 종이 매뉴얼";
             timerLabel.text = Mathf.CeilToInt((float)rules.RemainingSeconds).ToString("00") + "s";
             timerLabel.EnableInClassList("hidden", rules.Stage == EscapeStage.Escaped);
             heartsA.text = "A  [ " + Hearts(rules.HeartsA) + " ]  " + rules.HeartsA + " HP";
@@ -235,17 +235,17 @@ namespace FacilityEscape
             {
                 case EscapeStage.Ready:
                     if (MouseCaptured) SetMouseCaptured(false);
-                    statusLabel.text = "WAITING / TWO LOCKS / 60 SECONDS";
+                    statusLabel.text = "WAITING / TWO LOCKS";
                     modalTitle.text = "RELEASE THE RESTRAINTS";
-                    modalBody.text = "A operates the controls in grayscale. B reads the wall instructions. Answers change every round.\n\nMove the mouse to look. Aim at a control and left-click. Esc releases the cursor; click the room to resume. Tab switches roles.";
+                    modalBody.text = "A reads the printed manual. B describes and operates the controls.\n\nMove the mouse to look. Aim at a control and left-click. Esc releases the cursor; click the room to resume. Tab switches roles.";
                     startButton.text = "SPACE / START";
                     break;
                 case EscapeStage.ColorLock:
                     statusLabel.text = rules.ColorLockoutSeconds > 0 ? $"PANEL LOCKED / {rules.ColorLockoutSeconds:0.0}s"
-                        : observer ? "READ THE WALL / DESCRIBE BUTTON POSITIONS TO A" : $"LOCK 01 / COLOR SEQUENCE / {rules.ColorProgress} OF {rules.ColorCount}";
+                        : observer ? "색상 버튼을 설명하고 순서대로 누르세요" : $"LOCK 01 / COLOR SEQUENCE / {rules.ColorProgress} OF {rules.ColorCount}";
                     break;
                 case EscapeStage.SymbolLock:
-                    statusLabel.text = observer ? "READ THE SYMBOL ORDER / A MUST PULL THE LEVER" : "LOCK 02 / SET THREE DIALS, THEN PULL THE LEVER";
+                    statusLabel.text = observer ? "다이얼을 맞춘 뒤 레버를 당기세요" : "종이 매뉴얼로 다이얼 순서를 알려 주세요";
                     break;
                 case EscapeStage.Escaped:
                     statusLabel.text = "구속 해제 / 양방향 음성";
@@ -255,7 +255,7 @@ namespace FacilityEscape
                     if (MouseCaptured) SetMouseCaptured(false);
                     statusLabel.text = "TEAM FAILED / CONTROLS DISABLED";
                     modalTitle.text = "TIME RAN OUT";
-                    modalBody.text = "The team did not release both locks in time.\nUse the wall instructions and communicate the button positions.";
+                    modalBody.text = "The team did not release both locks in time.\nUse the printed manual.";
                     startButton.text = "SPACE / TRY AGAIN";
                     break;
             }
@@ -276,7 +276,7 @@ namespace FacilityEscape
                 if (rules.Stage == EscapeStage.Ready)
                 {
                     modalTitle.text = "TWO-PLAYER LAN";
-                    modalBody.text = "Host as A, join as B with A's 6-digit room code.\nA reads the panel codes. B uses the manual to guide A. Both players can talk.\nVoice starts when both players connect.";
+                    modalBody.text = "Host as A, join as B with A's 6-digit room code.\nB describes the panel and operates it. A reads the printed manual. Both players can talk.\nVoice starts when both players connect.";
                     statusLabel.text = lan.Connected ? "TWO PLAYERS CONNECTED / READY" : "WAITING FOR TWO PLAYERS";
                     if (MouseCaptured) SetMouseCaptured(false);
                 }

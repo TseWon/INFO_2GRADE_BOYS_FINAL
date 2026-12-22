@@ -9,8 +9,8 @@ namespace FacilityEscape
     {
         public EscapeChapter chapter;
         public double roomTime;
-        public string digits = "";
-        public int mistakes;
+        public string inputA = "", inputB = "";
+        public int mistakesA, mistakesB, openedCases, solvedLocks;
         public double elapsed, chaseElapsed, holdAUntil, holdBUntil, braceUntil, gateProgress;
         public int heartsA = 3, heartsB = 3, evidence, lifted, exited, braceRole = -1;
         public int[] code = { 4, 7, 2 }, entry = { 0, 0, 0 };
@@ -83,22 +83,56 @@ namespace FacilityEscape
                 if (State.chaseElapsed >= ChaseDuration) Fail("출구가 봉쇄되었습니다. 두 사람이 함께 탈출해야 합니다.");
             }
         }
+        // Row 2 from column 1 and column 3 from row 1 share the same 1.
+        public const string Grid = "8572" + "1316" + "6248" + "3795";
+        public const string Horizontal = "1316", Vertical = "7149";
+        public static readonly string[] ButtonLabels = { "파랑", "노랑", "빨강", "초록", "하양" };
+
+        private bool EnterRoomCode(int bit, int action)
+        {
+            bool a = bit == 1;
+            bool note = (State.openedCases & bit) != 0;
+            if ((State.solvedLocks & bit) != 0 || (note && State.openedCases != 3)) return false;
+            string input = a ? State.inputA : State.inputB;
+            // Separate the case and exit commands so delayed key presses cannot cross stages.
+            int first = note ? 40 : 30;
+            if (action == 22)
+            {
+                if (input.Length == 0) return false;
+                input = input.Substring(0, input.Length - 1);
+            }
+            else
+            {
+                int key = action - first;
+                if (key < 0 || key > 9 || (!note && !a && (key < 1 || key > 5))) return false;
+                input += (char)('0' + key);
+                string answer = note ? (a ? Horizontal : Vertical) : (a ? "1664" : "43152");
+                if (input.Length == answer.Length)
+                {
+                    if (input != answer)
+                    {
+                        if (a) State.mistakesA++; else State.mistakesB++;
+                    }
+                    else if (!note) State.openedCases |= bit;
+                    else
+                    {
+                        State.solvedLocks |= bit;
+                        if (State.solvedLocks == 3) State.chapter = EscapeChapter.Won;
+                    }
+                    input = "";
+                }
+            }
+            if (a) State.inputA = input; else State.inputB = input;
+            return true;
+        }
+
         public bool Act(EscapeRole role, int action)
         {
-            if (role != EscapeRole.Blindfolded && role != EscapeRole.Observer) return false;
+            if (role != EscapeRole.HostA && role != EscapeRole.ParticipantB) return false;
             int bit = 1 << (int)role;
             if (State.chapter == EscapeChapter.SafeRoom)
             {
-                if (role != EscapeRole.Blindfolded) return false;
-                if (action == 22) { State.digits = ""; return true; }
-                if (action < 30 || action > 39) return false;
-                State.digits += (action - 30).ToString();
-                if (State.digits.Length == 4)
-                {
-                    if (State.digits == "6582") State.chapter = EscapeChapter.Won;
-                    else { State.mistakes++; State.digits = ""; }
-                }
-                return true;
+                return EnterRoomCode(bit, action);
             }
             if (State.chapter == EscapeChapter.Search)
             {
@@ -111,9 +145,9 @@ namespace FacilityEscape
             }
             else if (State.chapter == EscapeChapter.Chase)
             {
-                if (action == 13 && role == EscapeRole.Blindfolded && (State.powerRelays & 1) == 0)
+                if (action == 13 && role == EscapeRole.HostA && (State.powerRelays & 1) == 0)
                 { State.powerRelays |= 1; return true; }
-                if (action == 14 && role == EscapeRole.Observer && (State.powerRelays & 2) == 0)
+                if (action == 14 && role == EscapeRole.ParticipantB && (State.powerRelays & 2) == 0)
                 { State.powerRelays |= 2; return true; }
                 if ((action == 15 || action == 16) && !Distracted)
                 {
@@ -125,18 +159,18 @@ namespace FacilityEscape
                 }
                 if (State.gateOpen && (action == 7 || action == 8)) return false;
                 if (State.powerRelays != 3 && (action == 7 || action == 8)) return false;
-                if (action == 7 && role == EscapeRole.Blindfolded) { State.holdAUntil = State.chaseElapsed + .5; return true; }
-                if (action == 8 && role == EscapeRole.Observer) { State.holdBUntil = State.chaseElapsed + .5; return true; }
+                if (action == 7 && role == EscapeRole.HostA) { State.holdAUntil = State.chaseElapsed + .5; return true; }
+                if (action == 8 && role == EscapeRole.ParticipantB) { State.holdBUntil = State.chaseElapsed + .5; return true; }
                 if (action == 9 && State.gateOpen && State.lifted == 0)
                 { State.braceRole = (int)role; State.braceUntil = State.chaseElapsed + .5; return true; }
                 if (action == 10 && State.gateOpen && (State.lifted & bit) == 0 &&
                     (State.ropeDown || (State.braceUntil > State.chaseElapsed && State.braceRole >= 0 && State.braceRole != (int)role)))
                 {
                     State.lifted |= bit;
-                    if (role == EscapeRole.Blindfolded) State.liftAtA = State.chaseElapsed; else State.liftAtB = State.chaseElapsed;
+                    if (role == EscapeRole.HostA) State.liftAtA = State.chaseElapsed; else State.liftAtB = State.chaseElapsed;
                     return true;
                 }
-                if ((State.lifted & bit) != 0 && State.chaseElapsed - (role == EscapeRole.Blindfolded ? State.liftAtA : State.liftAtB) < 1.4) return false;
+                if ((State.lifted & bit) != 0 && State.chaseElapsed - (role == EscapeRole.HostA ? State.liftAtA : State.liftAtB) < 1.4) return false;
                 if (action == 11 && (State.lifted & bit) != 0) { State.ropeDown = true; return true; }
                 if (action == 12 && State.lifted == 3)
                 { State.exited |= bit; if (State.exited == 3) State.chapter = EscapeChapter.SafeRoom; return true; }

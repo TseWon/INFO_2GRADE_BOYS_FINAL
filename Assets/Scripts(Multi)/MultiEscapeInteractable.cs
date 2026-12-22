@@ -16,6 +16,12 @@ namespace FacilityEscape
         public void Interact(MultiEscapePlayer player)
         {
             if (!isActiveAndEnabled || game == null || !game.IsOperator(player)) return;
+            if (!game.HasAuthority)
+            {
+                if (player.LocalInput && game.Rules.IsRunning)
+                    game.Lan.SendChairInput(control, (int)color, dialIndex);
+                return;
+            }
             switch (control)
             {
                 case EscapeControl.ColorButton: game.PressColor(player, color); break;

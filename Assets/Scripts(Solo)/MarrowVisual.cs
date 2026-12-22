@@ -8,6 +8,8 @@ namespace HollowCreek
     {
         readonly List<(Transform source, Transform target, Quaternion offset)> joints = new();
         Material surface;
+        public HollowCreekCampaign pursuit;
+        Transform chest,neck,head;
         Transform sourceRoot, targetRoot;
         Vector3 restRoot, restTarget;
 
@@ -32,6 +34,9 @@ namespace HollowCreek
             foreach (var target in instance.GetComponentsInChildren<Transform>(true))
             {
                 if (!bones.TryGetValue(target.name, out var source)) continue;
+                if(target.name=="Chest")chest=target;
+                if(target.name=="Neck")neck=target;
+                if(target.name=="Head")head=target;
                 if (target.name == "Root")
                 {
                     sourceRoot = source;
@@ -71,6 +76,13 @@ namespace HollowCreek
                 sourceRoot.parent.TransformVector(sourceRoot.localPosition - restRoot));
             foreach (var joint in joints)
                 joint.target.rotation = joint.source.rotation * joint.offset;
+            float weight=pursuit?pursuit.InspectionWeight:0;
+            if(weight<=0)return;
+            var axis=Vector3.Cross(Vector3.up,pursuit.monster.right);
+            if(chest)chest.rotation=Quaternion.AngleAxis(weight*22,axis)*chest.rotation;
+            if(neck)neck.rotation=Quaternion.AngleAxis(weight*8,axis)*neck.rotation;
+            if(head)head.rotation=Quaternion.AngleAxis(weight*13*Mathf.Sin(Time.time*2.35f),Vector3.up)*
+                Quaternion.AngleAxis(-weight*12,axis)*head.rotation;
         }
 
         void OnDestroy()

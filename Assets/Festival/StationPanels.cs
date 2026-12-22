@@ -34,8 +34,38 @@ namespace HollowCreek
             yield return new WaitForSeconds(.25f);
         }
         public static Vector3 ButtonPosition => new Vector3(-1.64f,1.5f,-20.55f);
-        public static BoxCollider Cabin(){
-            var model=ReviewedProps.Create("Cabin",null);
+        // Assemble both chapters at the boarding coordinates, then move the whole car.
+        public static Transform CreateCar(float height,out BoxCollider barrier,out TextMesh indicator,
+            out Transform left,out Transform right,out float travel)
+        {
+            var car=new GameObject("Station elevator").transform;
+            barrier=Cabin(car);
+            indicator=Lift(car,height);
+            left=right=null;
+            travel=1.21f;
+            var doors=ReviewedProps.Create("Door",car);
+            if(!doors)return car;
+            doors.transform.SetPositionAndRotation(new Vector3(0,1.54f,-19.07f),Quaternion.Euler(0,180,0));
+            var parts=doors.GetComponentsInChildren<MeshRenderer>();
+            if(parts.Length==0)return car;
+            Bounds FrameBounds(){
+                var bounds=parts[0].bounds;
+                foreach(var part in parts)bounds.Encapsulate(part.bounds);
+                return bounds;
+            }
+            doors.transform.localScale*=height/Mathf.Max(.001f,FrameBounds().size.y);
+            var frame=FrameBounds();
+            doors.transform.position+=new Vector3(-frame.center.x,.1f-frame.min.y,0);
+            travel=Mathf.Min(frame.extents.x+.04f,1.74f);
+            foreach(var panel in parts){
+                if(panel.name=="Frame")continue;
+                if(panel.bounds.center.x<0)left=panel.transform;
+                else right=panel.transform;
+            }
+            return car;
+        }
+        static BoxCollider Cabin(Transform car){
+            var model=ReviewedProps.Create("Cabin",car);
             if(model){
                 // Preserve the FBX axis conversion. Local Y is depth, Z is height.
                 var r=model.GetComponentInChildren<Renderer>();
@@ -45,32 +75,34 @@ namespace HollowCreek
                 model.transform.position+=new Vector3(-box.center.x,.04f-box.min.y,-19.16f-box.max.z);
             }
             var light=new GameObject("Cab light").AddComponent<Light>();
+            light.transform.SetParent(car,false);
             light.transform.position=new Vector3(0,3,-21);
             light.range=4;light.intensity=1.2f;light.color=new Color(1,.84f,.69f);
             BoxCollider Block(Vector3 p,Vector3 size){
                 var c=new GameObject("Cab boundary").AddComponent<BoxCollider>();
-                c.transform.position=p;c.size=size;return c;
+                c.transform.SetParent(car,false);c.transform.position=p;c.size=size;return c;
             }
             foreach(int side in new[]{-1,1}){
                 Block(new Vector3(side*1.8f,2,-22.37f),new Vector3(.2f,4,6.78f));
-                var trim=Piece(null,PrimitiveType.Cube,new Vector3(side*3.14f,2.15f,-18.45f),new Vector3(3.04f,4.42f,.37f),steel,true);
+                var trim=Piece(car,PrimitiveType.Cube,new Vector3(side*3.14f,2.15f,-18.45f),new Vector3(3.04f,4.42f,.37f),steel,true);
                 trim.GetComponent<BoxCollider>().enabled=true;
             }
             Block(new Vector3(0,2,-25.52f),new Vector3(4,4,.2f));
             Block(new Vector3(0,.025f,-22.37f),new Vector3(3.6f,.15f,6.78f));
-            Piece(null,PrimitiveType.Cube,new Vector3(0,4,-18.45f),new Vector3(3.24f,.7f,.37f),steel,true);
+            Piece(car,PrimitiveType.Cube,new Vector3(0,4,-18.45f),new Vector3(3.24f,.7f,.37f),steel,true);
             foreach(int side in new[]{-1,1})
-                Piece(null,PrimitiveType.Cube,new Vector3(side*3.02f,2.13f,-19.48f),new Vector3(2.64f,4.26f,.22f),steel,true);
+                Piece(car,PrimitiveType.Cube,new Vector3(side*3.02f,2.13f,-19.48f),new Vector3(2.64f,4.26f,.22f),steel,true);
             foreach(int side in new[]{-1,1}){
-                var cover=Piece(null,PrimitiveType.Cube,new Vector3(side*4.46f,2.12f,-22.1f),new Vector3(.4f,4.36f,7.4f),steel,true);
+                var cover=Piece(car,PrimitiveType.Cube,new Vector3(side*4.46f,2.12f,-22.1f),new Vector3(.4f,4.36f,7.4f),steel,true);
                 cover.GetComponent<Collider>().enabled=true;
             }
             return Block(new Vector3(0,2,-19.05f),new Vector3(3.6f,4,.32f));
         }
-        public static TextMesh Lift(float height, float halfWidth){
+        static TextMesh Lift(Transform car,float height){
             var panel=new GameObject("Lift controls").transform;
             float scale=height/3.1f;
 
+            panel.SetParent(car,false);
             panel.localScale=Vector3.one*scale;
             panel.SetPositionAndRotation(ButtonPosition,Quaternion.Euler(0,-90,0));
             Piece(panel,PrimitiveType.Cube,Vector3.zero,new Vector3(.25f,.89f,.06f),steel,true);

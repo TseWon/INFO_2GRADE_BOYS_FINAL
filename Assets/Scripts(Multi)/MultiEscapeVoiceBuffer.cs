@@ -25,8 +25,8 @@ namespace FacilityEscape
         public int TargetMilliseconds { get { lock (gate) return targetFrames * 20; } }
 
         public static bool CanHear(EscapeRole listener, EscapeRole speaker, EscapeStage stage = EscapeStage.Ready) =>
-            (listener == EscapeRole.Blindfolded && speaker == EscapeRole.Observer) ||
-            (listener == EscapeRole.Observer && speaker == EscapeRole.Blindfolded);
+            (listener == EscapeRole.HostA && speaker == EscapeRole.ParticipantB) ||
+            (listener == EscapeRole.ParticipantB && speaker == EscapeRole.HostA);
 
         public void Clear()
         {

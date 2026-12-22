@@ -62,7 +62,7 @@ namespace FacilityEscape
             lan = FindAnyObjectByType<MultiEscapeLanSession>(); game = FindAnyObjectByType<MultiEscapeGame>();
             ui = FindAnyObjectByType<MultiEscapeLocalSession>();
             var players = FindObjectsByType<MultiEscapePlayer>();
-            a = players.Single(p => p.Role == EscapeRole.Blindfolded); b = players.Single(p => p.Role == EscapeRole.Observer);
+            a = players.Single(p => p.Role == EscapeRole.HostA); b = players.Single(p => p.Role == EscapeRole.ParticipantB);
         }
         void LateUpdate()
         {
@@ -87,7 +87,7 @@ namespace FacilityEscape
                     if (command.id > lastCommand)
                     {
                         lastCommand = command.id;
-                        var local = lan.LocalRole == EscapeRole.Blindfolded ? a : b;
+                        var local = lan.LocalRole == EscapeRole.HostA ? a : b;
                         if (command.action == "look") local.Look(command.look);
                         if (command.action == "move" && game.Rules.Stage == EscapeStage.Escaped)
                         {
@@ -129,9 +129,9 @@ namespace FacilityEscape
                     voiceReceived = lan.Voice.ReceivedPackets, voiceSent = lan.Voice.SentPackets,
                     voiceMuted = lan.Voice.Muted, voiceRecording = lan.Voice.IsRecording,
                     voiceStatus = lan.Voice.Status,
-                    blindfoldVisible = a.transform.Find("Avatar_ReplaceVisuals/Head_LookPivot/Blindfold").gameObject.activeSelf,
-                    earDefendersVisible = b.transform.Find("Avatar_ReplaceVisuals/Head_LookPivot/EarDefenders").gameObject.activeSelf,
-                    grayscale = a.ViewCamera.GetComponent<MultiGrayscaleCamera>().enabled,
+                    blindfoldVisible = b.transform.Find("Avatar_ReplaceVisuals/Head_LookPivot/Blindfold").gameObject.activeSelf,
+                    earDefendersVisible = a.transform.Find("Avatar_ReplaceVisuals/Head_LookPivot/EarDefenders").gameObject.activeSelf,
+                    grayscale = a.ViewCamera.GetComponent<MultiGrayscaleCamera>()?.enabled == true,
                     voiceSpeakerPlaying = voiceSpeaker != null && voiceSpeaker.isPlaying,
                     voiceOutputPeak = peak, canSendVoice = lan.CanSendVoice, canReceiveVoice = lan.CanReceiveVoice,
                     clue = FindAnyObjectByType<MultiEscapeClueBoard>().GetComponent<TextMesh>().text

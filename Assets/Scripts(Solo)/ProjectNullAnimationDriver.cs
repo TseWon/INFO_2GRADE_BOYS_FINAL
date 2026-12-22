@@ -68,6 +68,8 @@ namespace HollowCreek
             }
         }
 
+        public void SetPursuit(HollowCreekCampaign owner) => campaign=owner;
+
         void OnEnable()
         {
             lastPosition = transform.position;
@@ -90,7 +92,7 @@ namespace HollowCreek
             animator.SetBool(IsVent, vent);
 
             float distance = campaign != null ? campaign.PursuerDistance : float.MaxValue;
-            if (attackArmed && distance <= attackDistance)
+            if (attackArmed && distance <= attackDistance && !campaign.SearchingShelf)
             {
                 attackArmed = false;
                 animator.SetTrigger(Attack);

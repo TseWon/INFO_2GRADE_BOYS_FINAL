@@ -27233,6 +27233,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HollowCreek.HollowCreekCampaign
   sceneNumber: 3
+  pipeSplash: {fileID: 2586947100091486788, guid: bf97aaa7a02fd834782d32dcc497cbef, type: 3}
+  pipeBurst: {fileID: 8294947810415399850, guid: 7a16f43b4abbc0846a15aa17f7ba39bd, type: 3}
+  pipeWater: {fileID: 5551718882146614446, guid: ca5678a67971360408484fc2051d9d2e, type: 3}
   player: {fileID: 342762757}
   hud: {fileID: 1966332850}
   openingCinematic: {fileID: 0}

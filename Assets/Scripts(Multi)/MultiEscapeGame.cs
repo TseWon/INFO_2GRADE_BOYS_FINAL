@@ -19,13 +19,13 @@ namespace FacilityEscape
         [SerializeField, Min(0.1f)] private float damageInterval = 20;
         [SerializeField, Min(0.1f)] private float wrongColorLockSeconds = 3;
         [Tooltip("매 라운드 색상 순서와 기호 정답을 새로 생성합니다. 끄면 아래 고정 정답을 사용합니다.")]
-        [SerializeField] private bool randomizeAnswers = true;
+        [SerializeField] private bool randomizeAnswers = false;
         [Tooltip("오답마다 두 사람의 HP가 1씩 감소합니다. 기존 주기 피해 모드는 끄면 유지됩니다.")]
         [SerializeField] private bool damageOnMistake;
         [SerializeField] private LockColor[] colorAnswer =
-            { LockColor.Red, LockColor.Blue, LockColor.Yellow, LockColor.Green };
+            { LockColor.Yellow, LockColor.Red, LockColor.Green, LockColor.Blue };
         [SerializeField] private DialSymbol[] symbolAnswer =
-            { DialSymbol.Triangle, DialSymbol.Star, DialSymbol.Diamond };
+            { DialSymbol.Diamond, DialSymbol.Square, DialSymbol.Circle };
 
         [Header("Sound (optional)")]
         [SerializeField] private AudioSource audioSource;
@@ -85,10 +85,10 @@ namespace FacilityEscape
         {
             if (!Application.isPlaying || !HasAuthority || (Lan != null && !Lan.CanStartRound)) return;
             if (playerA == null || playerB == null || playerA == playerB ||
-                playerA.Role != EscapeRole.Blindfolded || playerB.Role != EscapeRole.Observer ||
+                playerA.Role != EscapeRole.HostA || playerB.Role != EscapeRole.ParticipantB ||
                 playerA.Game != this || playerB.Game != this)
             {
-                Debug.LogError("서로 다른 A(Blindfolded), B(Observer)와 각 플레이어의 Game 참조를 지정하세요.", this);
+                Debug.LogError("서로 다른 A(호스트), B(참가자)와 각 플레이어의 Game 참조를 지정하세요.", this);
                 return;
             }
             if (!CreateRules(true)) return;
@@ -120,26 +120,26 @@ namespace FacilityEscape
         }
 
         public bool IsOperator(MultiEscapePlayer player) =>
-            HasAuthority && player != null && player == playerA && player.Role == EscapeRole.Blindfolded && player.Game == this;
+            player != null && player == playerB && player.Role == EscapeRole.ParticipantB && player.Game == this;
 
         public EscapeInputResult PressColor(MultiEscapePlayer player, LockColor color)
         {
             AdvanceClock(); // Update 순서와 상관없이 제한 시간 이후 입력은 거부합니다.
-            if (!IsOperator(player) || Rules == null) return EscapeInputResult.Ignored;
+            if (!HasAuthority || !IsOperator(player) || Rules == null) return EscapeInputResult.Ignored;
             return HandleResult(Rules.PressColor(player.Role, (int)color));
         }
 
         public EscapeInputResult RotateDial(MultiEscapePlayer player, int index, int direction)
         {
             AdvanceClock();
-            if (!IsOperator(player) || Rules == null) return EscapeInputResult.Ignored;
+            if (!HasAuthority || !IsOperator(player) || Rules == null) return EscapeInputResult.Ignored;
             return HandleResult(Rules.RotateDial(player.Role, index, direction));
         }
 
         public EscapeInputResult PullLever(MultiEscapePlayer player)
         {
             AdvanceClock();
-            if (!IsOperator(player) || Rules == null) return EscapeInputResult.Ignored;
+            if (!HasAuthority || !IsOperator(player) || Rules == null) return EscapeInputResult.Ignored;
             return HandleResult(Rules.PullLever(player.Role));
         }
 

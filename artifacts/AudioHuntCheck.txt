@@ -1,0 +1,29 @@
+axis (0.00, 0.00, -1.00)
+Head(0.08, 2.48, -0.12)
+Head(0.10, 2.55, -0.75)
+Eye.L(0.39, 2.53, -0.98)
+Head(0.19, 2.34, -0.95)
+cover (59.00, 0.02, -149.05)
+0 Chase (63.95, 0.02, -142.58) 0 samples=3575 N close rasp True 0.41 d=7.6 samples=2961 N heavy footfall True 0.34 d=8.3 dsp=22700.032 paused=False focus=True
+1 Chase (63.89, 0.01, -144.40) 0 samples=16534 N close rasp True 0.47 d=6.3 samples=720 N heavy footfall True 0.60 d=6.9 dsp=22700.6293333333 paused=False focus=True
+2 Chase (63.82, 0.01, -146.28) 0 samples=27706 N close rasp True 0.51 d=5.2 samples=2988 N heavy footfall True 0.66 d=5.8 dsp=22701.1626666667 paused=False focus=True
+3 Chase (63.76, 0.00, -148.13) 0 samples=39325 N close rasp True 0.53 d=4.7 samples=3139 N heavy footfall True 0.71 d=5.1 dsp=22701.7173333333 paused=False focus=True
+4 Chase (63.73, 0.00, -148.93) 0 samples=50944 N close rasp True 0.53 d=4.0 samples=8595 N heavy footfall True 0.72 d=5.0 dsp=22702.272 paused=False focus=True
+5 Chase (63.73, 0.00, -148.93) 0.2773832 samples=61552 N close rasp True 0.63 d=3.9 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22702.784 paused=False focus=True
+6 Chase (63.73, 0.00, -148.93) 0.9409459 samples=632 N close rasp True 0.87 d=3.6 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22703.296 paused=False focus=True
+7 Chase (63.73, 0.00, -148.93) 1 samples=9989 N close rasp True 0.89 d=3.6 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22703.8293333333 paused=False focus=True
+8 Chase (63.73, 0.00, -148.93) 1 samples=19651 N close rasp True 0.89 d=3.6 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22704.384 paused=False focus=True
+9 Chase (63.73, 0.00, -148.93) 1 samples=28941 N close rasp True 0.89 d=3.6 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22704.9173333333 paused=False focus=True
+10 Chase (63.73, 0.00, -148.93) 1 samples=37860 N close rasp True 0.89 d=3.6 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22705.4293333333 paused=False focus=True
+11 Chase (63.73, 0.00, -148.93) 1 samples=47150 N close rasp True 0.89 d=3.6 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22705.9626666667 paused=False focus=True
+12 Chase (63.73, 0.00, -148.93) 1 samples=56441 N close rasp True 0.89 d=3.6 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22706.496 paused=False focus=True
+13 Chase (63.73, 0.00, -148.93) 0.4894305 samples=66359 N close rasp True 0.71 d=3.8 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22707.0506666667 paused=False focus=True
+14 Chase (63.74, 0.00, -148.54) 0 samples=6219 N close rasp True 0.53 d=4.4 samples=0 N heavy footfall False 0.72 d=5.0 dsp=22707.5626666667 paused=False focus=True
+15 Chase (63.79, 0.00, -147.17) 0 samples=16498 N close rasp True 0.52 d=5.5 samples=3471 N heavy footfall True 0.72 d=5.4 dsp=22708.0533333333 paused=False focus=True
+16 Chase (63.84, 0.00, -145.70) 0 samples=28116 N close rasp True 0.50 d=6.3 samples=6815 N heavy footfall True 0.70 d=6.1 dsp=22708.608 paused=False focus=True
+17 Chase (63.89, 0.00, -144.23) 0 samples=39288 N close rasp True 0.46 d=7.4 samples=4879 N heavy footfall True 0.63 d=7.0 dsp=22709.1413333333 paused=False focus=True
+18 Chase (63.94, 0.00, -142.81) 0 samples=50460 N close rasp True 0.42 d=8.5 samples=7626 N heavy footfall True 0.58 d=8.1 dsp=22709.6746666667 paused=False focus=True
+19 Chase (63.99, 0.00, -141.39) 0 samples=61632 N close rasp True 0.37 d=9.8 samples=4425 N heavy footfall True 0.46 d=9.3 dsp=22710.208 paused=False focus=True
+20 Chase (64.00, 0.00, -141.00) 0 samples=1798 N close rasp True 0.35 d=10.1 samples=7884 N heavy footfall True 0.41 d=9.6 dsp=22710.72 paused=False focus=True
+21 Chase (64.00, 0.00, -141.00) 0 samples=0 N close rasp False 0.00 d=10.1 samples=0 N heavy footfall False 0.41 d=9.6 dsp=22711.2106666667 paused=False focus=True
+22 Chase (64.00, 0.00, -141.00) 0 samples=0 N close rasp False 0.00 d=10.1 samples=0 N heavy footfall False 0.41 d=9.6 dsp=22711.744 paused=False focus=True

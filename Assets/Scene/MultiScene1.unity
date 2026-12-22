@@ -39439,7 +39439,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 616557808}
-  m_Text: OBSERVER / INSTRUCTIONS
+  m_Text: ''
   m_OffsetZ: 0
   m_CharacterSize: 0.032
   m_LineSpacing: 1
@@ -40413,7 +40413,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &631435312
 Transform:
   m_ObjectHideFlags: 0
@@ -45413,8 +45413,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FacilityEscape.MultiEscapeCampaign
   game: {fileID: 2014320097}
-  playerA: {fileID: 1869058654}
-  playerB: {fileID: 1265334799}
+  playerA: {fileID: 1265334799}
+  playerB: {fileID: 1869058654}
   searchDoor: {fileID: 6157260}
   teamGate: {fileID: 149348}
   killer: {fileID: 377130486}
@@ -46802,7 +46802,7 @@ GameObject:
   m_Component:
   - component: {fileID: 744843204}
   m_Layer: 0
-  m_Name: Player_B_Observer_StandUpPoint
+  m_Name: Player_A_Guide_StandUpPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -55363,7 +55363,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 870673221}
-  m_Text: 'BUTTON POSITIONS:  1 BLUE / 2 YELLOW / 3 RED / 4 GREEN'
+  m_Text: ''
   m_OffsetZ: 0
   m_CharacterSize: 0.021
   m_LineSpacing: 1
@@ -76139,7 +76139,7 @@ GameObject:
   - component: {fileID: 1265334801}
   - component: {fileID: 1265334803}
   m_Layer: 0
-  m_Name: Player_B_Observer
+  m_Name: Player_A_Guide
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -76158,10 +76158,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FacilityEscape.MultiEscapePlayer
   game: {fileID: 2014320097}
-  role: 1
+  role: 0
   viewCamera: {fileID: 487291209}
   clueLayer: 30
-  localInput: 0
+  localInput: 1
   interactionDistance: 4
   interactionMask:
     serializedVersion: 2
@@ -79578,7 +79578,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1325751902
 Transform:
   m_ObjectHideFlags: 0
@@ -113973,7 +113973,7 @@ GameObject:
   - component: {fileID: 1869058656}
   - component: {fileID: 1869058658}
   m_Layer: 0
-  m_Name: Player_A_Operator
+  m_Name: Player_B_Operator
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -113992,10 +113992,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FacilityEscape.MultiEscapePlayer
   game: {fileID: 2014320097}
-  role: 0
+  role: 1
   viewCamera: {fileID: 694189825}
   clueLayer: 30
-  localInput: 1
+  localInput: 0
   interactionDistance: 4
   interactionMask:
     serializedVersion: 2
@@ -121669,8 +121669,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FacilityEscape.MultiEscapeLocalSession
   game: {fileID: 2014320097}
-  playerA: {fileID: 1869058654}
-  playerB: {fileID: 1265334799}
+  playerA: {fileID: 1265334799}
+  playerB: {fileID: 1869058654}
 --- !u!114 &1978535381
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -124398,17 +124398,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 646a0720d6b55ae428e0dfb772cf44a7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FacilityEscape.MultiEscapeGame
-  playerA: {fileID: 1869058654}
-  playerB: {fileID: 1265334799}
+  playerA: {fileID: 1265334799}
+  playerB: {fileID: 1869058654}
   startAutomatically: 0
   timeLimit: 120
   maxHearts: 3
   damageInterval: 20
   wrongColorLockSeconds: 3
-  randomizeAnswers: 1
+  randomizeAnswers: 0
   damageOnMistake: 1
-  colorAnswer: 00000000010000000200000003000000
-  symbolAnswer: 010000000300000004000000
+  colorAnswer: 02000000000000000300000001000000
+  symbolAnswer: 040000000200000000000000
   audioSource: {fileID: 2014320098}
   wrongAnswerSound: {fileID: 8300000, guid: 5d9910cdcbedcbf49af6c97022da387c, type: 3}
   electricShockSound: {fileID: 8300000, guid: 2cef392dad7a98c4ba91c618bfff1e83, type: 3}
@@ -124740,8 +124740,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FacilityEscape.MultiEscapeLanSession
   game: {fileID: 2014320097}
-  playerA: {fileID: 1869058654}
-  playerB: {fileID: 1265334799}
+  playerA: {fileID: 1265334799}
+  playerB: {fileID: 1869058654}
   port: 7777
 --- !u!1 &2018601526
 GameObject:
@@ -131213,7 +131213,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2135699126}
   m_Layer: 0
-  m_Name: Player_A_Operator_StandUpPoint
+  m_Name: Player_B_Operator_StandUpPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

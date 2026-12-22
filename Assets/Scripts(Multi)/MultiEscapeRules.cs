@@ -2,7 +2,7 @@ using System;
 
 namespace FacilityEscape
 {
-    public enum EscapeRole { Blindfolded, Observer }
+    public enum EscapeRole { HostA = 0, ParticipantB = 1 }
     public enum EscapeStage { Ready, ColorLock, SymbolLock, Escaped, Failed }
     public enum LockColor { Red, Blue, Yellow, Green }
     public enum DialSymbol { Circle, Triangle, Square, Star, Diamond, Cross }
@@ -89,7 +89,7 @@ namespace FacilityEscape
 
         public EscapeInputResult PressColor(EscapeRole role, int color)
         {
-            if (role != EscapeRole.Blindfolded || Stage != EscapeStage.ColorLock ||
+            if (role != EscapeRole.ParticipantB || Stage != EscapeStage.ColorLock ||
                 ColorLockoutSeconds > 0 || color < 0 || color > 3) return EscapeInputResult.Ignored;
             if ((LockColor)color != colorAnswer[ColorProgress])
             {
@@ -106,7 +106,7 @@ namespace FacilityEscape
 
         public EscapeInputResult RotateDial(EscapeRole role, int index, int direction)
         {
-            if (role != EscapeRole.Blindfolded || Stage != EscapeStage.SymbolLock ||
+            if (role != EscapeRole.ParticipantB || Stage != EscapeStage.SymbolLock ||
                 index < 0 || index >= DialCount || (direction != -1 && direction != 1))
                 return EscapeInputResult.Ignored;
             dials[index] = (dials[index] + direction + SymbolCount) % SymbolCount;
@@ -115,7 +115,7 @@ namespace FacilityEscape
 
         public EscapeInputResult PullLever(EscapeRole role)
         {
-            if (role != EscapeRole.Blindfolded || Stage != EscapeStage.SymbolLock)
+            if (role != EscapeRole.ParticipantB || Stage != EscapeStage.SymbolLock)
                 return EscapeInputResult.Ignored;
             if (mistakeDamage && ColorLockoutSeconds > 0) return EscapeInputResult.Ignored;
             for (int i = 0; i < DialCount; i++)

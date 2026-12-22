@@ -64,6 +64,47 @@ public class SnowFirstPerson : MonoBehaviour
         pitch = Mathf.Clamp(pitch - smoothLook.y, -80, 80);
         viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
     }
+    Transform pressureRoot;
+    readonly System.Collections.Generic.List<(Vector3 start,Vector3 span,float radius)> streams = new();
+
+    public void SetPressureRoot(Transform root)
+    {
+        pressureRoot=root;
+        streams.Clear();
+    }
+
+    public void AddStream(Vector3 start,Vector3 end,float radius)
+    {
+        streams.Add((start,end-start,radius));
+    }
+
+    Vector3 ApplyPressure(Vector3 velocity)
+    {
+        if (!pressureRoot || !pressureRoot.gameObject.activeInHierarchy) return velocity;
+        var center = transform.TransformPoint(motor.center) - pressureRoot.position;
+        float extent = Mathf.Max(0, motor.height*.5f-motor.radius);
+        float best = 1;
+        Vector3 push = Vector3.zero;
+        // Only the strongest stream applies, even where the jets overlap.
+        foreach(var stream in streams)
+        {
+            var delta=center-stream.start;
+            var flat=Vector3.ProjectOnPlane(stream.span,Vector3.up);
+            float along=Vector3.Dot(delta,flat)/Mathf.Max(.0001f,flat.sqrMagnitude);
+            delta.y=Mathf.Clamp(stream.span.y*along,delta.y-extent,delta.y+extent);
+            float t=Mathf.Clamp01(Vector3.Dot(delta,stream.span)/stream.span.sqrMagnitude);
+            float radius=stream.radius+motor.radius;
+            float distance=(delta-stream.span*t).sqrMagnitude/(radius*radius);
+            if(distance>=best)continue;
+            best=distance;
+            push=flat.normalized;
+        }
+        if(best>=1)return velocity;
+        // Keep forward movement possible through the upstream fan.
+        push.x=Mathf.Clamp(push.x,-.12f,.24f);
+        return velocity*.4f+push*5.5f;
+    }
+
     public void Move(Vector2 input, bool sprint, float dt)
     {
         if (!motor.enabled) return;
@@ -71,7 +112,7 @@ public class SnowFirstPerson : MonoBehaviour
         if (motor.isGrounded && verticalSpeed < 0) verticalSpeed = -2;
         verticalSpeed = Mathf.Max(verticalSpeed - 20 * dt, -35);
         var velocity = (transform.right * input.x + transform.forward * input.y) * (IsCrawling ? 4.65f : sprint ? runSpeed : walkSpeed);
-        motor.Move((velocity + Vector3.up * verticalSpeed) * dt);
+        motor.Move((ApplyPressure(velocity) + Vector3.up * verticalSpeed) * dt);
         // Physical perimeter walls are primary; this catches teleport/fall errors.
         if (Mathf.Abs(transform.position.x) > boundary + 4 || Mathf.Abs(transform.position.z) > boundary + 4 || transform.position.y < minimumY)
         { motor.enabled = false; transform.position = spawn; motor.enabled = true; verticalSpeed = 0; }

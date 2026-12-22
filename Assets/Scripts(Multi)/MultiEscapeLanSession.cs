@@ -78,7 +78,7 @@ namespace FacilityEscape
         public bool VoiceUnlocked => game.Rules != null && game.Rules.Stage == EscapeStage.Escaped;
         public bool CanSendVoice => Connected && MultiEscapeVoiceBuffer.CanHear(RemoteRole, LocalRole, game.Rules.Stage);
         public bool CanReceiveVoice => Connected && MultiEscapeVoiceBuffer.CanHear(LocalRole, RemoteRole, game.Rules.Stage);
-        private EscapeRole RemoteRole => LocalRole == EscapeRole.Blindfolded ? EscapeRole.Observer : EscapeRole.Blindfolded;
+        private EscapeRole RemoteRole => LocalRole == EscapeRole.HostA ? EscapeRole.ParticipantB : EscapeRole.HostA;
         private NetworkManager manager;
         private ulong peerId = ulong.MaxValue;
         private bool stopping, receivedState, savedBackground;
@@ -93,7 +93,7 @@ namespace FacilityEscape
         public bool Connected => CanSend && (manager.IsHost
             ? manager.ConnectedClientsIds.Count == 2 : manager.IsConnectedClient && receivedState);
         public bool CanStartRound => IsHost && Connected;
-        public EscapeRole LocalRole { get; private set; } = EscapeRole.Blindfolded;
+        public EscapeRole LocalRole { get; private set; } = EscapeRole.HostA;
         public string Status { get; private set; } = "방을 만들거나 6자리 방 번호를 입력하세요.";
 
         public ushort Port => port;
@@ -293,13 +293,13 @@ namespace FacilityEscape
         private void Begin(bool host, string address)
         {
             if (manager != null || !Application.isPlaying) return;
-            LocalRole = host ? EscapeRole.Blindfolded : EscapeRole.Observer;
+            LocalRole = host ? EscapeRole.HostA : EscapeRole.ParticipantB;
             receivedState = hasRemotePose = false;
             peerId = ulong.MaxValue;
             game.ReturnToLobby();
             var networkRoot = new GameObject("Facility_LAN_Runtime");
             manager = networkRoot.AddComponent<NetworkManager>();
-            var transport = networkRoot.AddComponent<UnityTransport>();
+            var transport = networkRoot.AddComponent<SessionUnityTransport>();
             transport.SetConnectionData(address, online == null ? port : (host ? onlineHostPort : online.Port),
                 online == null ? "0.0.0.0" : "127.0.0.1");
             manager.NetworkConfig = new NetworkConfig {
@@ -411,6 +411,8 @@ namespace FacilityEscape
         private void LateUpdate()
         {
             if (manager == null || stopping) return;
+            bool booth = game.Campaign != null && game.Campaign.State.chapter == EscapeChapter.SafeRoom;
+            if(booth) hasRemotePose=false;
             if (hasRemotePose)
             {
                 var remote = IsHost ? playerB : playerA;
@@ -429,9 +431,9 @@ namespace FacilityEscape
             {
                 ulong peer = manager.ConnectedClientsIds.First(id => id != NetworkManager.ServerClientId);
                 Send(StateMessage, peer, JsonUtility.ToJson(game.CaptureSnapshot()));
-                SendPose(peer, playerA);
+                if(!booth) SendPose(peer, playerA);
             }
-            else if (!IsHost && manager.IsConnectedClient) SendPose(NetworkManager.ServerClientId, playerB);
+            else if (!booth && !IsHost && manager.IsConnectedClient) SendPose(NetworkManager.ServerClientId, playerB);
         }
 
         private void Send(string name, ulong recipient, string json)
@@ -492,6 +494,18 @@ namespace FacilityEscape
         }
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
+        // Negative IDs are reserved for the seated panel. Campaign targets use nonnegative IDs.
+        public void SendChairInput(EscapeControl control, int color, int dial)
+        {
+            switch (control)
+            {
+                case EscapeControl.ColorButton: SendCampaignAction(-1 - color); break;
+                case EscapeControl.DialClockwise: SendCampaignAction(-5 - dial); break;
+                case EscapeControl.DialCounterclockwise: SendCampaignAction(-8 - dial); break;
+                case EscapeControl.ConfirmLever: SendCampaignAction(-11); break;
+            }
+        }
+
         public void SendCampaignAction(int action)
         {
             if (IsHost || !Connected) return;
@@ -505,7 +519,17 @@ namespace FacilityEscape
         {
             if (!IsHost || sender != peerId || reader.Length - reader.Position != 8) return;
             reader.ReadValueSafe(out int round); reader.ReadValueSafe(out int action);
-            if (round == game.RoundNumber && game.Campaign != null) game.Campaign.Act(EscapeRole.Observer, action);
+            if (round != game.RoundNumber || !Connected) return;
+            if (action >= 0)
+            {
+                if (game.CanExplore && game.Campaign != null) game.Campaign.Act(EscapeRole.ParticipantB, action);
+                return;
+            }
+            if (!game.Rules.IsRunning) return;
+            if (action >= -4) game.PressColor(playerB, (LockColor)(-1 - action));
+            else if (action >= -7) game.RotateDial(playerB, -5 - action, 1);
+            else if (action >= -10) game.RotateDial(playerB, -8 - action, -1);
+            else if (action == -11) game.PullLever(playerB);
         }
 
         public void SendVoice(uint sequence, short[] samples)

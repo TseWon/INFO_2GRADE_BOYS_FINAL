@@ -104,14 +104,14 @@ namespace HollowCreek
             var wall=all.FirstOrDefault(t=>t.name.StartsWith("SI_02_Walls") || t.name=="Corridor wall");
             var mat=wall && wall.GetComponent<Renderer>()?wall.GetComponent<Renderer>().sharedMaterial:Resources.Load<Material>("D9/Sleeve");
             void Panel(float x,float z,float width,float depth,float height=4,bool visible=true){
-                var g=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var g=visible ? GameObject.CreatePrimitive(PrimitiveType.Cube) : new GameObject();
+                if(!visible) g.AddComponent<BoxCollider>();
                 g.name="Perimeter seal";
                 g.transform.SetParent(group.transform,false);
                 g.transform.position=new Vector3(x,height*.5f-.05f,z);
                 g.transform.localScale=new Vector3(width,height,depth);
                 var r=g.GetComponent<Renderer>();
-                r.enabled=visible;
-                r.sharedMaterial=mat;
+                if(r) r.sharedMaterial=mat;
             }
             if(scene.name=="SoloScene5"){
                 Panel(0,72,8.4f,.2f);

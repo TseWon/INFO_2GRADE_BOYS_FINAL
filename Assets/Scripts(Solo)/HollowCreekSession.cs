@@ -5,11 +5,13 @@ namespace HollowCreek
     public static class HollowCreekSession
     {
         public static HollowCreekRules Rules { get; private set; } = new HollowCreekRules();
-        internal static Pose? CorridorPose;
+        internal static Pose? CorridorPose, BoardingPose;
+        internal static float CarHeight=3.8f;
+        internal static int CarFloor=1;
         public static int Scene { get; private set; } = 1;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { CorridorPose = null; Rules = new HollowCreekRules(); Scene = 1; }
-        public static void NewGame() { CorridorPose = null; Rules = new HollowCreekRules(); Scene = 1; }
+        static void ResetStatics() { BoardingPose = CorridorPose = null; CarHeight=3.8f; CarFloor=1; Rules = new HollowCreekRules(); Scene = 1; }
+        public static void NewGame() { BoardingPose = CorridorPose = null; CarHeight=3.8f; CarFloor=1; Rules = new HollowCreekRules(); Scene = 1; }
         public static void Enter(int scene)
         {
             if (Scene == scene) return;

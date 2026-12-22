@@ -14,6 +14,40 @@ namespace HollowCreek
         bool snowTrack;
         AudioSource staticNoise, alarm;
         Color[] original;
+        AudioSource heavyStep, closeBreath;
+        Vector3 lastHunter;
+        float stride;
+        void HunterSound(bool chasing)
+        {
+            if(!heavyStep)return;
+            var hunter=campaign.monster;
+            if(!hunter || !chasing || !hunter.gameObject.activeInHierarchy){
+                if(closeBreath.isPlaying)closeBreath.Stop();
+                closeBreath.volume=0;stride=0;lastHunter=Vector3.zero;return;
+            }
+            float focus=campaign.InspectionWeight;
+            var pos=hunter.position;
+            var ear=campaign.player.viewCamera.transform.position;
+            float distance=Vector3.Distance(pos,ear);
+            float near=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(3,14,distance));
+            heavyStep.transform.position=pos+Vector3.up*.14f;
+            closeBreath.transform.position=pos+hunter.right*(.72f+.4f*focus)+Vector3.up*(2.15f-.34f*focus);
+            closeBreath.volume=Mathf.MoveTowards(closeBreath.volume,
+                campaign.SearchingShelf?.24f+.32f*near+.36f*focus:0,Time.deltaTime*1.3f);
+            closeBreath.pitch=.95f-.16f*focus;
+            if(campaign.SearchingShelf && !closeBreath.isPlaying)closeBreath.Play();
+            if(closeBreath.volume==0 && closeBreath.isPlaying)closeBreath.Stop();
+            float travel=Vector3.Distance(pos,lastHunter);lastHunter=pos;
+            if(travel>2){stride=0;return;}
+            stride+=travel;
+            float spacing=campaign.SearchingShelf?1.38f:1.88f;
+            if(stride<spacing)return;
+            stride-=spacing;
+            heavyStep.pitch=(campaign.SearchingShelf?.81f:.96f)+.055f*Mathf.Sin(Time.time*11f);
+            heavyStep.volume=.18f+.6f*near;
+            heavyStep.Play();
+        }
+
         void Start()
         {
             original = System.Array.ConvertAll(practicalLights ?? new Light[0], x => x ? x.color : Color.white);
@@ -33,6 +67,16 @@ namespace HollowCreek
                 if(snow){snowTrack=true;footsteps.clip=snow;footsteps.loop=true;}
             }
             threat = Make("N breathing", 3, 3, true);
+            if(campaign.sceneNumber==3){
+                heavyStep=Make("N heavy footfall",13,.49f,false);
+                closeBreath=Make("N close rasp",14,3.2f,false);
+                closeBreath.loop=true;
+                foreach(var sound in new[]{heavyStep,closeBreath}){
+                    sound.spatialBlend=1;sound.minDistance=3.3f;sound.maxDistance=20;
+                    sound.dopplerLevel=0;sound.rolloffMode=AudioRolloffMode.Linear;
+                }
+                heavyStep.volume=1;
+            }
             impact = Make("Metal crash", 4, 1.1f, false);
             feedback = Make("Terminal tone", 5, .15f, false);
             ambience.volume = campaign.sceneNumber == 1 ? .07f : .12f;
@@ -50,6 +94,16 @@ namespace HollowCreek
                 filtered = Mathf.Lerp(filtered, noise, .045f);
                 float wave;
                 switch (kind) {
+                    case 13:
+                        wave=(.65f*Mathf.Sin(2*Mathf.PI*(83*t-54*t*t))+filtered*2.3f)*Mathf.Exp(-t*11)
+                            +(.24f*noise+.45f*Mathf.Sin(t*765))*Mathf.Exp(-Mathf.Abs(t-.082f)*37);
+                        break;
+                    case 14:
+                        float cycle=t*2*Mathf.PI/3.2f;
+                        float air=Mathf.Sin(cycle);
+                        wave=(filtered*2.7f+noise*.043f+.17f*Mathf.Sin(2*Mathf.PI*66*t+3*Mathf.Sin(11*t)))*
+                            (.1f+Mathf.Abs(air)*(air>0?.7f:1.07f));
+                        break;
                     case 12:
                         wave=(noise*.72f*Mathf.Exp(-t*12)+filtered*2.6f+.63f*Mathf.Sin(260*t+14*Mathf.Sin(12*t)))*Mathf.Exp(-t*3.7f);
                         break;
@@ -89,12 +143,17 @@ namespace HollowCreek
             if (ambience == null) return;
             bool paused = campaign.hud.Paused;
             if(paused)footsteps.Pause();
+            if(heavyStep){
+                if(paused){heavyStep.Pause();closeBreath.Pause();}
+                else{heavyStep.UnPause();closeBreath.UnPause();}
+            }
             pulse.volume=paused?0:campaign.Urgency*.65f;
             pulse.pitch=1+campaign.Urgency*.42f;
             if (paused) { alarm.Pause(); staticNoise.Pause(); ambience.Pause(); musicBox.Pause(); threat.Pause(); return; }
             alarm.UnPause(); staticNoise.UnPause(); ambience.UnPause(); musicBox.UnPause(); threat.UnPause();
             bool chasing = campaign.Rules.stage == Stage.Chase || campaign.Rules.stage == Stage.Vent;
             alarm.volume = Mathf.MoveTowards(alarm.volume, chasing ? (campaign.Rules.stage==Stage.Vent ? .09f : .22f) : 0, Time.deltaTime*.55f);
+            HunterSound(chasing);
             threat.volume = chasing ? Mathf.Lerp(.38f, .025f, Mathf.Clamp01(campaign.PursuerDistance / 28)) : 0;
             if (campaign.monster != null) threat.transform.position = campaign.monster.position + Vector3.up;
             threat.spatialBlend = 1; threat.minDistance = 2; threat.maxDistance = 35;

@@ -310,6 +310,11 @@ namespace HollowCreek
             hud.SetPrompt("");
             if (Busy || hud.IsOpen || Rules.stage == Stage.Rescue || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending) return;
             var cam = player.viewCamera;
+            if(Rules.stage==Stage.Chase && NearRelay){
+                hud.SetPrompt("E  비상 전원 차단기 올리기");
+                if(Input.GetKeyDown(KeyCode.E))PowerRelay();
+                return;
+            }
             // Third-person places the camera up to 2.8 m behind the player.
             // Preserve the player's 3.5 m interaction reach by compensating for
             // that camera offset instead of forcing the player into the target.
@@ -444,50 +449,29 @@ namespace HollowCreek
         bool radioEntered;
         void SetLabDoor() { if (labLeaves != null) foreach (var leaf in labLeaves) if (leaf != null) leaf.SetActive(!Rules.puzzleSolved); }
         // Prefab children cannot be reparented persistently in the editor.
-        static Transform FindLiftDeck(Transform platform)
-        {
-            foreach (var root in platform.gameObject.scene.GetRootGameObjects())
-            {
-                foreach (var deck in root.GetComponentsInChildren<Transform>(true))
-                {
-                    if (!deck.name.StartsWith("B1 7m elevator passage") || !deck.name.EndsWith("floor")) continue;
-                    return deck;
-                }
-            }
-            return null;
-        }
-
         IEnumerator LiftSequence()
         {
             if (!Rules.StartLift()) yield break;
             Busy = true; player.InputBlocked = true;
             Say("지하 격리 구역으로 내려간다.", 2);
-            var tile=GameObject.Find("Resin floor tile · 1");
-            if(tile && lift)tile.SetActive(false);
-            var deck = lift ? FindLiftDeck(lift) : null;
-            // Static batched floors cannot follow a moving transform.
-            if(deck && deck.TryGetComponent<Renderer>(out var surface)){
-                var copy=GameObject.CreatePrimitive(PrimitiveType.Cube);
-                copy.name="Moving cabin deck";
-                copy.transform.position=surface.bounds.center;
-                copy.transform.localScale=surface.bounds.size;
-                copy.GetComponent<Renderer>().sharedMaterial=tile?tile.GetComponent<Renderer>().sharedMaterial:surface.sharedMaterial;
-                deck.gameObject.SetActive(false);
-                deck=copy.transform;
-            }
-            Vector3 deckStart = deck ? deck.position : Vector3.zero;
-            Vector3 liftStart = lift != null ? lift.position : Vector3.zero;
-            Vector3 playerStart = player.transform.position;
-            // Tile follows the platform. Move the prefab floor in world space.
-            var control = System.Array.Find(GetComponentsInChildren<HollowCreekTarget>(true),
-                target => target.interaction == Interaction.Lift);
-            Vector3 controlStart = control ? control.transform.position : Vector3.zero;
+            if(lift)lift.gameObject.SetActive(false);
+            if(cable)cable.gameObject.SetActive(false);
+            foreach(var target in GetComponentsInChildren<HollowCreekTarget>(true))
+                if(target.interaction==Interaction.Lift)target.gameObject.SetActive(false);
+
+            var car=StationPanels.CreateCar(HollowCreekSession.CarHeight,out _,out var display,out _,out _,out _);
+            display.text="B"+HollowCreekSession.CarFloor+" ▼";
+            // Keep the full-size moving interior clear of both static shaft floors.
+            var origin=new Vector3(175,0,22.4f);
+            var boarding=HollowCreekSession.BoardingPose ??
+                new Pose(new Vector3(.12f,.12f,-22.55f),Quaternion.Euler(2,-12,0));
+            HollowCreekSession.BoardingPose=null;
+            var facing=Quaternion.Euler(0,boarding.rotation.eulerAngles.y,0);
             void MoveCab(Vector3 offset)
             {
-                if (lift) lift.position = liftStart + offset;
-                if (deck) deck.position = deckStart + offset;
-                if (control) control.transform.position = controlStart + offset;
-                player.Teleport(playerStart + offset, player.transform.rotation);
+                car.position=origin+offset;
+                player.Teleport(car.position+boarding.position,facing);
+                player.RestorePitch(Mathf.DeltaAngle(0,boarding.rotation.eulerAngles.x));
             }
             for (float t = 0; t < 3; t += Time.deltaTime)
             {
@@ -495,11 +479,11 @@ namespace HollowCreek
                 MoveCab(drop);
                 yield return null;
             }
-            if (monster != null) { monster.position = player.transform.position + player.transform.forward * 2.2f + Vector3.up * 2; monster.gameObject.SetActive(true); }
+            if (monster != null) { monster.position = car.TransformPoint(new Vector3(0,1.05f,-20.15f)); monster.gameObject.SetActive(true); }
             if (monster != null) player.viewCamera.transform.LookAt(monster.position + Vector3.up * 1.5f);
             Say("천장에서 케이블이 끊어지는 소리가 난다.", 3); Impact();
             yield return new WaitForSeconds(1);
-            if (cable != null) cable.gameObject.SetActive(false);
+            display.text="!";
             for(float t=0;t<.5f;t+=Time.deltaTime){
                 var drop=Vector3.down*(1.2f+9*t*t);
                 MoveCab(drop);
@@ -519,9 +503,7 @@ namespace HollowCreek
 
             Busy = false;
             ResolveRescue(false);
-            if(lift)lift.position=liftStart;
-            if(deck)deck.position=deckStart;
-            if(control)control.transform.position=controlStart;
+            Destroy(car.gameObject);
             cam.cullingMask=mask;
             cam.clearFlags=flags;
             cam.backgroundColor=color;
@@ -633,18 +615,57 @@ namespace HollowCreek
             if (monster != null) monster.gameObject.SetActive(false);
             ventReady = true; Busy = false;
         }
+        IEnumerator DuctCollapse()
+        {
+            // Stay in the low exit chamber. The old ending marker faces a sealed wall.
+            var cam=player.viewCamera.transform;
+            var look=cam.rotation;
+            var entrance=Origin+new Vector3(54,-3.25f,-46);
+            var target=Quaternion.LookRotation(entrance-cam.position);
+            var slab=Equipment("BrokenSlab",new Vector3(54,-1.15f,-46),new Vector3(2.45f,1.78f,1.45f));
+            slab.GetComponent<BoxCollider>().enabled=false;
+            Beacon(new Vector3(54,-2.65f,-47),Alarm,5);
+            Say("뒤쪽 통로가 무너진다!",3);
+            Impact(.5f);
+            bool landed=false;
+            for(float t=0;t<4;t+=Time.deltaTime){
+                cam.rotation=Quaternion.Slerp(look,target,Mathf.SmoothStep(0,1,t/.85f));
+                if(t<2.75f){
+                    float step=Time.deltaTime*6.2f;
+                    while(trail.Count>0 && Vector3.Distance(monster.position,trail.Peek())<=step){
+                        step-=Vector3.Distance(monster.position,trail.Peek());
+                        monster.position=trail.Dequeue();
+                    }
+                    var goal=trail.Count>0?trail.Peek():player.transform.position;
+                    var direction=goal-monster.position;
+                    FaceTravel(direction);
+                    if(monster.position.z>entrance.z+.75f)
+                        monster.position=Vector3.MoveTowards(monster.position,goal,step);
+                }
+                float drop=Mathf.Clamp01((t-2.24f)/.51f);
+                slab.transform.localPosition=new Vector3(54,-1.15f-1.99f*drop*drop,-46);
+                if(drop>=1&&!landed){
+                    landed=true;Impact();monster.gameObject.SetActive(false);
+                    cam.rotation=target;
+                }
+                yield return null;
+            }
+        }
         IEnumerator Ending()
         {
             Busy = true; player.InputBlocked = true;
             hud.SetCinematicHidden(true);
             if (finalEscapeCinematic != null) yield return finalEscapeCinematic.Play();
-            if (endingSpawn != null) player.Teleport(endingSpawn.position, endingSpawn.rotation);
-            player.SetCrawling(false); Impact();
-            Say("N이 출구를 뜯어낸다. 그 순간, 연구소 아래의 지반이 무너지기 시작했다.", 6);
-            for (float t = 0; t < 4; t += Time.deltaTime) {
-                if (collapsePieces != null) foreach (var piece in collapsePieces) if (piece != null) { piece.position += Vector3.down * Time.deltaTime * (1 + t); piece.Rotate(0, 0, Time.deltaTime * 7); }
-                if (monster != null) monster.position += Vector3.down * Time.deltaTime * 2;
-                yield return null;
+            if(duct && escape) yield return DuctCollapse();
+            else {
+                if (endingSpawn != null) player.Teleport(endingSpawn.position, endingSpawn.rotation);
+                player.SetCrawling(false); Impact();
+                Say("N이 출구를 뜯어낸다. 그 순간, 연구소 아래의 지반이 무너지기 시작했다.", 6);
+                for (float t = 0; t < 4; t += Time.deltaTime) {
+                    if (collapsePieces != null) foreach (var piece in collapsePieces) if (piece != null) { piece.position += Vector3.down * Time.deltaTime * (1 + t); piece.Rotate(0, 0, Time.deltaTime * 7); }
+                    if (monster != null) monster.position += Vector3.down * Time.deltaTime * 2;
+                    yield return null;
+                }
             }
             if (monster != null) monster.gameObject.SetActive(false);
             hud.SetCinematicHidden(false);
@@ -718,7 +739,12 @@ namespace HollowCreek
                 case Stage.WeakWall: text = Rules.passageOpen ? "복도를 따라 육각형 격리실로 이동" : "추락한 승강기에서 탈출 · 균열 난 벽 밀기"; break;
                 case Stage.Search: text = Rules.route == Route.Upper ? "실종자 수색 · 디지털 표시기 규칙으로 전원 복구" : "지하 연구실 · 성조기 조각을 복원해 문 열기"; break;
                 case Stage.Radio: text = "연구일지 수집 / 통신 규정을 찾아 무전 채널 입력"; break;
-                case Stage.Chase: text = "SHIFT 달리기 · CTRL / C 슬라이딩"; break;
+                case Stage.Chase:
+                    text = finalRun ? CoolingObjective :
+                        inPumps ? "펌프실 · 초록 화살표를 따라 탈출" :
+                        gateClock>0 ? (gatePassed || bypass ? "정비 통로 끝에서 왼쪽 펌프실로" :
+                            gateClock<3.55f ? $"셔터 폐쇄 {3.55f-gateClock:0.0}초 · 오른쪽 우회 가능" : "오른쪽 정비 통로로 우회") :
+                        "SHIFT 달리기 · CTRL / C 슬라이딩"; break;
                 case Stage.Sealed: text = $"정전 · 환풍구 진입 [E]   {Mathf.CeilToInt(remaining)}초"; break;
                 case Stage.Vent: text = "환풍구 탈출 · 출구의 빛을 따라 이동"; break;
                 case Stage.Ending: text = "SIGNAL : ZERO · 지반 붕괴"; break;

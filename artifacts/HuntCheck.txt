@@ -1,0 +1,29 @@
+axis (0.00, 0.00, -1.00)
+Head(0.08, 2.48, -0.12)
+Head(0.02, 2.57, -0.83)
+Eye.L(0.12, 2.60, -1.19)
+Head(-0.04, 2.35, -1.04)
+cover (59.00, 0.02, -149.03)
+0 Chase (63.95, 0.02, -143.28) 0 N heavy footfall False 1.00 d=7.7 N close rasp False 0.43 d=7.0
+1 Chase (63.88, 0.01, -145.11) 0 N heavy footfall False 1.00 d=6.4 N close rasp False 0.49 d=5.8
+2 Chase (63.81, 0.01, -146.96) 0 N heavy footfall False 1.00 d=5.4 N close rasp False 0.52 d=5.0
+3 Chase (63.74, 0.00, -148.76) 0 N heavy footfall False 1.00 d=5.0 N close rasp False 0.53 d=4.7
+4 Chase (63.73, 0.00, -148.93) 0 N heavy footfall False 1.00 d=5.0 N close rasp False 0.53 d=4.0
+5 Chase (63.73, 0.00, -148.93) 0.2447018 N heavy footfall False 1.00 d=5.0 N close rasp False 0.62 d=3.9
+6 Chase (63.73, 0.00, -148.93) 0.8994669 N heavy footfall False 1.00 d=5.0 N close rasp False 0.86 d=3.6
+7 Chase (63.73, 0.00, -148.93) 1 N heavy footfall False 1.00 d=5.0 N close rasp False 0.89 d=3.6
+8 Chase (63.73, 0.00, -148.93) 1 N heavy footfall False 1.00 d=5.0 N close rasp False 0.89 d=3.6
+9 Chase (63.73, 0.00, -148.93) 1 N heavy footfall False 1.00 d=5.0 N close rasp False 0.89 d=3.6
+10 Chase (63.73, 0.00, -148.93) 1 N heavy footfall False 1.00 d=5.0 N close rasp False 0.89 d=3.6
+11 Chase (63.73, 0.00, -148.93) 1 N heavy footfall False 1.00 d=5.0 N close rasp False 0.89 d=3.6
+12 Chase (63.73, 0.00, -148.93) 1 N heavy footfall False 1.00 d=5.0 N close rasp False 0.89 d=3.6
+13 Chase (63.73, 0.00, -148.93) 0.7575301 N heavy footfall False 1.00 d=5.0 N close rasp False 0.80 d=3.7
+14 Chase (63.73, 0.00, -148.93) 0.01676917 N heavy footfall False 1.00 d=5.0 N close rasp False 0.54 d=4.0
+15 Chase (63.78, 0.00, -147.52) 0 N heavy footfall False 1.00 d=5.2 N close rasp False 0.52 d=5.3
+16 Chase (63.82, 0.00, -146.14) 0 N heavy footfall False 1.00 d=5.8 N close rasp False 0.51 d=6.0
+17 Chase (63.87, 0.00, -144.71) 0 N heavy footfall False 1.00 d=6.7 N close rasp False 0.48 d=7.0
+18 Chase (63.92, 0.00, -143.36) 0 N heavy footfall False 1.00 d=7.6 N close rasp False 0.44 d=8.1
+19 Chase (63.97, 0.00, -142.01) 0 N heavy footfall False 1.00 d=8.7 N close rasp False 0.39 d=9.2
+20 Chase (64.00, 0.00, -141.00) 0 N heavy footfall False 1.00 d=9.6 N close rasp False 0.35 d=10.1
+21 Chase (64.00, 0.00, -141.00) 0 N heavy footfall False 1.00 d=9.6 N close rasp False 0.02 d=10.1
+22 Chase (64.00, 0.00, -141.00) 0 N heavy footfall False 1.00 d=9.6 N close rasp False 0.00 d=10.1

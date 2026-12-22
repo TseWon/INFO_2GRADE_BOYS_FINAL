@@ -8,8 +8,6 @@ namespace FacilityEscape
         [SerializeField] private MultiEscapeGame game;
         [SerializeField] private EscapeRole role;
         [SerializeField] private Camera viewCamera;
-        [Tooltip("B만 보는 안내판 전용 레이어. 안내판과 동일하게 설정하세요.")]
-        [SerializeField, Range(8, 31)] private int clueLayer = 30;
         [Tooltip("이 컴퓨터에서 마우스로 조종할 플레이어만 활성화합니다.")]
         [SerializeField] private bool localInput = true;
         [SerializeField, Min(0.1f)] private float interactionDistance = 3;
@@ -21,7 +19,7 @@ namespace FacilityEscape
 
         public EscapeRole Role => role;
         public MultiEscapeGame Game => game;
-        public bool SensoryRestrictionsReleased => game != null && game.Rules != null && game.Rules.Stage == EscapeStage.Escaped;
+        public bool IsReleased => game != null && game.Rules != null && game.Rules.Stage == EscapeStage.Escaped;
         public Camera ViewCamera => viewCamera;
         public bool LocalInput { get => localInput; set => localInput = value; }
         public System.Func<bool> IsPointerBlocked { get; set; }
@@ -29,8 +27,6 @@ namespace FacilityEscape
         private Quaternion initialCameraRotation;
         private Vector2 look;
         private int originalCullingMask;
-        private MultiGrayscaleCamera grayscale;
-        private bool originalGrayscaleEnabled;
         private int ignoreMouseThroughFrame;
         public Ray InteractionRay => viewCamera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
 
@@ -46,13 +42,6 @@ namespace FacilityEscape
             }
             originalCullingMask = viewCamera.cullingMask;
             initialCameraRotation = viewCamera.transform.localRotation;
-            grayscale = viewCamera.GetComponent<MultiGrayscaleCamera>();
-            originalGrayscaleEnabled = grayscale != null && grayscale.enabled;
-            if (role == EscapeRole.Blindfolded && grayscale == null)
-            {
-                grayscale = viewCamera.gameObject.AddComponent<MultiGrayscaleCamera>();
-                originalGrayscaleEnabled = false;
-            }
         }
 
         private void OnEnable()
@@ -65,19 +54,16 @@ namespace FacilityEscape
         {
             if (game != null) game.StateChanged -= RefreshRestraints;
             if (viewCamera != null) viewCamera.cullingMask = originalCullingMask;
-            if (grayscale != null) grayscale.enabled = originalGrayscaleEnabled;
             for (int i = 0; i < movementWhileFree.Length; i++)
                 if (movementWhileFree[i] != null) movementWhileFree[i].enabled = originalMovementEnabled[i];
         }
 
         private void RefreshRestraints()
         {
-            bool free = SensoryRestrictionsReleased;
-            bool blindfolded = role == EscapeRole.Blindfolded && !free;
+            bool free = IsReleased;
             if (viewCamera != null)
-                viewCamera.cullingMask = blindfolded
-                    ? originalCullingMask & ~(1 << clueLayer) : (originalCullingMask | (1 << clueLayer)) & (role == EscapeRole.Observer && !free ? ~(1 << 29) : -1);
-            if (grayscale != null) grayscale.enabled = blindfolded;
+                viewCamera.cullingMask = free || role == EscapeRole.ParticipantB
+                    ? originalCullingMask | (1 << 29) : originalCullingMask & ~(1 << 29);
             for (int i = 0; i < movementWhileFree.Length; i++)
                 if (movementWhileFree[i] != null)
                     movementWhileFree[i].enabled = free && originalMovementEnabled[i];
@@ -105,6 +91,15 @@ namespace FacilityEscape
             look = Vector2.zero;
             SuppressMouseForTwoFrames();
             if (viewCamera != null) viewCamera.transform.localRotation = initialCameraRotation;
+        }
+
+        public void FaceBooth()
+        {
+            ResetView();
+            var target = Quaternion.Inverse(viewCamera.transform.parent.rotation) * Quaternion.Euler(2,0,0);
+            look.x = Mathf.DeltaAngle(initialCameraRotation.eulerAngles.y,target.eulerAngles.y);
+            look.y = Mathf.DeltaAngle(target.eulerAngles.x,initialCameraRotation.eulerAngles.x);
+            Look(Vector2.zero);
         }
 
         public void Look(Vector2 delta)

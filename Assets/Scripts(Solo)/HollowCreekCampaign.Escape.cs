@@ -10,6 +10,7 @@ namespace HollowCreek
         Transform escape;
         bool duct, falling, burst, sealedRoom, slidingUnder;
         float remaining, shutterTime, secondTime, slideUntil;
+        [SerializeField] GameObject pipeWater, pipeSplash, pipeBurst;
         GameObject breakPanel;
         Light ventLight;
         GameObject rack, debris, doorA, doorB, block, leak;
@@ -84,17 +85,23 @@ namespace HollowCreek
         void BuildEscape(bool vent)
         {
             duct=vent;
-            escape=Instantiate(Resources.Load<GameObject>(vent?"D9/EscapeDuct":"D9/EscapeLab")).transform;
+            escape=Instantiate(Resources.Load<GameObject>(vent?"D9/EscapeDuct":"D9/EscapePumpLab")).transform;
             escape.position=Origin;
             foreach(var r in escape.GetComponentsInChildren<MeshRenderer>()){
                 var key=r.name.Split('.')[0];
                 r.sharedMaterial=Finish(key switch{
+                    "Rust"=>new Color(.42f,.17f,.08f),"Tank"=>new Color(.17f,.25f,.28f),
                     "Deck"=>new Color(.31f,.34f,.34f),"Shell"=>vent?new Color(.36f,.43f,.45f):new Color(.48f,.53f,.47f),
                     "Rails"=>new Color(.12f,.15f,.16f),"Guide"=>Signal,"Lamp"=>new Color(.91f,.95f,1),
                     _=>new Color(.21f,.25f,.25f)});
                 if(key=="Deck"||key=="Shell"||key=="Lid")r.gameObject.AddComponent<MeshCollider>();
             }
             if(vent){
+                Chevron(25.8f,0,180,Signal);Chevron(26,-11.9f,-90,Signal);
+                Chevron(24,-12,-90,Signal);Chevron(10.2f,-12,180,Signal,-4);
+                Chevron(10,-35.9f,90,Signal,-4);Chevron(14,-36,90,Signal,-4);
+                Chevron(40,-36,90,Signal,-4);Chevron(54,-36,180,Signal,-4);
+                Chevron(54,-49.6f,90,Signal,-4);
                 doorA=Equipment("BlastShutter",new Vector3(31,2.5f,0),new Vector3(.21f,1.65f,2),90);
                 doorB=Equipment("BlastShutter",new Vector3(59,-1.5f,-36),new Vector3(.21f,1.65f,2),90);
                 Target(new Vector3(58.6f,-3.15f,-50),Interaction.Exit,"출구 덮개 밀기");
@@ -122,24 +129,455 @@ namespace HollowCreek
                 foreach(int side in new[]{-1,1})
                     Box("Channel",new Vector3(40+side*1.96f,2.1f,2.1f),new Vector3(.1f,4.3f,.8f),Color.gray);
                 Box("Hot pipe",new Vector3(41,4.07f,0),new Vector3(.23f,.23f,4),Color.gray,false);
-                leak=new GameObject("Ruptured supply");leak.transform.SetParent(escape,false);
-                leak.transform.localPosition=new Vector3(40,3.4f,1.65f);
-                var spray=leak.AddComponent<ParticleSystem>();
-                var main=spray.main;main.startSize=.083f;main.startSpeed=5;main.startLifetime=.78f;main.gravityModifier=.4f;
-                var emission=spray.emission;emission.rateOverTime=820;
-                var droplets=spray.GetComponent<ParticleSystemRenderer>();
-                droplets.renderMode=ParticleSystemRenderMode.Mesh;
-                droplets.mesh=Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
-                droplets.sharedMaterial=Finish(new Color(.43f,.71f,.87f));
-                leak.transform.localRotation=Quaternion.Euler(122,0,0);leak.SetActive(false);
+                PreparePipeLeak();
                 for(int x=0;x<=48;x+=6)Beacon(new Vector3(x,3,0),x==42?Alarm:new Color(.62f,.85f,1),8);
                 Beacon(new Vector3(55,3,0),new Color(.62f,.85f,1),8);
                 Beacon(new Vector3(62,3,0),Signal,9);
                 for(int z=6;z<=36;z+=6)Beacon(new Vector3(48,3,-z),Alarm,8);
-                Target(new Vector3(57.6f,.85f,-50),Interaction.Vent,"환풍구 진입");
+                BuildPumpWing();
                 Equipment("BrokenSlab",new Vector3(45,1.5f,-46),new Vector3(6,3,2));
             }
         }
+        GameObject pumpGate, pumpSlab;
+        Light gateLamp;
+        float gateClock, breachClock, slabClock;
+        bool gatePassed, gateBroken, bypass, inPumps, finalRun;
+        readonly List<GameObject> gateBars=new List<GameObject>();
+
+        void Chevron(float x,float z,float yaw,Color color,float floor=0){
+            var rot=Quaternion.Euler(0,yaw,0);
+            for(int side=-1;side<=1;side+=2){
+                var bar=Box("Guide turn",new Vector3(x,floor+.018f,z)+rot*new Vector3(side*.31f,0,0),
+                    new Vector3(.93f,.018f,.105f),color,false);
+                bar.transform.localRotation=rot*Quaternion.Euler(0,side*44,0);
+            }
+        }
+        enum CoolingPhase { Approach, Hide, Search, Quiet, Alarm }
+        CoolingPhase cooling;
+        GameObject storeDoor, relayDoor, relayHandle;
+        Light storeLamp, relayLamp;
+        float searchTime, storeOpen, relayOpen;
+        bool warned, crossed;
+        float shelterSide;
+        Light shelfLight;
+        public bool SearchingShelf => cooling==CoolingPhase.Search && Rules.stage==Stage.Chase;
+        public float InspectionWeight => SearchingShelf ?
+            Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.6f,3.65f,searchTime))*
+            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.8f,7.65f,searchTime))) : 0;
+
+        // The rig's nose points down local +X in both Run and VentCrawl.
+        void FaceTravel(Vector3 travel,float turnRate=0)
+        {
+            travel.y=0;
+            if(travel.sqrMagnitude<.000001f)return;
+            var facing=Quaternion.LookRotation(travel)*Quaternion.Euler(0,-90,0);
+            monster.rotation=turnRate>0 ? Quaternion.RotateTowards(monster.rotation,facing,turnRate*Time.deltaTime) : facing;
+        }
+        void InspectShelf(Vector3 m,float dt)
+        {
+            bool leaving=searchTime>7.65f;
+            var stop=new Vector3(64+.27f*shelterSide,0,-148.93f);
+            var goal=leaving?new Vector3(64,0,-141):stop;
+            var next=Vector3.MoveTowards(m,goal,dt*(leaving?2.7f:3.6f));
+            if(!leaving && (next-stop).sqrMagnitude<.01f)
+                FaceTravel(new Vector3(shelterSide,0,.085f*Mathf.Sin(searchTime*2.1f)),220);
+            else FaceTravel(next-m,360);
+            monster.position=Origin+next;
+            shelfLight.intensity=InspectionWeight*(2.1f+.14f*Mathf.Sin(searchTime*5));
+        }
+
+        const float SweepDuration=11f;
+        static readonly Vector3 RelayPoint=new Vector3(99.2f,1.4f,-176);
+        string CoolingObjective => cooling switch {
+            CoolingPhase.Hide => "보관실 · 초록 선반을 돌아 안쪽에 숨기",
+            CoolingPhase.Search => "수색 중 · 녹색등이 켜질 때까지 몸을 숨기세요",
+            CoolingPhase.Quiet => "비상 전원실 · 주황색 차단기 작동 [E]",
+            CoolingPhase.Alarm => crossed ? "격리문으로 달리세요!" : "경보 발생 · 녹색 화살표를 따라 냉각실 탈출",
+            _ => "오른쪽으로 꺾어 보관실까지 달리세요"
+        };
+        void BuildCooling()
+        {
+            cooling=CoolingPhase.Approach;
+            searchTime=storeOpen=relayOpen=0;
+            warned=crossed=false;
+            var blue=new Color(.38f,.61f,.87f);
+            var steel=new Color(.18f,.24f,.26f);
+            foreach(int z in new[]{128,138,166,175})Beacon(new Vector3(64,3,-z),blue,10);
+            foreach(int x in new[]{57,71}){
+                Beacon(new Vector3(x,2,-149),Signal,5);
+                for(int i=0;i<3;i++)Box("Guide shelter",new Vector3(x,1.1f+i*.25f,-147.22f),new Vector3(1.5f,.065f,.06f),Signal,false);
+            }
+            Beacon(new Vector3(64,3,-151),Alarm,9);storeLamp=practicals[practicals.Count-1];
+            Beacon(new Vector3(64,2,-148),new Color(.98f,.61f,.41f),3.7f);
+            shelfLight=practicals[practicals.Count-1];shelfLight.intensity=0;
+            storeDoor=Equipment("BlastShutter",new Vector3(64,2.15f,-158),new Vector3(4,4.3f,.25f));
+            relayDoor=Equipment("BlastShutter",new Vector3(96,2.15f,-182),new Vector3(4,4.3f,.25f));
+            for(int x=72;x<=88;x+=8)Beacon(new Vector3(x,3,-176),blue,9);
+            for(int z=188;z<=196;z+=8)Beacon(new Vector3(96,3,-z),Alarm,9);
+            Beacon(new Vector3(98,2.6f,-176),Alarm,8);relayLamp=practicals[practicals.Count-1];
+            Equipment("LabAnalyzer",new Vector3(96,1.2f,-172),new Vector3(3,2.4f,1.6f));
+            Box("Relay cabinet",RelayPoint+Vector3.right*1.05f,new Vector3(1.55f,2.8f,2.6f),steel);
+            Box("Relay slot",RelayPoint+Vector3.right*.23f,new Vector3(.13f,1.16f,.6f),Color.black,false);
+            relayHandle=Box("Trip lever",RelayPoint+Vector3.down*.32f,new Vector3(.38f,.19f,.77f),Alarm,false);
+            for(int i=0;i<4;i++)Box("Relay grille",RelayPoint+new Vector3(.25f,.98f+i*.09f,0),new Vector3(.11f,.043f,1.8f),Color.black,false);
+            for(int x=16;x<=88;x+=8)Beacon(new Vector3(x,3,-196),x%24==0?Alarm:blue,10);
+            for(int z=156;z<=188;z+=8)Beacon(new Vector3(16,3,-z),Alarm,9);
+            for(int x=24;x<=48;x+=8)Beacon(new Vector3(x,3,-152),blue,9);
+            Beacon(new Vector3(48,3,-143),blue,9);Beacon(new Vector3(56,3,-135),Signal,10);
+            Equipment("BrokenSlab",new Vector3(73,1.5f,-197.12f),new Vector3(3,3,1.8f));
+            Equipment("LabCabinet",new Vector3(57,1.6f,-194.9f),new Vector3(2,3.2f,1.8f));
+            Equipment("BrokenSlab",new Vector3(17,1.4f,-173),new Vector3(1.95f,2.8f,3));
+            Equipment("LabAnalyzer",new Vector3(32,1.25f,-151),new Vector3(2,2.5f,1.95f));
+            Chevron(70,-120,-90,Signal);Chevron(64,-120,180,Signal);
+            Chevron(64,-137,180,Signal);Chevron(64,-146,180,Signal);
+            Chevron(62.5f,-152,-90,Signal);Chevron(65.5f,-152,90,Signal);
+            Chevron(59,-151,0,Signal);Chevron(69,-151,0,Signal);
+            Chevron(64,-156,180,Signal);Chevron(64,-168,180,Signal);
+            Chevron(64,-176,90,Signal);Chevron(79,-176,90,Signal);
+            Chevron(91,-176,90,Signal);Chevron(96,-180,180,Signal);
+            Chevron(96,-196,-90,Signal);Chevron(86,-196,-90,Signal);
+            Chevron(76,-195,-90,Signal);Chevron(60,-197,-90,Signal);
+            Chevron(44,-196,-90,Signal);Chevron(29,-196,-90,Signal);
+            Chevron(16,-196,0,Signal);Chevron(16,-185,0,Signal);
+            Chevron(15,-175,0,Signal);Chevron(16,-162,0,Signal);
+            Chevron(16,-152,90,Signal);Chevron(29,-153,90,Signal);
+            Chevron(48,-152,0,Signal);Chevron(48,-136,90,Signal);
+            Chevron(56,-136,0,Signal);Chevron(56,-120,-90,Signal);
+        }
+        bool NearRelay => cooling==CoolingPhase.Quiet &&
+            Vector3.Distance(player.viewCamera.transform.position,Origin+RelayPoint)<2.6f;
+        void PowerRelay()
+        {
+            if(!NearRelay)return;
+            cooling=CoolingPhase.Alarm;
+            relayHandle.transform.localPosition+=Vector3.up*.64f;
+            relayHandle.GetComponent<Renderer>().sharedMaterial=Finish(Signal);
+            relayLamp.color=Signal;
+            Impact(.8f);Say("전원이 들어왔다. 소리를 들었어! 오른쪽 문으로 뛰어!",3);
+        }
+        // True while the pursuer searches or listens instead of following footprints.
+        bool CoolingTick(Vector3 p,float dt)
+        {
+            if(cooling==CoolingPhase.Approach){
+                if(p.z> -132)return false;
+                cooling=CoolingPhase.Hide;
+                Say("선반 끝을 돌아서 녹색등 아래 숨어!",3);
+            }
+            var m=monster.position-Origin;
+            bool behind=Mathf.Abs(p.x-64)>2.52f && p.z< -147.15f && p.z> -150.6f;
+            if(cooling==CoolingPhase.Hide){
+                if(!behind || m.z> -139 || m.z< -150.7f)return false;
+                // The lower panel hides the body even when the player can see through the shelf.
+                var eyes=monster.position+Vector3.up*.85f;
+                var line=player.transform.position+Vector3.up*.85f-eyes;
+                bool occluded=false;
+                foreach(var hit in Physics.RaycastAll(eyes,line,line.magnitude,~0,QueryTriggerInteraction.Ignore))
+                    if(hit.collider is MeshCollider && hit.transform.IsChildOf(escape)){occluded=true;break;}
+                if(!occluded)return false;
+                cooling=CoolingPhase.Search;searchTime=0;
+                shelterSide=Mathf.Sign(p.x-64);
+                shelfLight.transform.localPosition=new Vector3(64+shelterSide*1.62f,2.25f,-147.8f);
+                trail.Clear();Impact(.3f);
+            }
+            if(cooling==CoolingPhase.Search){
+                if(!behind){
+                    shelfLight.intensity=0;
+                    cooling=CoolingPhase.Hide;
+                    trail.Enqueue(Origin+new Vector3(64,0,-152));lastTrail=player.transform.position;
+                    trail.Enqueue(lastTrail);Say("들켰다! 선반 뒤로 다시 숨어!",2);return false;
+                }
+                searchTime+=dt;
+                InspectShelf(m,dt);
+                PursuerDistance=Vector3.Distance(monster.position,player.transform.position);
+                storeLamp.intensity=1.25f+.7f*Mathf.Sin(searchTime*4);
+                if(searchTime<SweepDuration)return true;
+                cooling=CoolingPhase.Quiet;storeLamp.color=Signal;storeLamp.intensity=1.5f;
+                trail.Enqueue(Origin+new Vector3(64,0,-152));lastTrail=Origin+new Vector3(64,0,-152);
+                Say("놈이 돌아섰다. 녹색 문 너머 차단기를 올려.",3);
+            }
+            storeOpen=Mathf.Min(1,storeOpen+dt);
+            storeDoor.transform.localPosition=new Vector3(64,2.15f+4.4f*storeOpen,-158);
+            if(cooling==CoolingPhase.Quiet){
+                PursuerDistance=Vector3.Distance(monster.position,player.transform.position);
+                if(PursuerDistance<1.05f){Die();return true;}
+                if(p.z< -152 && Vector3.Distance(lastTrail,player.transform.position)>.5f){
+                    lastTrail=player.transform.position;trail.Enqueue(lastTrail);
+                }
+                if(!warned && p.x>90){warned=true;Say("정면의 주황색 손잡이! E로 비상문을 열어.",3);}
+                return true;
+            }
+            relayOpen=Mathf.Min(1,relayOpen+dt);
+            relayDoor.transform.localPosition=new Vector3(96,2.15f+4.4f*relayOpen,-182);
+            if(!crossed && p.x<22){crossed=true;Impact(.55f);Say("오른쪽으로 꺾어! 격리문까지 뛰어!",3);}
+            return false;
+        }
+
+        void BuildPumpWing()
+        {
+            player.boundary=Mathf.Max(player.boundary,330);
+            gateClock=breachClock=slabClock=0;
+            gatePassed=gateBroken=bypass=inPumps=finalRun=false;
+            gateBars.Clear();
+            pumpGate=Equipment("BlastShutter",new Vector3(48,6.45f,-74),new Vector3(4,4.3f,.25f));
+            pumpSlab=Equipment("BrokenSlab",new Vector3(66,5.7f,-95.06f),new Vector3(2.4f,3.1f,2));
+            Equipment("LabAnalyzer",new Vector3(59,1.2f,-97.1f),new Vector3(2,2.4f,1.6f),90);
+            Equipment("BrokenSlab",new Vector3(79,1.42f,-107),new Vector3(2,2.84f,3));
+            Equipment("LabCabinet",new Vector3(81.1f,1.58f,-114),new Vector3(1.8f,3.16f,2.2f));
+            Equipment("BrokenSlab",new Vector3(47,1.5f,-119),new Vector3(4,3,2));
+            for(int i=0;i<6;i++)
+                gateBars.Add(Box("Shutter countdown",new Vector3(46.5f+.6f*i,3.58f,-73.7f),new Vector3(.52f,.21f,.09f),Alarm,false));
+            Beacon(new Vector3(48,3,-72),Alarm,7);
+            gateLamp=practicals[practicals.Count-1];
+            var cold=new Color(.45f,.74f,.92f);
+            for(int z=44;z<=92;z+=8)Beacon(new Vector3(48,3,-z),cold,9);
+            for(int z=68;z<=88;z+=10)Beacon(new Vector3(36,3,-z),Signal,9);
+            for(int x=48;x<=80;x+=8) {
+                Beacon(new Vector3(x,3,-96),x==64?Alarm:cold,10);
+                Beacon(new Vector3(x,3,-120),Alarm,9);
+            }
+            Beacon(new Vector3(80,3,-108),cold,10);
+            Chevron(9,-1.06f,90,Signal);Chevron(14,-1.05f,43,Signal);
+            Chevron(17.5f,1.15f,90,Signal);Chevron(20.5f,1.08f,137,Signal);
+            Chevron(24,-1.4f,90,Signal);Chevron(27,-1.36f,39,Signal);
+            Chevron(30,1.12f,90,Signal);Chevron(47.8f,0,180,Signal);
+            Chevron(48,-17,180,Signal);
+            Chevron(49.45f,-42,180,Signal);Chevron(49.45f,-49,180,Signal);
+            Chevron(48,-55,180,Signal);Chevron(48,-61,180,Signal);
+            Chevron(46,-68,-90,Signal);Chevron(40,-68,-90,Signal);
+            Chevron(36,-70,180,Signal);Chevron(36,-82,180,Signal);
+            Chevron(38,-88,90,Signal);Chevron(45,-88,90,Signal);
+            Chevron(48,-90,180,Signal);Chevron(50,-96,90,Signal);
+            Chevron(57,-95.1f,90,Signal);Chevron(64,-97,90,Signal);
+            Chevron(79.5f,-96,180,Signal);Chevron(81,-104,180,Signal);
+            Chevron(79,-112,180,Signal);
+            Chevron(80,-119.8f,-90,Signal);Chevron(77,-120,-90,Signal);
+            BuildCooling();
+            Target(new Vector3(53.6f,.85f,-124),Interaction.Vent,"환풍구 진입");
+        }
+
+        void PumpTick(Vector3 p,float dt)
+        {
+            if(gateClock==0)Say("방화 셔터가 닫힌다! 늦으면 오른쪽 정비 통로로!",3);
+            float previous=gateClock;
+            gateClock+=dt;
+            if(p.z<= -75 && p.x>46 && !bypass)gatePassed=true;
+            if(!bypass && !gatePassed && p.x<45 && p.z> -90){
+                bypass=true;Say("배관을 따라 돌아가! 끝에서 왼쪽!",2);
+            }
+            const float deadline=3.55f;
+            if(!gateBroken){
+                int lit=Mathf.CeilToInt(6*Mathf.Clamp01(1-gateClock/deadline));
+                for(int i=0;i<gateBars.Count;i++)gateBars[i].SetActive(i<lit);
+                gateLamp.intensity=lit>0?1.6f+Mathf.Sin(gateClock*12):.65f;
+                // Don't drop the door through either actor.
+                var m=monster.position-Origin;
+                if(Mathf.Abs(p.z+74)<1 && p.x>46 && gateClock>=deadline && previous<=deadline && !gatePassed)
+                    gateClock=deadline;
+                float drop=Mathf.Clamp01((gateClock-deadline)/.55f);
+                pumpGate.transform.localPosition=new Vector3(48,6.45f-4.3f*drop*drop,-74);
+                if(m.x>46 && m.z< -72.7f && m.z> -75 && !bypass){
+                    if(breachClock==0)Impact(.6f);
+                    breachClock+=dt;
+                    if(breachClock>.85f || drop<.5f){
+                        gateBroken=true;Impact();pumpGate.SetActive(false);
+                        gateLamp.intensity=.25f;
+                        foreach(var bar in gateBars)bar.SetActive(false);
+                    }
+                }
+            }
+            if(!inPumps && p.z< -93){
+                inPumps=true;Impact(.4f);Say("왼쪽 펌프실로! 바닥 화살표를 따라가!",2);
+            }
+            if(inPumps && p.x>55 && slabClock<1){
+                slabClock=Mathf.Min(1,slabClock+dt);
+                pumpSlab.transform.localPosition=new Vector3(66,5.7f-4.15f*slabClock*slabClock,-95.06f);
+                if(slabClock>=1)Impact(.85f);
+            }
+            if(!finalRun && p.z< -110){
+                finalRun=true;Impact(.5f);Say("끝에서 오른쪽! 보관실에서 놈을 따돌려!",3);
+            }
+        }
+
+
+        void PreparePipeLeak()
+        {
+            leak=new GameObject("Ruptured supply");
+            leak.transform.SetParent(escape,false);
+            leak.SetActive(false);
+            var impact=new Vector3(40,.036f,-.48f);
+            var source=new Vector3(40,3.4f,1.65f);
+            leak.transform.localPosition=impact;
+            var fx=Instantiate(pipeWater,leak.transform,false);
+            var waterShader=Resources.Load<Shader>("D9/PipeWater");
+            foreach(var ps in fx.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main=ps.main;
+                bool jet=ps.name=="beam";
+                bool foam=ps.name.StartsWith("splash");
+                bool first=ps.name.EndsWith("_start");
+                main.loop=!first;
+                main.playOnAwake=true;
+                main.startDelay=jet?0f:.14f;
+                main.scalingMode=ParticleSystemScalingMode.Local;
+                main.startColor=new Color(1,1,1,foam?.92f:.98f);
+                var fade=ps.colorOverLifetime;
+                var gradient=new Gradient();
+                gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(.83f,.81f,.70f),1)},
+                    new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(1,.8f),new GradientAlphaKey(.15f,1)});
+                fade.enabled=true;fade.color=gradient;
+                if(jet){
+                    // The authored beam extends seven metres up from its splash point.
+                    var span=source-impact;
+                    ps.transform.localRotation=Quaternion.FromToRotation(Vector3.up,span);
+                    const float width=1.72f;
+                    ps.transform.localScale=new Vector3(width,span.magnitude/7f,width);
+                    player.SetPressureRoot(leak.transform);
+                    player.AddStream(span,Vector3.zero,.75f*width);
+                    main.duration=1.55f;
+                }else if(ps.gameObject==fx){
+                    main.startSizeMultiplier*=.58f;
+                }else ps.transform.localScale=Vector3.one*(foam?.61f:.67f);
+                var renderer=ps.GetComponent<ParticleSystemRenderer>();
+                if(ps.gameObject==fx){
+                    renderer.enabled=false;
+                    continue;
+                }
+                if(foam){
+                    var sheet=ps.textureSheetAnimation;
+                    sheet.enabled=false;
+                    renderer.SetActiveVertexStreams(new List<ParticleSystemVertexStream>{
+                        ParticleSystemVertexStream.Position,ParticleSystemVertexStream.Normal,
+                        ParticleSystemVertexStream.Color,ParticleSystemVertexStream.UV});
+                    renderer.renderMode=ParticleSystemRenderMode.Billboard;
+                    renderer.alignment=ParticleSystemRenderSpace.Velocity;
+                    main.startSize3D=true;
+                    main.startSizeX=.16f; main.startSizeY=.29f; main.startSizeZ=.1f;
+                    var emission=ps.emission;
+                    emission.rateOverTime=285;
+                    main.startSpeedMultiplier*=1.35f;
+                    main.maxParticles=420;
+                }
+                var mat=new Material(waterShader);
+                mat.SetVector("_Impact",leak.transform.position);
+                mat.SetFloat("_Mode",jet?0:foam?1:ps.name.Contains("ring")?3:2);
+                renderer.sharedMaterial=mat;
+                ps.gameObject.AddComponent<PropMaterialLifetime>().owned=mat;
+            }
+            BuildCascade(source-impact,waterShader);
+        }
+
+        void BuildCascade(Vector3 source,Shader shader)
+        {
+            var vertices=new List<Vector3>();
+            var uv=new List<Vector2>();
+            var indices=new List<int>();
+            Material Layer(float mode,Vector3 at)
+            {
+                var mat=new Material(shader);
+                mat.SetFloat("_Mode",mode);
+                mat.SetVector("_Impact",leak.transform.position+at);
+                leak.AddComponent<PropMaterialLifetime>().owned=mat;
+                return mat;
+            }
+            var droplets=Layer(1,Vector3.zero); droplets.renderQueue=3002;
+            var mist=Layer(5,Vector3.zero); mist.renderQueue=3001;
+            void Splash(Vector3 end,bool burst)
+            {
+                var obj=Instantiate(burst?pipeBurst:pipeSplash,leak.transform,false);
+                obj.transform.localPosition=end;
+                var ring=Layer(3,end);
+                foreach(var ps in obj.GetComponentsInChildren<ParticleSystem>(true)){
+                    var r=ps.GetComponent<ParticleSystemRenderer>();
+                    // The one-shot prefab owns these as sub-emitters. Release them before
+                    // activation so the impact can run continuously after the burst ends.
+                    if(!burst){
+                        var subs=ps.subEmitters;
+                        for(int i=subs.subEmittersCount-1;i>=0;i--)subs.RemoveSubEmitter(i);
+                        subs.enabled=false;
+                    }
+                    bool spray=ps.name is "particles" or "splash_long" or "splash_particles";
+                    bool haze=ps.name is "splash_ground" or "splash_view";
+                    if(!spray&&!haze&&ps.name!="water_ring"){
+                        r.enabled=false;
+                        var unused=ps.emission;unused.enabled=false;
+                        continue;
+                    }
+                    var m=ps.main;
+                    m.loop=!burst;m.playOnAwake=true;m.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;m.startDelay=burst?0:.18f;
+                    m.startColor=Color.white;m.scalingMode=ParticleSystemScalingMode.Local;
+                    var tint=ps.colorOverLifetime;tint.enabled=false;
+                    if(ps.name=="water_ring"){
+                        ps.transform.localScale=Vector3.one*.46f;
+                        r.sharedMaterial=ring;
+                        continue;
+                    }
+                    r.sharedMaterial=haze?mist:droplets;
+                    var sheet=ps.textureSheetAnimation;sheet.enabled=false;
+                    r.SetActiveVertexStreams(new List<ParticleSystemVertexStream>{ParticleSystemVertexStream.Position,
+                        ParticleSystemVertexStream.Normal,ParticleSystemVertexStream.Color,ParticleSystemVertexStream.UV});
+                    r.renderMode=ParticleSystemRenderMode.Billboard;
+                    r.alignment=haze?ParticleSystemRenderSpace.View:ParticleSystemRenderSpace.Velocity;
+                    var shape=ps.shape;shape.enabled=true;shape.shapeType=ParticleSystemShapeType.Cone;
+                    shape.rotation=new Vector3(-90,0,0);shape.angle=burst?70:haze?60:46;shape.radius=burst?.76f:.42f;
+                    ps.transform.localRotation=Quaternion.identity;
+                    ps.transform.localScale=Vector3.one;
+                    var velocity=ps.velocityOverLifetime;velocity.enabled=false;
+                    var limit=ps.limitVelocityOverLifetime;limit.enabled=false;
+                    var force=ps.forceOverLifetime;force.enabled=false;
+                    var size=ps.sizeOverLifetime;size.enabled=true;size.separateAxes=false;
+                    size.size=new ParticleSystem.MinMaxCurve(1f,new AnimationCurve(
+                        new Keyframe(0,haze?.32f:1f),new Keyframe(.38f,1f),new Keyframe(1,0)));
+                    m.startLifetime=new ParticleSystem.MinMaxCurve(.46f,haze?.74f:1.02f);
+                    m.startSpeed=new ParticleSystem.MinMaxCurve(haze?.65f:2.6f,haze?1.55f:burst?7:6.2f);
+                    m.gravityModifier=haze?0:1.15f;
+                    m.startSize3D=true;m.startSizeX=haze?1.65f:.084f;m.startSizeY=haze?1.38f:.19f;
+                    if(!burst && ps.name=="particles"){
+                        // A steep inner plume rises about a metre; the outer spray stays wide.
+                        shape.angle=29f;
+                        shape.randomDirectionAmount=0;
+                        shape.sphericalDirectionAmount=0;
+                        shape.radius=.33f;
+                        m.startSpeed=new ParticleSystem.MinMaxCurve(4.65f,5.25f);
+                        m.startLifetime=new ParticleSystem.MinMaxCurve(.83f,1.04f);
+                        m.startSizeX=.092f;
+                        m.startSizeY=.22f;
+                    }
+                    m.maxParticles=burst?180:210;
+                    var emission=ps.emission;emission.enabled=true;emission.rateOverTime=burst?0:haze?18:180;
+                    emission.SetBursts(new[]{new ParticleSystem.Burst(0,(short)(burst?125:15))});
+                }
+            }
+            Splash(Vector3.zero,true);
+            foreach(int side in new[]{-1,1})
+            for(int layer=0;layer<3;layer++){
+                var start=source+new Vector3(side*(.32f+.48f*layer),-.13f*layer,0);
+                var end=new Vector3(side*(1.65f+.47f*layer),-.032f,layer==0?-.66f:layer==1?.26f:1.38f);
+                float radius=.44f-layer*.068f;
+                Vector3 Point(float t)=>Vector3.Lerp(start,end,t)+Vector3.up*(2.55f*t*(1-t));
+                for(int j=0;j<4;j++)player.AddStream(Point(j*.25f),Point((j+1)*.25f),radius);
+                Splash(end,false);
+                const int rings=72, sides=36;
+                for(int j=0;j<=rings;j++){
+                    float t=(float)j/rings;
+                    var tangent=(Point(t+.01f)-Point(t-.01f)).normalized;
+                    var across=Vector3.Cross(tangent,Vector3.forward).normalized;
+                    var depth=Vector3.Cross(tangent,across);
+                    for(int k=0;k<=sides;k++){
+                        float a=k*2*Mathf.PI/sides;
+                        int v=vertices.Count;
+                        vertices.Add(Point(t)+radius*((1+1.1f*t)*Mathf.Cos(a)*across+.63f*Mathf.Sin(a)*depth));
+                        uv.Add(new Vector2((float)k/sides,t));
+                        if(j>0&&k>0)indices.AddRange(new[]{v-sides-2,v-1,v,v-sides-2,v,v-sides-1});
+                    }
+                }
+            }
+            var mesh=new Mesh{name="Ruptured main / spray fan"};
+            mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);mesh.RecalculateNormals();
+            leak.AddComponent<MeshFilter>().sharedMesh=mesh;
+            leak.AddComponent<MeshRenderer>().sharedMaterial=Layer(4,Vector3.zero);
+            leak.AddComponent<PropMaterialLifetime>().ownedMesh=mesh;
+        }
+
         void StartEscape(bool vent)
         {
             if(!escape)BuildEscape(vent);
@@ -153,6 +591,11 @@ namespace HollowCreek
             lastTrail=player.transform.position;trail.Clear();trail.Enqueue(lastTrail);
             monster.localScale=monsterRestScale*(vent?.45f:1);
             monster.position=lastTrail+Vector3.left*9;monster.gameObject.SetActive(true);
+            FaceTravel(Vector3.right);
+            var driver=monster.GetComponentInChildren<ProjectNullAnimationDriver>();
+            if(driver)driver.SetPursuit(this);
+            var visual=monster.GetComponentInChildren<MarrowVisual>();
+            if(visual)visual.pursuit=this;
             Busy=false;player.InputBlocked=false;hud.Capture(true);
             Say(vent?"셔터를 피해 아래로 내려가세요. 초록 불빛이 출구입니다.":"달리세요! 무너진 통로 앞에서 Ctrl 또는 C로 슬라이딩",4);
         }
@@ -170,7 +613,8 @@ namespace HollowCreek
             if(!trigger||(ambushMask&bit)!=0)return;
             ambushMask|=bit;monster.position=Origin+at;
             trail.Clear();lastTrail=player.transform.position;trail.Enqueue(lastTrail);
-            Impact(.7f);Say("앞이 막혔다! 방향을 바꿔!",1.4f);
+            Impact(.7f);
+            Say(bit==4?"오른쪽에서 온다! 왼쪽으로!":bit==2?"오른쪽이다! 왼쪽으로 꺾어!":"앞이 막혔다! 오른쪽 경사로로!",1.4f);
         }
         void EscapeTick()
         {
@@ -188,7 +632,7 @@ namespace HollowCreek
                     burst=true;Impact();
                     StartCoroutine(FlashPipe());
                 }
-                if(p.x>44&&!sealedRoom){
+                if(p.x>42&&!sealedRoom){
                     sealedRoom=true;StartCoroutine(CaveIn());
                 }
                 if(p.z<-12&&p.z>-24){
@@ -200,7 +644,9 @@ namespace HollowCreek
                 if(slidingUnder && p.z>-24 && p.z<-16)
                     player.GetComponent<CharacterController>().Move(Vector3.back*(2.1f*dt));
                 if(slidingUnder && (p.z<-24||p.z>-20) && Time.time>slideUntil){player.SetCrawling(false);slidingUnder=false;}
-                if(p.z<-35){
+                if(p.z< -60 || gateClock>0)PumpTick(p,dt);
+                if(finalRun && CoolingTick(p,dt))return;
+                if(crossed && p.z< -117 && p.z> -127 && p.x<53){
                     Rules.Seal();ventReady=true;remaining=15;Impact();
                     FestivalView.EmergencyReserve();
                     foreach(var l in practicals)l.enabled=false;
@@ -219,17 +665,33 @@ namespace HollowCreek
                     blackout=true; RenderSettings.ambientLight=Color.black;
                     RenderSettings.ambientIntensity=0;RenderSettings.reflectionIntensity=0;
                     monster.gameObject.SetActive(false);
-                    Equipment("BlastShutter",new Vector3(48,2,-34),new Vector3(4,4,.2f));
+                    Equipment("BlastShutter",new Vector3(55,2,-120),new Vector3(.2f,4,4),90);
                     Say("정전이다. 환풍구를 찾아라!",3);return;
                 }
             }
             var foot=player.transform.position;
             if(Vector3.Distance(lastTrail,foot)>.45f){lastTrail=foot;trail.Enqueue(foot);}
+            // Carry unused movement across trail points instead of losing it every frame.
+            float speed=duct?3.48f:3.45f;
+            if(!duct && (gateClock>0 || (sealedRoom && p.z< -6))){
+                speed=Mathf.Lerp(3.6f,finalRun?6.3f:5.7f,Mathf.InverseLerp(9,34,trail.Count));
+                if(cooling==CoolingPhase.Hide && monster.position.z-Origin.z< -136)speed=2.55f;
+                if(cooling==CoolingPhase.Alarm && trail.Count>38)speed=8.25f;
+                if(breachClock>0 && !gateBroken)speed=0;
+            }
+            var previousHunter=monster.position;
+            float budget=speed*dt;
+            while(trail.Count>0 && budget>0){
+                float distance=Vector3.Distance(monster.position,trail.Peek());
+                if(distance>budget)break;
+                monster.position=trail.Dequeue();
+                budget-=distance;
+            }
             var goal=trail.Count>0?trail.Peek():foot;
-            var delta=goal-monster.position;
-            if(delta.sqrMagnitude>.001f)monster.rotation=Quaternion.LookRotation(delta);
-            monster.position=Vector3.MoveTowards(monster.position,goal,dt*(duct?3.48f:3.45f));
-            if(trail.Count>0 && (monster.position-goal).sqrMagnitude<.01f)trail.Dequeue();
+
+
+            monster.position=Vector3.MoveTowards(monster.position,goal,budget);
+            FaceTravel(monster.position-previousHunter);
             PursuerDistance=Vector3.Distance(monster.position,foot);
             if(PursuerDistance<1.05f)Die();
         }
@@ -248,6 +710,7 @@ namespace HollowCreek
         float oldIntensity,oldReflection;
         bool blackout;
         void RestoreLighting(){
+            if(player)player.SetPressureRoot(null);
             if(!blackout)return;
             blackout=false;
             foreach(var l in sunlights)if(l)l.enabled=true;
@@ -288,18 +751,27 @@ namespace HollowCreek
                 var origin=new Vector3(38.3f+(i%7)*.565f,1.38f+i/7*.6f,1.8f);
                 fragments[i]=Box("Spall",origin,new Vector3(.55f,.58f,.14f),new Color(.44f,.46f,.42f),false).transform;
             }
-            var sparks=Instantiate(leak,escape);
-            sparks.SetActive(true);
-            var ps=sparks.GetComponent<ParticleSystem>();
+            var sparks=new GameObject("Pipe sparks");
+            sparks.transform.SetParent(escape,false);
+            sparks.transform.localPosition=new Vector3(40,3.4f,1.65f);
+            sparks.transform.localRotation=Quaternion.Euler(122,0,0);
+            var ps=sparks.AddComponent<ParticleSystem>();
             ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main=ps.main;main.loop=false;main.startSpeed=11;main.startLifetime=.55f;
+            var renderer=ps.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode=ParticleSystemRenderMode.Mesh;
+            renderer.mesh=Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+            var main=ps.main;main.loop=false;main.startSize=.046f;main.startSpeed=11;main.startLifetime=.55f;
             var emission=ps.emission;emission.enabled=false;
             var shape=ps.shape;shape.angle=68;
             ps.GetComponent<Renderer>().sharedMaterial=Finish(new Color(1,.38f,.06f));
             ps.Emit(240);Destroy(sparks,1);
             for(float t=0;t<1.1f;t+=Time.deltaTime){
                 l.intensity=1.35f+54*Mathf.Exp(-t*18);
-                if(t>.37f && !leak.activeSelf)leak.SetActive(true);
+                if(t>.37f && !leak.activeSelf){
+                    leak.SetActive(true);
+                    foreach(var layer in leak.GetComponentsInChildren<ParticleSystem>())
+                        layer.Play(false);
+                }
                 for(int i=0;i<fragments.Length;i++){
                     var shard=fragments[i];
                     float h=1.38f+i/7*.6f+t*(i%4)-9*t*t;

@@ -21,38 +21,15 @@ namespace HollowCreek
         void Start()
         {
             if (!elevatorInteractionPoint || gameObject.scene.name!="SoloScene2") return;
-            var doors=ReviewedProps.Create("Door",null);
-            if (!doors) return;
-
-            doors.transform.SetPositionAndRotation(new Vector3(0,1.54f,-19.07f),Quaternion.Euler(0,180,0));
-            var parts = doors.GetComponentsInChildren<MeshRenderer>();
-            if (parts.Length == 0) return;
-            Bounds FrameBounds()
-            {
-                var bounds = parts[0].bounds;
-                foreach (var part in parts) bounds.Encapsulate(part.bounds);
-                return bounds;
-            }
             float ceiling = 4.2f;
             foreach (var root in gameObject.scene.GetRootGameObjects())
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
                 if (r.name.StartsWith("Ceiling panel ·") && r.bounds.Contains(new Vector3(0,r.bounds.center.y,-19)))
                     ceiling = r.bounds.min.y;
-            var frame = FrameBounds();
-            float floor = .1f;
-            float height = ceiling - .30f - floor;
-            doors.transform.localScale *= height / Mathf.Max(.001f,frame.size.y);
-            frame = FrameBounds();
-            doors.transform.position += new Vector3(-frame.center.x,floor-frame.min.y,0);
-            travel = Mathf.Min(frame.extents.x + .04f,1.74f);
-            barrier=StationPanels.Cabin();
-            indicator = StationPanels.Lift(height,frame.extents.x);
+            HollowCreekSession.CarHeight=ceiling-.4f;
+            StationPanels.CreateCar(HollowCreekSession.CarHeight,out barrier,out indicator,
+                out leftPanel,out rightPanel,out travel);
             indicator.transform.parent.gameObject.SetActive(false);
-            foreach(var panel in doors.GetComponentsInChildren<MeshRenderer>()){
-                if(panel.name=="Frame") continue;
-                if(panel.bounds.center.x<0)leftPanel=panel.transform;
-                else rightPanel=panel.transform;
-            }
         }
 
         void Awake() {
@@ -131,6 +108,8 @@ namespace HollowCreek
                 leftPanel.position=l+Vector3.right*travel;
                 rightPanel.position=r-Vector3.right*travel;
             }
+            HollowCreekSession.BoardingPose=new Pose(transform.position,player.viewCamera.transform.rotation);
+            HollowCreekSession.CarFloor=floor;
             if (transitionCinematic != null) yield return transitionCinematic.Play();
             HollowCreekSession.Enter(2);
             var operation = SceneManager.LoadSceneAsync(nextIndex);
