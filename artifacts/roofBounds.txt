@@ -1,0 +1,67 @@
+SoloScene3
+Ceiling pipe 4 (88.00, 3.70, -0.36) (3.60, 0.06, 0.06) M_Lab_EmergencyRed
+B1 ceiling (0.00, 4.05, -13.00) (36.00, 0.22, 72.00) Carbon
+B1 7m elevator passage | N | lintel (0.00, 3.20, 2.48) (3.20, 1.00, 0.28) B1B2 _ aged cold concrete
+B1 7m elevator passage | S | lintel (0.00, 3.20, 9.48) (3.20, 1.00, 0.28) B1B2 _ aged cold concrete
+B1 enlarged research hall | S | lintel (0.00, 3.20, -7.00) (3.20, 1.00, 0.28) B1B2 _ aged cold concrete
+Ceiling pipe 3 (61.00, 3.70, -0.18) (3.60, 0.06, 0.06) M_Lab_LightMetal
+LED diffuser (-12.00, 3.91, -34.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+B1 bare hexagonal containment room | facet 2 | lintel (0.00, 3.20, 14.32) (3.20, 1.00, 0.28) B1B2 _ aged cold concrete
+B2 Unity-sized bare hexagonal room | ceiling (106.00, 3.85, 0.00) (10.81, 0.00, 9.39) B1B2 _ blackened steel
+Graphite housing (-12.00, 3.98, -34.00) (1.80, 0.10, 0.48) M_Lab_DarkMetal
+B1 three staircase entrances | lintel 2 (-5.20, 3.20, -39.00) (3.30, 1.00, 0.28) B1B2 _ aged cold concrete
+Ceiling pipe 1 (61.00, 3.70, 0.18) (3.60, 0.06, 0.06) M_Lab_LightMetal
+B2 cage to experiment viewing wall | left upper wall (91.20, 3.35, 4.30) (0.28, 0.70, 5.40) B1B2 _ aged cold concrete
+Ceiling panel · 53 (106.00, 3.83, 0.00) (10.81, 0.00, 9.39) M_LabCeiling_Panel
+B2 7m elevator vertical shaft | shaft side frame -1 z5.55 (128.20, 5.55, 0.00) (0.14, 0.16, 6.40) B1B2 _ oxidized blue-grey steel
+Ceramic wall tile · 39 (49.20, 1.85, 8.00) (8.00, 3.62, 0.00) M_LabWall_CeramicTile
+LED diffuser (0.00, 3.91, -22.00) (0.33, 0.05, 1.52) M_Lab_LEDGlow
+LED diffuser (-12.00, 3.91, -10.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+B2 ceiling (86.00, 4.05, 0.00) (84.00, 0.22, 21.00) Carbon
+Right tray rail (0.00, 3.75, -23.43) (4.00, 0.18, 0.08) M_Lab_DarkMetal
+LED diffuser (0.00, 3.91, 2.00) (0.33, 0.05, 1.52) M_Lab_LEDGlow
+LED diffuser (93.00, 3.91, 0.00) (0.33, 0.05, 1.52) M_Lab_LEDGlow
+B1 three staircase entrances | lintel 0 (5.20, 3.20, -39.00) (3.30, 1.00, 0.28) B1B2 _ aged cold concrete
+LED diffuser (0.00, 3.91, -34.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+LED diffuser (77.00, 3.91, 0.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+B1 bare hexagonal containment room | ceiling (0.00, 3.85, 19.00) (10.80, 0.00, 9.35) B1B2 _ blackened steel
+B2 emergency stair | W | lintel (53.20, 3.20, 0.00) (0.28, 1.00, 16.00) B1B2 _ aged cold concrete
+B2 staircase | step 09 (47.53, 1.20, 0.00) (0.67, 2.40, 16.00) B1B2 _ oxidized blue-grey steel
+Left tray rail (0.00, 3.75, -22.57) (4.00, 0.18, 0.08) M_Lab_DarkMetal
+Ceiling pipe 4 (61.00, 3.70, -0.36) (3.60, 0.06, 0.06) M_Lab_EmergencyRed
+LED diffuser (12.00, 3.91, -22.00) (0.33, 0.05, 1.52) M_Lab_LEDGlow
+Ceiling pipe 0 (61.00, 3.70, 0.36) (3.60, 0.06, 0.06) M_Lab_GasPipeBlue
+B2 emergency stair | E | wall 0 (45.20, 1.85, 0.00) (0.28, 3.70, 16.00) B1B2 _ aged cold concrete
+B2 staircase | step 12 (45.53, 1.60, 0.00) (0.67, 3.20, 16.00) B1B2 _ oxidized blue-grey steel
+LED diffuser (64.00, 3.91, 0.00) (0.33, 0.05, 1.52) M_Lab_LEDGlow
+LED diffuser (12.00, 3.91, -10.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+B2 staircase | step 11 (46.20, 1.47, 0.00) (0.67, 2.93, 16.00) B1B2 _ oxidized blue-grey steel
+B2 staircase | step 08 (48.20, 1.07, 0.00) (0.67, 2.13, 16.00) B1B2 _ oxidized blue-grey steel
+B2 staircase | step 10 (46.87, 1.33, 0.00) (0.67, 2.67, 16.00) B1B2 _ oxidized blue-grey steel
+LED diffuser (0.00, 3.91, -10.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+LED diffuser (114.00, 3.91, 0.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+B1 7m elevator vertical shaft | shaft side frame -1 z5.55 (3.20, 5.55, 5.98) (0.14, 0.16, 6.40) B1B2 _ oxidized blue-grey steel
+B1 7m elevator vertical shaft | shaft side frame +1 z5.55 (-3.20, 5.55, 5.98) (0.14, 0.16, 6.40) B1B2 _ oxidized blue-grey steel
+B1 three staircase entrances | lintel 1 (0.00, 3.20, -39.00) (3.30, 1.00, 0.28) B1B2 _ aged cold concrete
+Ceiling pipe 2 (88.00, 3.70, 0.00) (3.60, 0.06, 0.06) M_Lab_LightMetal
+B2 emergency stair | N | wall 0 (49.20, 1.85, -8.00) (8.00, 3.70, 0.28) B1B2 _ aged cold concrete
+LED diffuser (84.00, 3.91, 5.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+B2 7m elevator vertical shaft | shaft side frame +1 z5.55 (121.80, 5.55, 0.00) (0.14, 0.16, 6.40) B1B2 _ oxidized blue-grey steel
+LED diffuser (-12.00, 3.91, 2.00) (0.33, 0.05, 1.52) M_Lab_LEDGlow
+B2 cage to experiment viewing wall | right upper wall (91.20, 3.35, -4.30) (0.28, 0.70, 5.40) B1B2 _ aged cold concrete
+LED diffuser (12.00, 3.91, 2.00) (0.33, 0.05, 1.52) M_Lab_LEDGlow
+Ceramic wall tile · 36 (45.20, 1.85, 0.00) (0.00, 3.62, 16.00) M_LabWall_CeramicTile
+Ceiling pipe 0 (88.00, 3.70, 0.36) (3.60, 0.06, 0.06) M_Lab_GasPipeBlue
+Ceiling pipe 2 (61.00, 3.70, 0.00) (3.60, 0.06, 0.06) M_Lab_LightMetal
+Ceiling pipe 1 (88.00, 3.70, 0.18) (3.60, 0.06, 0.06) M_Lab_LightMetal
+Ceiling panel · 58 (86.00, 3.93, 0.00) (84.00, 0.00, 21.00) M_LabCeiling_Panel
+Ceramic wall tile · 38 (49.20, 1.85, -8.00) (8.00, 3.62, 0.00) M_LabWall_CeramicTile
+LED diffuser (84.00, 3.91, -5.00) (0.33, 0.05, 1.52) M_Lab_LEDGlow
+Ceiling pipe 3 (88.00, 3.70, -0.18) (3.60, 0.06, 0.06) M_Lab_LightMetal
+LED diffuser (-12.00, 3.91, -22.00) (0.33, 0.05, 1.52) M_Lab_LEDGlow
+Ceiling panel · 5 (0.00, 3.84, 19.00) (10.80, 0.00, 9.35) M_LabCeiling_Panel
+LED diffuser (12.00, 3.91, -34.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+LED diffuser (51.00, 3.91, 0.00) (1.52, 0.05, 0.33) M_Lab_LEDGlow
+B2 emergency stair | S | wall 0 (49.20, 1.85, 8.00) (8.00, 3.70, 0.28) B1B2 _ aged cold concrete
+Ceiling panel · 57 (0.00, 3.93, -13.00) (36.00, 0.00, 72.00) M_LabCeiling_Panel
+B2 equally sized specimen escape room | E | lintel (56.20, 3.20, 0.00) (0.28, 1.00, 16.00) B1B2 _ aged cold concrete
