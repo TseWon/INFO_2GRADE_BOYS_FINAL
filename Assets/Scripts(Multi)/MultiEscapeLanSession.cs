@@ -76,15 +76,17 @@ namespace FacilityEscape
         private readonly WifiNetwork wifi;
         private double nextQuery;
 
-        public RoomDiscovery(bool host, string code, int port, WifiNetwork wifi)
+        public RoomDiscovery(bool host, string code, int port, WifiNetwork wifi, IPAddress target = null)
         {
             this.host = host;
             this.wifi = wifi;
             query = Encoding.ASCII.GetBytes("Facility.Wifi.Find.2/" + code);
             reply = Encoding.ASCII.GetBytes("Facility.Wifi.Here.2/" + code);
             if (host) offer = Encoding.ASCII.GetBytes(Offer + code);
-            broadcast = new IPEndPoint(wifi.Broadcast, port);
-            socket = new UdpClient(new IPEndPoint(wifi.Address, host ? port : 0));
+            broadcast = new IPEndPoint(target ?? wifi.Broadcast, port);
+            // Broadcast packets are addressed to the subnet, not the adapter's unicast IP.
+            // Accept discovery only from the Wi-Fi subnet. Gameplay stays bound to Wi-Fi.
+            socket = new UdpClient(new IPEndPoint(host ? IPAddress.Any : wifi.Address, host ? port : 0));
             try
             {
                 socket.EnableBroadcast = !host;
@@ -100,6 +102,11 @@ namespace FacilityEscape
                 nextQuery = now + (found == null ? 0.6 : 1.25);
                 var request = found == null ? query : Browse;
                 socket.Send(request, request.Length, broadcast);
+                if (broadcast.Address.Equals(wifi.Broadcast))
+                {
+                    try { socket.Send(request, request.Length, new IPEndPoint(IPAddress.Broadcast, broadcast.Port)); }
+                    catch (SocketException) { /* Directed query already sent. */ }
+                }
             }
 
             IPEndPoint sender = null;
@@ -201,12 +208,21 @@ namespace FacilityEscape
         }
 
         private RoomDiscovery discovery;
+        private IPAddress targetHost;
+        private bool hostAnswered;
+        private string FailureHint()
+        {
+            if (manager != null && manager.IsConnectedClient) return "호스트 연결 후 게임 상태 수신 실패 · 두 PC의 게임 버전을 확인하세요.";
+            return hostAnswered ? $"방은 응답했지만 게임 연결 실패 · 호스트 UDP {port} 허용과 게임 버전을 확인하세요."
+                : $"호스트 응답 없음 · 주소와 호스트 방화벽(UDP {port}, {port+1}), Wi-Fi 기기 간 통신을 확인하세요.";
+        }
         public string RoomCode { get; private set; }
         private string Handshake => Protocol + "/" + RoomCode;
 
         public void Host()
         {
             if (IsBusy || !Application.isPlaying || !SelectWifi()) return;
+            targetHost = null;
             RoomCode = UnityEngine.Random.Range(100000, 1000000).ToString();
             bool searchable = OpenDiscovery(true);
             Begin(true, wifi.Address.ToString());
@@ -223,7 +239,24 @@ namespace FacilityEscape
         public void Join(string code)
         {
             if (IsBusy || !Application.isPlaying || !SelectWifi()) return;
+            targetHost = null;
+            hostAnswered = false;
             code = code?.Trim();
+            if (code != null && code.Contains(".") && !code.Contains("#"))
+            {
+                if (!IPAddress.TryParse(code, out var hostIp) || hostIp.ToString() != code || !wifi.Contains(hostIp))
+                {
+                    Status = "같은 Wi-Fi의 호스트 IPv4 주소를 입력하세요.";
+                    Changed?.Invoke();
+                    return;
+                }
+                targetHost = hostIp;
+                if (!OpenDiscovery(false)) return;
+                connectingSince = Time.realtimeSinceStartupAsDouble;
+                Status = hostIp + "에서 방 확인 중…";
+                Changed?.Invoke();
+                return;
+            }
             if (code != null && code.Contains("#"))
             {
                 var parts = code.Split('#');
@@ -242,6 +275,8 @@ namespace FacilityEscape
                     return;
                 }
                 RoomCode = parts[1];
+                targetHost = ip;
+                OpenDiscovery(false);
                 Begin(false, ip.ToString());
                 return;
             }
@@ -264,12 +299,12 @@ namespace FacilityEscape
         {
             try
             {
-                discovery = new RoomDiscovery(host, RoomCode, port + 1, wifi);
+                discovery = new RoomDiscovery(host, RoomCode, port + 1, wifi, host ? null : targetHost);
                 return true;
             }
             catch (SocketException)
             {
-                if (!host) Leave("자동 검색 불가 · A 화면의 IP#번호로 직접 참가하세요.");
+                if (!host && (targetHost == null || RoomCode == null)) Leave("자동 검색 불가 · A 화면의 IP#번호로 직접 참가하세요.");
                 return false;
             }
         }
@@ -285,16 +320,44 @@ namespace FacilityEscape
             double now = Time.realtimeSinceStartupAsDouble;
             if (manager == null && now - connectingSince > 6)
             {
-                Leave("자동 검색 실패 · A 화면의 IP#번호 전체를 입력해 직접 참가하세요.");
+                Leave(targetHost != null ? FailureHint() : "자동 검색 실패 · A 화면의 IP#번호 전체를 입력해 직접 참가하세요.");
                 return;
             }
             string address;
-            try { address = discovery.Poll(now); }
+            try
+            {
+                if (targetHost != null && !IsHost)
+                {
+                    string offered = null;
+                    discovery.Poll(now, (ip, code) => { if (ip == targetHost.ToString()) offered = code; });
+                    if (offered == null) return;
+                    hostAnswered = true;
+                    CloseDiscovery();
+                    if (RoomCode != null && offered != RoomCode)
+                    {
+                        Leave("호스트의 방 번호가 바뀌었습니다. 목록에서 새 방을 선택하세요.");
+                        return;
+                    }
+                    if (manager == null)
+                    {
+                        RoomCode = offered;
+                        Begin(false, targetHost.ToString());
+                    }
+                    return;
+                }
+                address = discovery.Poll(now);
+            }
             catch (SocketException e) when (e.SocketErrorCode == SocketError.ConnectionReset ||
                                             e.SocketErrorCode == SocketError.WouldBlock) { return; }
-            catch (SocketException) { Leave("Room search failed. Check Wi-Fi and firewall."); return; }
+            catch (SocketException)
+            {
+                CloseDiscovery();
+                if (manager == null) Leave("방 검색 실패 · Wi-Fi 상태를 확인하세요.");
+                return;
+            }
             if (address == null) return;
             CloseDiscovery();
+            hostAnswered = true;
             Begin(false, address);
         }
 
@@ -318,7 +381,7 @@ namespace FacilityEscape
             manager.OnClientConnectedCallback += OnConnected;
             manager.OnClientDisconnectCallback += OnDisconnected;
             manager.OnTransportFailure += TransportFailed;
-            Status = host ? "Room code: " + RoomCode + "  /  Waiting for B" : "Connecting to room " + RoomCode + "...";
+            Status = host ? "Room code: " + RoomCode + "  /  Waiting for B" : address + " 게임 연결 중…";
             connectingSince = Time.realtimeSinceStartupAsDouble;
             bool started = host ? manager.StartHost() : manager.StartClient();
             if (!started || stopping) { if (!stopping) Leave("Could not start connection. Try again."); return; }
@@ -353,7 +416,7 @@ namespace FacilityEscape
                 CloseDiscovery();
                 Status = "A + B connected. Host can start the round.";
             }
-            else if (!manager.IsHost) Status = "Connected. Waiting for the host to start.";
+            else if (!manager.IsHost) { CloseDiscovery(); Status = "호스트 연결 완료 · 게임 상태 수신 중…"; }
             nextSend = 0;
             Changed?.Invoke();
         }
@@ -365,7 +428,7 @@ namespace FacilityEscape
             if (manager.IsHost && id != peerId) return;
             string reason = manager.DisconnectReason;
             Leave(reason == "This two-player room is full or already playing." || reason == "Use the same game build as the host."
-                ? reason : "Connection lost. Both players return to the lobby. Create or join again.");
+                ? reason : !manager.IsHost && !receivedState ? FailureHint() : "연결이 끊겼습니다. 다시 참가하세요.");
         }
 
         private void TransportFailed() => Leave("Network connection failed. Check network, room code and firewall access.");
@@ -410,7 +473,7 @@ namespace FacilityEscape
                 return;
             }
             if (!manager.IsHost && !Connected && Time.realtimeSinceStartupAsDouble - connectingSince > 12)
-                Leave( $"Wi-Fi 연결 실패 · 방 번호, PC 간 통신 허용 및 UDP {port} 방화벽 확인");
+                Leave(FailureHint());
         }
 
         private void LateUpdate()
@@ -499,7 +562,7 @@ namespace FacilityEscape
             lastSequence = state.sequence;
             if (state.round != game.RoundNumber) hasRemotePose = false;
             game.ApplyRemoteSnapshot(state);
-            if (!receivedState) { receivedState = true; Changed?.Invoke(); }
+            if (!receivedState) { receivedState = true; Status = "연결 완료 · A가 시작할 때까지 기다려 주세요."; Changed?.Invoke(); }
         }
 
         private void ReceivePose(ulong sender, FastBufferReader reader)

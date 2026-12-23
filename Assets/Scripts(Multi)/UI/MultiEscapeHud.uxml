@@ -40,7 +40,7 @@
                     <ui:ScrollView name="wifiRooms" mode="Vertical" class="wifi-rooms hidden" />
                     <ui:Button name="hostButton" text="Wi-Fi 방 만들기 / A" tooltip="같은 Wi-Fi에 연결된 PC만 참가 가능" class="control" focusable="false" />
                     <ui:Button name="inviteButton" text="초대 주소 복사" class="control hidden" focusable="false" />
-                    <ui:TextField name="addressField" label="번호 / 주소" max-length="128" class="address-field" />
+                    <ui:TextField name="addressField" label="IP / 번호" max-length="128" class="address-field" />
                     <ui:Button name="joinButton" text="직접 참가" class="control" focusable="false" />
                 </ui:VisualElement>
                 <ui:Label name="connectionLabel" class="body connection-status" />

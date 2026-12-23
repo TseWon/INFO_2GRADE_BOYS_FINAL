@@ -115,7 +115,7 @@ namespace FacilityEscape
         private WifiNetwork browsingWifi;
         private ScrollView roomList;
         private Label roomHeading;
-        private double checkWifiAt;
+        private double checkWifiAt, searchStarted;
         private readonly System.Collections.Generic.Dictionary<string, (string code, Button row, double expires)> rooms =
             new System.Collections.Generic.Dictionary<string, (string, Button, double)>();
 
@@ -175,7 +175,7 @@ namespace FacilityEscape
                         if (current != null)
                         {
                             browser = new RoomDiscovery(false, null, lan.Port + 1, current);
-                            browsingWifi = current;
+                            browsingWifi = current; searchStarted = now;
                         }
                         else roomHeading.text = "Wi-Fi에 연결하면 참가 가능한 방이 표시됩니다.";
                     }
@@ -192,7 +192,7 @@ namespace FacilityEscape
                         rooms[expired].row.RemoveFromHierarchy();
                         rooms.Remove(expired);
                     }
-                    string heading = rooms.Count == 0 ? "같은 Wi-Fi에서 빈 방을 찾는 중…" : "참가 가능한 방   " + rooms.Count;
+                    string heading = rooms.Count > 0 ? "참가 가능한 방   " + rooms.Count : now - searchStarted < 4 ? "같은 Wi-Fi에서 빈 방을 찾는 중…" : "열린 방이 없습니다 · 자동 갱신 중 · 호스트 IP만 입력해도 참가할 수 있습니다.";
                     if (roomHeading.text != heading) roomHeading.text = heading;
                 }
             }
