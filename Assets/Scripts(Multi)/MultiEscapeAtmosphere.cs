@@ -21,6 +21,10 @@ namespace FacilityEscape
         private int lastBreachBeat;
         private bool shutterHit;
         private AudioSource shutterSlam;
+        internal void GrilleImpact(Vector3 point)
+        {
+            if(shutterSlam && shutterSlam.clip) AudioSource.PlayClipAtPoint(shutterSlam.clip,point,.65f);
+        }
         private Light flashlight;
         private Color searchFogColor = new Color(.105f, .13f, .15f, 1f);
         private Color chaseFogColor = new Color(.12f, .055f, .052f, 1f);
@@ -318,7 +322,7 @@ namespace FacilityEscape
             sparks = Plume("Embers",.72f,8,.065f,1.25f,new Color(1,1,.75f),new Color(1,.35f,.02f));
             fuse = Source("Fuse",7,.34f,false);
             boom = Source("Blast",8,1.85f,false);
-            fuse.volume = .32f; boom.volume = .82f;
+            fuse.volume = .16f; boom.volume = .41f;
             fuse.minDistance = boom.minDistance = 3;
             fuse.spatialBlend = boom.spatialBlend = .8f;
         }
@@ -504,7 +508,7 @@ namespace FacilityEscape
                     flashlight.intensity = 2.8f * flicker;
                 }
             }
-            saw.volume = state.chapter == EscapeChapter.SafeRoom && state.roomTime >= 120 ? .65f : chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0;
+            saw.volume = .3f * (state.chapter == EscapeChapter.SafeRoom && state.roomTime >= 120 ? .65f : chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0);
             saw.transform.position = campaign.killer.position + Vector3.up;
             saw.spatialBlend = state.chapter == EscapeChapter.SafeRoom ? 0 : 1; saw.minDistance = 2; saw.maxDistance = 35;
             saw.pitch = chase ? campaign.Rules.WindingUp ? 1.5f : campaign.Rules.Rushing ? 1.8f : campaign.Rules.Distracted ? .75f : 1 + Mathf.Sin(Time.unscaledTime * 2) * .08f : 1;
@@ -539,7 +543,7 @@ namespace FacilityEscape
                 Mathf.Repeat(Time.unscaledTime, Mathf.Lerp(1.1f, .4f, tension)) < Time.unscaledDeltaTime)
             {
                 stepIndex++;
-                footsteps.volume = crawl ? .19f : sprint ? .48f : .34f;
+                footsteps.volume = .3f * (crawl ? .19f : sprint ? .48f : .34f);
                 footsteps.pitch = (sprint ? 1.06f : .96f) + .046f*Mathf.Sin(stepIndex*2.4f);
                 footsteps.panStereo = stepIndex%2==0 ? -.09f : .09f;
                 footsteps.Play(); footDistance = 0;
@@ -554,7 +558,7 @@ namespace FacilityEscape
                     trauma += recoil;
                     if(chase && shutterHit) trauma += .17f*Mathf.Exp(-9f*(float)(state.chaseElapsed-state.shutterAt-.58));
                 }
-                player.ViewCamera.transform.localPosition = cameraRest[i] - Vector3.up * (MultiEscapeCampaign.AtVent(player.transform.position) ? .79f : 0) + new Vector3(
+                player.ViewCamera.transform.localPosition = cameraRest[i] - Vector3.up * (1.25f * MultiEscapeCampaign.Prone(player.transform.position)) + new Vector3(
                     Mathf.Sin(Time.unscaledTime * 47) * trauma, Mathf.Cos(Time.unscaledTime * 39) * trauma, 0);
             }
         }

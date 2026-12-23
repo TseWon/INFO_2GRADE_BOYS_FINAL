@@ -6,7 +6,7 @@ namespace FacilityEscape
     {
         [SerializeField] private MultiEscapeGame game;
         [SerializeField] private Transform exitDoor;
-        [SerializeField] private Vector3 openOffset = new Vector3(0, 3.4f, 0);
+        private float dropTime;
         [SerializeField] private Transform leverHandle;
         [SerializeField] private Light[] chairShockLights = new Light[0];
         private Vector3 closedDoor;
@@ -40,6 +40,7 @@ namespace FacilityEscape
         private void ResetFeedback()
         {
             escaped = false;
+            dropTime = 0;
             ShockCount = 0;
             flashUntil = 0;
             if (exitDoor != null) exitDoor.localPosition = closedDoor;
@@ -54,8 +55,13 @@ namespace FacilityEscape
         private void Update()
         {
             if (exitDoor != null)
-                exitDoor.localPosition = Vector3.MoveTowards(exitDoor.localPosition,
-                    escaped ? closedDoor + openOffset : closedDoor, 2.8f * Time.unscaledDeltaTime);
+            {
+                bool landing=escaped && dropTime<1;
+                dropTime = escaped ? Mathf.Min(1,dropTime+Time.unscaledDeltaTime/.46f) : 0;
+                exitDoor.localPosition = closedDoor + Vector3.down * (3.25f*dropTime*dropTime);
+                if(landing && dropTime>=1 && game.Campaign)
+                    game.Campaign.GetComponent<MultiEscapeAtmosphere>()?.GrilleImpact(exitDoor.position+Vector3.up*2);
+            }
             foreach (var light in chairShockLights)
                 if (light != null) light.enabled = Time.realtimeSinceStartupAsDouble < flashUntil;
         }

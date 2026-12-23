@@ -86,6 +86,7 @@ namespace FacilityEscape
         private Vector3 remotePosition;
         private Quaternion remoteRotation;
         private bool hasRemotePose;
+        private long sentSequence, lastSequence;
         public event Action Changed;
         public bool IsHost => manager != null && manager.IsHost && !stopping;
         public bool IsBusy => manager != null || discovery != null || online != null || relay != null;
@@ -468,7 +469,9 @@ namespace FacilityEscape
             if (IsHost && Connected)
             {
                 ulong peer = manager.ConnectedClientsIds.First(id => id != NetworkManager.ServerClientId);
-                Send(StateMessage, peer, JsonUtility.ToJson(game.CaptureSnapshot()));
+                var snapshot = game.CaptureSnapshot();
+                snapshot.sequence = ++sentSequence;
+                Send(StateMessage, peer, JsonUtility.ToJson(snapshot));
                 if(!booth) SendPose(peer, playerA);
             }
             else if (!booth && !IsHost && manager.IsConnectedClient) SendPose(NetworkManager.ServerClientId, playerB);
@@ -512,6 +515,9 @@ namespace FacilityEscape
             if (IsHost || sender != NetworkManager.ServerClientId || stopping) return;
             string json = ReadSnapshot(reader);
             var state = JsonUtility.FromJson<MultiEscapeSnapshot>(json);
+             // Large and small packets travel on independently ordered channels.
+            if (state == null || (receivedState && state.sequence > 0 && state.sequence <= lastSequence)) return;
+            lastSequence = state.sequence;
             if (state.round != game.RoundNumber) hasRemotePose = false;
             game.ApplyRemoteSnapshot(state);
             if (!receivedState) { receivedState = true; Changed?.Invoke(); }
