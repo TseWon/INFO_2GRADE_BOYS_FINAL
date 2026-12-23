@@ -32,6 +32,7 @@ namespace FacilityEscape
         private void Start()
         {
             ApplyVisualPolish();
+            DressLights();
             CreateFlashlight();
             ApplyBrickWallMaterial();
             breath = Source("Breathing", 0, 3, true);
@@ -81,6 +82,69 @@ namespace FacilityEscape
             insectMaterial.SetFloat("_ZWrite", 0); insectMaterial.EnableKeyword("_ALPHABLEND_ON"); insectMaterial.renderQueue = 3000;
             insectMaterial.mainTexture = insectTexture;
             insects.GetComponent<ParticleSystemRenderer>().sharedMaterial = insectMaterial;
+        }
+
+        private readonly List<Light> pools = new List<Light>();
+        private Light shadowPool;
+
+        private void DressLights()
+        {
+            foreach (var p in new[] { campaign.playerA, campaign.playerB })
+            {
+                var cam = p.ViewCamera;
+                if (!cam.GetComponent<FacilityLens>()) cam.gameObject.AddComponent<FacilityLens>();
+            }
+            if (QualitySettings.GetQualityLevel() < 2) return;
+            foreach (var lamp in campaign.transform.root.GetComponentsInChildren<Light>(true))
+            {
+                if (lamp.type != LightType.Point) continue;
+                bool chair = lamp.name == "RoomFill";
+                bool booth = lamp.name == "Practical" && lamp.transform.parent.name == "Lighting";
+                bool hall = lamp.name == "PracticalLight" && lamp.transform.position.z > 21;
+                bool exhibit = lamp.name == "PracticalLight" && lamp.transform.position.z < 21;
+                if (lamp.name == "FrontFill") lamp.intensity *= .68f;
+                if (!chair && !hall && !exhibit && !booth) continue;
+                if (booth && lamp.transform.localPosition.y < 2.65f) continue;
+                if (lamp.transform.position.y < 2.3f) continue;
+                var pool = new GameObject("Downlight").AddComponent<Light>();
+                pool.transform.SetParent(lamp.transform, false);
+                pool.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+                pool.type = LightType.Spot;
+                pool.range = lamp.transform.position.y + 3.2f;
+                pool.spotAngle = chair ? 104 : exhibit ? 82 : 96;
+                pool.innerSpotAngle = pool.spotAngle * .52f;
+                pool.color = hall ? new Color(.52f,.8f,1) : exhibit ? new Color(1,.84f,.63f) :
+                    booth ? new Color(.62f,.88f,1) : new Color(1,.9f,.77f);
+                pool.intensity = chair ? 4.4f : hall ? 3.8f : booth ? 1.65f : 2.35f;
+                pool.shadowStrength = .76f;
+                pool.shadowBias = .018f;
+                pool.shadowNormalBias = .24f;
+                pool.shadowNearPlane = .12f;
+                pool.shadowCustomResolution = 1024;
+                pools.Add(pool);
+                if (chair || exhibit || booth) lamp.intensity *= .64f;
+            }
+        }
+
+        // Only the nearest overhead fixture needs a real-time shadow map.
+        private void UpdateDownlight(Vector3 eye)
+        {
+            if (QualitySettings.GetQualityLevel() < 3) return;
+            float best = 64;
+            Light nearest = null;
+            foreach (var l in pools)
+            {
+                if (!l || !l.gameObject.activeInHierarchy) continue;
+                float d = (l.transform.position - eye).sqrMagnitude;
+                if (l == shadowPool) d *= .83f;
+                if (d >= best) continue;
+                best = d;
+                nearest = l;
+            }
+            if (nearest == shadowPool) return;
+            if (shadowPool) shadowPool.shadows = LightShadows.None;
+            shadowPool = nearest;
+            if (nearest) nearest.shadows = LightShadows.Soft;
         }
 
         private void CreateFlashlight()
@@ -501,6 +565,9 @@ namespace FacilityEscape
             RenderSettings.ambientIntensity = Mathf.Lerp(RenderSettings.ambientIntensity, chase ? .88f : 1.05f, Time.unscaledDeltaTime * 1.4f);
             if (flashlight != null)
             {
+                var eye = campaign.LocalPlayer.ViewCamera.transform;
+                if (flashlight.transform.parent != eye) flashlight.transform.SetParent(eye, false);
+                UpdateDownlight(eye.position);
                 bool flashlightOn = campaign.LocalPlayer != campaign.playerA || state.chapter != EscapeChapter.Chair;
                 flashlight.enabled = flashlightOn;
                 if (flashlightOn)

@@ -1,0 +1,2 @@
+using UnityEngine;using UnityEditor;using System.IO;using HollowCreek;using Unity.Collections;public static class EndDoor {public static string Main(){if(EditorApplication.isPlaying && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name!="SoloScene1")return "other";EditorApplication.isPaused=false;UnityEditor.SceneManagement.EditorSceneManager.playModeStartScene=null;EditorApplication.isPlaying=false;return "done";}}
+

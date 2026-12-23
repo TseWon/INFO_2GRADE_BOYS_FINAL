@@ -195,10 +195,7 @@ namespace FacilityEscape
         void FitHardware()
         {
             LoadKit();
-            var evidence=transform.Find("02_EvidenceRoom");
-            foreach(var label in evidence.GetComponentsInChildren<TextMesh>())
-                if(label.name=="EvidenceCaption" || label.name=="Submit" || label.name=="ChapterTitle" || label.name=="DoorOrder" || label.name=="Warning")
-                    label.GetComponent<Renderer>().enabled=false;
+
             for(int i=0;i<3;i++)
             {
                 var anchor=targets[i].transform;
@@ -208,7 +205,7 @@ namespace FacilityEscape
                 var face=stand.gameObject.AddComponent<BoxCollider>();
                 face.center=new Vector3(0,.45f,-.329f);
                 face.size=new Vector3(.81f,.9f,.063f);
-                targets[i].display.GetComponent<Renderer>().enabled=false;
+
                 Part("SpecimenMount",stand).localPosition=Vector3.up*.284f;
                 Part(stamps[i],stand).localPosition=new Vector3(-.096f,.114f,-.367f);
                 InstallCounter(i,stand,new Vector3(.112f,.114f,-.367f),1.12f);
@@ -225,7 +222,7 @@ namespace FacilityEscape
             confirm.size+=Vector3.forward*(.144f/confirm.transform.lossyScale.z);
             Part("CipherFrame",targets[4].transform);
             for(int i=3;i<=5;i++){
-                targets[i].display.GetComponent<Renderer>().enabled=false;
+
                 InstallCounter(i,targets[i].transform,Vector3.back*.172f,3.35f);
                 var stamp=Part(stamps[i-3],targets[i].transform);
                 stamp.localPosition=new Vector3(0,-.26f,-.121f);

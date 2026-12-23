@@ -28,10 +28,10 @@ def wall(id,w,h,d,side=False):
    x=(j+.5)*pitch-w*.5
    slab(1,x,z*0,z-f*.015,pitch-.029,h-.04,.02,.007)
    if h<.8:continue
-   # Recessed access door, lower plinth, transverse rub rail, cleanout grille.
+   # Recessed access door, lower plinth, painted stripe, cleanout grille.
    slab(0,x,-h*.325,z-f*.004,pitch-.052,h*.27,.012)
    slab(1,x,-h*.325,z+f*.003,pitch-.109,h*.27-.043,.011)
-   slab(2,x,-h*.19,z+f*.006,pitch-.03,.027,.024)
+
    slab(3,x,-h*.15,z+f*.0005,pitch-.029,.059,.012)
    # Stagger the two faces. Leave portal surrounds and climb panels clear.
    if id=="WallGallery" and j == (4 if f<0 else 8):
@@ -112,7 +112,7 @@ def roof(id,w,d,across=False):
   if j==0:z+=.03
   if j==nz:z-=.03
   slab(0,0,-.063,z,w,.068,.059)
-  slab(2,0,-.098,z,w,.004,.029)
+
  for f in (-1,1):
   x=f*(w*.5-.51)
   slab(0,x,-.074,0,.244,.051,d)

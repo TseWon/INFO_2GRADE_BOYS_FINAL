@@ -2,6 +2,7 @@ Shader "FacilityEscape/Procedural Horror Brick"
 {
     Properties
     {
+        _Weather ("Weathering", 2D) = "gray" {}
         _BrickColor ("Brick Color", Color) = (0.38, 0.12, 0.085, 1)
         _MortarColor ("Mortar Color", Color) = (0.075, 0.068, 0.06, 1)
         _Tiling ("Bricks Per Meter (Width, Height)", Vector) = (1.8, 4.2, 0, 0)
@@ -19,6 +20,7 @@ Shader "FacilityEscape/Procedural Horror Brick"
         #pragma surface surf Standard fullforwardshadows
         #pragma target 3.0
 
+        sampler2D _Weather;
         fixed4 _BrickColor;
         fixed4 _MortarColor;
         float4 _Tiling;
@@ -30,6 +32,7 @@ Shader "FacilityEscape/Procedural Horror Brick"
         {
             float3 worldPos;
             float3 worldNormal;
+            INTERNAL_DATA
         };
 
         float Hash21(float2 p)
@@ -39,37 +42,34 @@ Shader "FacilityEscape/Procedural Horror Brick"
             return frac(p.x * p.y);
         }
 
-        float BrickCoverage(float2 uv)
-        {
-            float row = floor(uv.y);
-            float2 cell = float2(frac(uv.x + fmod(row, 2.0) * 0.5), frac(uv.y));
-            float edge = min(min(cell.x, 1.0 - cell.x), min(cell.y, 1.0 - cell.y));
-            return smoothstep(_MortarWidth, _MortarWidth + 0.025, edge);
-        }
-
         void surf(Input IN, inout SurfaceOutputStandard o)
         {
-            float3 n = normalize(IN.worldNormal);
-            float2 wallUV = abs(n.x) > abs(n.z)
-                ? IN.worldPos.zy * _Tiling.xy
-                : IN.worldPos.xy * _Tiling.xy;
-            float row = floor(wallUV.y);
-            float2 cellId = float2(floor(wallUV.x + fmod(row, 2.0) * 0.5), row);
-            float coverage = BrickCoverage(wallUV);
-            float brickNoise = Hash21(cellId);
-            float broadGrime = Hash21(floor(wallUV * float2(0.23, 0.18)));
-            float dampPatch = saturate((broadGrime - 0.31) * 1.8 + _Dampness * 0.36);
-            float lowerWallDamp = saturate((1.7 - IN.worldPos.y) * 0.28) * _Dampness;
-            float damp = saturate(dampPatch * 0.55 + lowerWallDamp);
-
-            float3 brick = _BrickColor.rgb * lerp(1.0 - _Variation, 1.0 + _Variation, brickNoise);
-            brick *= lerp(1.0, 0.54, damp * 0.7);
-            float3 mortar = _MortarColor.rgb * lerp(0.82, 1.15, broadGrime);
-            o.Albedo = lerp(mortar, brick, coverage);
-            o.Metallic = 0.0;
-            o.Smoothness = lerp(0.06, 0.24, damp * _Dampness);
-            o.Occlusion = lerp(0.82, 1.0, coverage);
-            o.Alpha = 1.0;
+            float3 n = normalize(WorldNormalVector(IN, float3(0,0,1)));
+            float2 uv = abs(n.x) > abs(n.z) ? IN.worldPos.zy : IN.worldPos.xy;
+            float grit = tex2D(_Weather,uv*.58).r;
+            float stains = tex2D(_Weather,uv*float2(.19,.096)+.37).r;
+            float2 tile = uv * _Tiling.xy + (grit-.42)*float2(.042,.085);
+            tile.x += frac(floor(tile.y)*.5);
+            float variation = Hash21(floor(tile));
+            float2 local = frac(tile)-.5;
+            float2 dist = (.5-abs(local))*float2(2.3,1);
+            float edge = min(dist.x,dist.y);
+            float aa = min(.08, max(.008, max(fwidth(tile.x),fwidth(tile.y))*.42));
+            float face = smoothstep(_MortarWidth-aa,_MortarWidth+.024+aa,edge);
+            float bevel = smoothstep(.012,.085,edge);
+            float damp = saturate((.6-stains)*1.5 + saturate(1.35-IN.worldPos.y)*.72)*_Dampness;
+            float3 clay = _BrickColor.rgb * (1 + (variation*2-1)*_Variation);
+            clay = lerp(clay,clay.ggg,saturate(stains*.55));
+            o.Albedo = lerp(_MortarColor.rgb,clay,face) * (.56+grit*1.28) * (1-.43*damp);
+            o.Albedo *= .76+.24*bevel;
+            float2 slope = sign(local) * (1-smoothstep(.015,.08,dist)) * face;
+            float3 world = normalize(n + float3(abs(n.x)>.5 ? 0 : slope.x,slope.y,abs(n.x)>.5 ? slope.x : 0)*.48);
+            o.Normal = normalize(float3(dot(world,WorldNormalVector(IN,float3(1,0,0))),
+                dot(world,WorldNormalVector(IN,float3(0,1,0))),dot(world,n)));
+            o.Metallic = 0;
+            o.Smoothness = .07 + damp*.34;
+            o.Occlusion = lerp(.58,1,bevel);
+            o.Alpha = 1;
         }
         ENDCG
     }

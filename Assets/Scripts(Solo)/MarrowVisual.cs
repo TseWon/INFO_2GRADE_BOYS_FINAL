@@ -11,7 +11,7 @@ namespace HollowCreek
         public HollowCreekCampaign pursuit;
         Transform chest,neck,head,claw,flower;
         Transform sourceRoot, targetRoot;
-        Vector3 restRoot, restTarget;
+        Vector3 restRoot, restTarget, arrivalHeadRest, arrivalChestRest;
 
         public void Bind()
         {
@@ -43,11 +43,18 @@ namespace HollowCreek
             foreach (var target in instance.GetComponentsInChildren<Transform>(true))
             {
                 if (!bones.TryGetValue(target.name, out var source)) continue;
+                if(gameObject.scene.name=="SoloScene1"){
+                    if(target.name=="Head")target.localScale*=.94f;
+                    if(target.name=="ClawArm.Upper" || target.name=="FlowerArm.Upper")target.localScale*=1.24f;
+                }
                 if(target.name=="ClawArm.Hand")claw=target;
                 if(target.name=="FlowerArm.Wrist")flower=target;
-                if(target.name=="Chest")chest=target;
+                if(target.name=="Chest"){chest=target;arrivalChestRest=chest.localPosition;}
                 if(target.name=="Neck")neck=target;
-                if(target.name=="Head")head=target;
+                if(target.name=="Head"){head=target;arrivalHeadRest=head.localPosition;}
+                if(target.name=="Jaw")jaw=target;
+                if(target.name=="Leg.Massive.Foot")legA=target;
+                if(target.name=="Leg.Thin.Foot")legB=target;
                 if (target.name == "Root")
                 {
                     sourceRoot = source;
@@ -68,7 +75,7 @@ namespace HollowCreek
                 return;
             }
 
-            if(gameObject.scene.name is "SoloScene4" or "SoloScene5"){
+            if(gameObject.scene.name is "SoloScene1" or "SoloScene4" or "SoloScene5"){
                 var split=Resources.Load<Mesh>("D9/Marrow/ArticulatedMarrow");
                 if(split)skin.sharedMesh=split;
                 var rig=skin.bones;
@@ -77,13 +84,12 @@ namespace HollowCreek
                 var meshFromModel=skin.transform.worldToLocalMatrix*instance.transform.localToWorldMatrix;
                 upperToBone=skin.sharedMesh.bindposes[hi]*meshFromModel;
                 lowerToBone=skin.sharedMesh.bindposes[ji]*meshFromModel;
-                jaw=rig[ji];
-            }
-            if(gameObject.scene.name=="SoloScene5"){
+                if(gameObject.scene.name=="SoloScene5"){
                 BindVent(instance.transform);
                 PrepareContacts();
                 clawRest=Quaternion.Inverse(instance.transform.rotation)*claw.rotation;
                 flowerRest=Quaternion.Inverse(instance.transform.rotation)*flower.rotation;
+                }
             }
             surface = new Material(original.sharedMaterial);
             surface.mainTexture = color;
@@ -92,6 +98,16 @@ namespace HollowCreek
             surface.color = Color.white;
             surface.DisableKeyword("_NORMALMAP");
             if (surface.HasProperty("_Glossiness")) surface.SetFloat("_Glossiness", .31f);
+            if(gameObject.scene.name=="SoloScene1"){
+                surface.EnableKeyword("_EMISSION");
+                surface.SetTexture("_EmissionMap",Resources.Load<Texture2D>("D9/Marrow/WhiteIris"));
+                surface.SetColor("_EmissionColor",Color.white*2.1f);
+                skullFill=new GameObject("Snow bounce").AddComponent<Light>();
+                skullFill.transform.SetParent(transform,false);
+                skullFill.range=2.6f;
+                skullFill.color=new Color(.74f,.85f,1);
+                skullFill.intensity=.84f;
+            }
             skin.sharedMaterial = surface;
             skin.updateWhenOffscreen = true;
             original.forceRenderingOff = true;
@@ -167,6 +183,7 @@ namespace HollowCreek
                 cavity.SetTriangles(tris,0);
                 inside.AddComponent<MeshFilter>().sharedMesh=cavity;
                 lining=new Material(pupil ? pupil : surface){mainTexture=null,color=new Color(.048f,.009f,.012f)};
+                lining.DisableKeyword("_EMISSION");
                 lining.SetFloat("_Glossiness",0);
                 inside.AddComponent<MeshRenderer>().sharedMaterial=lining;
             }
@@ -241,7 +258,8 @@ namespace HollowCreek
                 eye.position=head.position+unit*(front*.217f-up*.01f+side*(i==0?-.049f:.091f));
                 // The second socket sits farther out on the asymmetric skull.
                 if(i==1)eye.position+=unit*(side*.035f+Vector3.Cross(Vector3.up,side).normalized*.048f+Vector3.up*.01f);
-                eye.rotation=Quaternion.LookRotation(pursuit.player.viewCamera.transform.position-eye.position);
+                var gaze=(pursuit.player.viewCamera.transform.position-eye.position).normalized;
+                eye.rotation=Quaternion.LookRotation(gaze);
                 eye.localScale=Vector3.one*(unit*.032f/body.lossyScale.x)*(1-pursuit.DuctGrab);
             }
             if(pursuit.DuctGrab>0)ArticulateJaw(skull,unit);
@@ -433,6 +451,139 @@ namespace HollowCreek
             PullBar(flower,liftCar.TransformPoint(new Vector3(1.17f,4.72f,-21.22f)),weight,new Vector3(1,-1,0));
             PullBar(claw,liftCar.TransformPoint(liftHand),weight,new Vector3(-1,-1,0));
         }
+
+        // Exterior animation is evaluated after retargeting, in the creature's local axes.
+        void ArrivalPose()
+        {
+            var body=pursuit.monster;
+            float t=pursuit.ArrivalTime;
+            float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float watch=1-Ease(.51f,.99f);
+            var bind=head.rotation;
+            var axis=body.forward;
+            var ahead=body.right;
+            float breath=Mathf.Sin(Time.time*1.7f);
+            float twitch=Ease(.23f,.27f)-Ease(.51f,.7f);
+            chest.localPosition=arrivalChestRest;
+            head.localPosition=arrivalHeadRest;
+            if(watch>0){
+                // Keep the shoulders back while the neck snakes out past the west jamb.
+                chest.rotation=Quaternion.AngleAxis((-14+2*breath)*watch,axis)*chest.rotation;
+                neck.rotation=Quaternion.AngleAxis((13+7*twitch)*watch,axis)*neck.rotation;
+                float grip=1-Ease(.69f,.87f);
+                PullBar(claw,pursuit.CornerWrist,grip,Vector3.left+Vector3.down*.4f);
+                var nails=new Vector3(.88f,-.34f,.30f).normalized;
+                claw.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(claw.up,nails),grip)*claw.rotation;
+                PullBar(flower,body.position+new Vector3(-.32f,1.28f,.37f),watch,Vector3.back);
+                var peek=new Vector3(-8.17f,3.10f+.026f*breath-.06f*twitch,-61.35f-.055f*twitch);
+                head.position=Vector3.Lerp(head.position,peek,watch);
+            }
+
+
+            // Brace on the snow before driving the shoulders and skull toward the listener.
+            float plant=Ease(1.77f,1.95f)*(1-Ease(3.17f,3.49f));
+            if(plant>0){
+                float lunge=Ease(1.96f,2.15f)*(1-Ease(3.04f,3.39f));
+                var root=new Vector3(-3.25f,0,-63.82f);
+                var f=Vector3.ProjectOnPlane(pursuit.player.transform.position-root,Vector3.up).normalized;
+                var s=Vector3.Cross(f,Vector3.up);
+                chest.rotation=Quaternion.AngleAxis(-plant*(23+14*lunge),axis)*chest.rotation;
+                neck.rotation=Quaternion.AngleAxis(plant*(13+7*lunge),axis)*neck.rotation;
+                var target=root+f*(1.37f+1.18f*lunge)+Vector3.up*(2.20f-.24f*lunge+.045f*Mathf.Sin(t*30));
+                // Move the upper spine with the head so the neck retains its length.
+                chest.position+=Vector3.ClampMagnitude(target-head.position,1.24f)*plant;
+                PullBar(legA,root-f*1.28f+s*.85f+Vector3.up*.39f,plant,f+s*.35f);
+                PullBar(legB,root-f*1.06f-s*.77f+Vector3.up*.36f,plant,f-s*.34f);
+                PullBar(claw,root+f*1.55f+s*1.33f+Vector3.up*.44f,plant,s-f*.45f);
+                PullBar(flower,root+f*1.32f-s*1.27f+Vector3.up*.44f,Ease(1.82f,1.97f)*(1-Ease(3.17f,3.49f)),-s-f*.45f);
+            }
+
+            float track=1-Ease(3.24f,3.65f);
+            var aim=pursuit.player.viewCamera.transform.position-head.position;
+            // Compensate for mip filtering when only a few pixels of the original iris are visible.
+            float distanceFade=Mathf.InverseLerp(4,10,aim.magnitude);
+            surface.SetColor("_EmissionColor",Color.white*Mathf.Lerp(.48f,2.1f,distanceFade));
+            // Derive the face axes from the same bind matrix as the teeth, independent of the running pose.
+            var skull=head.localToWorldMatrix*upperToBone;
+            var face=Quaternion.LookRotation(skull.MultiplyVector(Vector3.right),skull.MultiplyVector(Vector3.up));
+            var stare=Quaternion.LookRotation(aim,Vector3.up)*Quaternion.Euler(5*watch,0,-watch*(25+10*twitch+2*breath));
+            var correction=stare*Quaternion.Inverse(face);
+            head.rotation=Quaternion.Slerp(Quaternion.identity,correction,track*(1-.05f*pursuit.ArrivalRoar))*head.rotation;
+            skullFill.transform.position=head.position+Vector3.Lerp(ahead,aim.normalized,track)*.86f+Vector3.up*.13f;
+
+            float load=Ease(5.35f,5.68f)-Ease(5.74f,5.98f);
+            float launch=Ease(5.72f,6.05f)-Ease(6.32f,6.78f);
+            float fall=Ease(6.39f,6.93f);
+            if(load+launch+fall>0){
+                TakeOff(body,load,launch);
+                Plunge(body,fall,Ease(6.95f,7.37f));
+            }
+            if(t>=3.68f && t<6.14f)MantleRoof(t,body);
+            var hinge=(head.localToWorldMatrix*upperToBone).MultiplyVector(Vector3.forward).normalized;
+            jaw.rotation=Quaternion.AngleAxis(-pursuit.ArrivalRoar*42-2*watch,hinge)*jaw.rotation;
+            ArticulateJaw(head.rotation*Quaternion.Inverse(bind)*body.rotation,Vector3.Distance(head.position,jaw.position)/.164f);
+        }
+
+        // Lock each wrist in world space while the torso moves over the sloping lip.
+        void MantleRoof(float t,Transform body)
+        {
+            float S(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float hold=S(3.68f,4.06f)*(1-S(5.86f,6.08f));
+            float fold=S(4.38f,5.17f)-S(5.71f,6.04f);
+            var side=body.forward;
+            var forward=body.right;
+            chest.rotation=Quaternion.AngleAxis(hold*14-48*fold,side)*chest.rotation;
+            neck.rotation=Quaternion.AngleAxis(hold*11+13*fold,side)*neck.rotation;
+            float left=S(3.68f,4.12f)*(1-S(5.28f,5.55f));
+            float right=S(3.91f,4.35f)*(1-S(5.12f,5.43f));
+            var near=new Vector3(-5.35f,5.17f,-61.22f);
+            var far=new Vector3(-3.55f,5.55f,-61.22f);
+            PullBar(claw,near,left,side-forward*.45f);
+            PullBar(flower,far,right,-side-forward*.45f);
+            float planted=S(4.85f,5.31f)*(1-S(5.96f,6.13f));
+            float trailing=S(5.12f,5.55f)*(1-S(5.87f,6.09f));
+            PullBar(legA,new Vector3(-5.03f,5.48f,-60.95f),planted,forward+side*.36f);
+            PullBar(legB,new Vector3(-3.94f,5.70f,-60.72f),trailing,forward-side*.33f);
+        }
+
+
+        void TakeOff(Transform body,float load,float push)
+        {
+            var up=Vector3.up;
+            var forward=body.right;
+            var side=body.forward;
+            chest.rotation=Quaternion.AngleAxis(32*push-18*load,side)*chest.rotation;
+            neck.rotation=Quaternion.AngleAxis(12*push+11*load,side)*neck.rotation;
+            var reach=body.position+forward*1.15f+up*(.42f+3.25f*push);
+            PullBar(claw,reach+side*.62f,Mathf.Clamp01(load+push),-forward+side);
+            PullBar(flower,reach-side*.85f-forward*.68f-up*.32f,Mathf.Clamp01(load+push),-forward-side);
+            PullBar(legA,body.position+side*.39f-forward*(.73f+.8f*push)+up*(.26f+.45f*load),Mathf.Clamp01(load+push),forward);
+            PullBar(legB,body.position-side*.45f-forward*.49f+up*(.34f+.58f*load+1.04f*push),Mathf.Clamp01(load+push),forward);
+        }
+
+        void Plunge(Transform body,float weight,float dive)
+        {
+            if(weight<=0)return;
+            var forward=body.right;
+            var side=body.forward;
+            chest.rotation=Quaternion.AngleAxis(-weight*(33+26*dive),side)*chest.rotation;
+            neck.rotation=Quaternion.AngleAxis(13*weight,side)*neck.rotation;
+            var contact=body.position+forward*1.24f+Vector3.up*(.18f-dive);
+            PullBar(claw,contact+side*.73f,weight,side-forward);
+            PullBar(flower,contact-side*.92f+Vector3.up*.29f,weight,-side-forward);
+            // Extend behind the hips along the dive, allowing a little knee flexion.
+            void StreamLeg(Transform foot,float spread,float rise,float extension){
+                var knee=foot.parent;
+                var hip=knee.parent;
+                float length=Vector3.Distance(hip.position,knee.position)+Vector3.Distance(knee.position,foot.position);
+                var trail=(-forward*(1-.63f*dive)+Vector3.up*(rise+1.22f*dive)+side*spread).normalized;
+                PullBar(foot,hip.position+trail*(length*extension),weight,forward+Vector3.down);
+            }
+            StreamLeg(legA,.11f,.44f,.992f);
+            StreamLeg(legB,-.09f,.26f,.975f);
+        }
+
+
         void LateUpdate()
         {
             if (!targetRoot) return;
@@ -453,6 +604,10 @@ namespace HollowCreek
                 var grip=pursuit.player.transform.position+Vector3.up*1.47f-body.right*.32f;
                 PullBar(claw,grip+body.forward*.43f,reach);
                 PullBar(flower,grip-body.forward*.43f,reach);
+                return;
+            }
+            if(pursuit && pursuit.sceneNumber==1 && head && jaw){
+                ArrivalPose();
                 return;
             }
             if(pelvis && pursuit && (pursuit.Rules.stage==Stage.Vent || pursuit.ExitStruggle || pursuit.Pinned>0 || pursuit.DuctGrab>0)){

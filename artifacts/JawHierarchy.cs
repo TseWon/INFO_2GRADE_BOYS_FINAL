@@ -1,0 +1,1 @@
+using UnityEngine;using System.Linq;public class JawHierarchy{public static string Main(){var r=Resources.Load<GameObject>("D9/Marrow/Marrow").GetComponentInChildren<SkinnedMeshRenderer>(true);return string.Join(" ",r.bones.Take(8).Select(b=>b.name+"."+b.parent.name));}}

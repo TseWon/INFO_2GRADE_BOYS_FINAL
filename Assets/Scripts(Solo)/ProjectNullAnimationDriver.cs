@@ -76,7 +76,7 @@ namespace HollowCreek
             lastPosition = transform.position;
             hasSample = true;
             attackArmed = true;
-            if (animator != null) animator.SetTrigger(Roar);
+            if (animator != null && gameObject.scene.name!="SoloScene1") animator.SetTrigger(Roar);
         }
 
         void Update()
