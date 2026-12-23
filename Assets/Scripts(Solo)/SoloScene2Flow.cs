@@ -34,6 +34,7 @@ namespace HollowCreek
 
         void Awake() {
             player = GetComponent<SnowFirstPerson>();
+            if (!TryGetComponent<SoloActorReflections>(out _)) gameObject.AddComponent<SoloActorReflections>();
             var companions = GameObject.Find("Companion Soldiers");
             if (companions) companions.SetActive(false);
         }
@@ -118,3 +119,4 @@ namespace HollowCreek
         }
     }
 }
+

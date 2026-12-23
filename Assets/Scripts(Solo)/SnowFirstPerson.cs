@@ -17,7 +17,8 @@ public class SnowFirstPerson : MonoBehaviour
     Vector3 spawn;
     Vector3 eyeOffset;
     public bool thirdPerson;
-    public bool InputBlocked { get; set; }
+    internal bool DuctCameraLocked {get;set;}
+        public bool InputBlocked { get; set; }
     public float minimumY = -10f;
     public float jumpHeight = 1.1f;
     public bool IsCrawling { get; private set; }
@@ -128,7 +129,7 @@ public class SnowFirstPerson : MonoBehaviour
                 if (!hit.transform.IsChildOf(transform)) distance = Mathf.Min(distance, Mathf.Max(.1f, hit.distance - .08f));
             viewCamera.transform.position = origin + backwards * distance;
         }
-        else viewCamera.transform.localPosition = eyeOffset + (IsCrawling ? Vector3.down * .46f : Vector3.zero);
+        else if(!DuctCameraLocked) viewCamera.transform.localPosition = eyeOffset + (IsCrawling ? Vector3.down * .46f : Vector3.zero);
         if (snowfall != null)
         {
             snowfall.transform.position = transform.position + new Vector3(-5, 9, 8);

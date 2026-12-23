@@ -1,0 +1,11 @@
+0.00 start Vent (0.00, 0.07, 0.00)
+0.04 sound Winter 0 4.735964
+0.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+0.04 frame 0 9.048819 grip=0 reach=0 pinned=0
+0.04 record True 48000 Stereo
+0.54 sound Winter 0 5.247982
+0.54 Claw contact 0 0.00 Claw contact 1 0.05 Foot contact 2 0.00 Foot contact 3 0.36 
+0.54 frame 12 9.633802 grip=0 reach=0 pinned=0
+1.04 sound Winter 0 5.738639
+1.04 Claw contact 0 0.10 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+1.04 frame 24 10.21874 grip=0 reach=0 pinned=0

@@ -27,19 +27,22 @@ namespace HollowCreek
                 wasSearching=false;
                 closeBreath.volume=0;stride=0;lastHunter=Vector3.zero;return;
             }
+            bool inDuct=campaign.Rules.stage==Stage.Vent || campaign.ExitStruggle;
+            bool breathing=campaign.SearchingShelf || (inDuct && campaign.PursuerDistance<6);
             float focus=campaign.InspectionWeight;
             var pos=hunter.position;
             var ear=campaign.player.viewCamera.transform.position;
             float distance=Vector3.Distance(pos,ear);
             float near=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(3,14,distance));
             heavyStep.transform.position=pos+Vector3.up*.14f;
-            closeBreath.transform.position=pos+hunter.right*(.72f+.4f*focus)+Vector3.up*(2.15f-.34f*focus);
+            closeBreath.transform.position=pos+hunter.right*(.72f+.4f*focus)+Vector3.up*(inDuct?.63f:2.15f-.34f*focus);
             closeBreath.volume=Mathf.MoveTowards(closeBreath.volume,
-                campaign.SearchingShelf?.24f+.32f*near+.36f*focus:0,Time.deltaTime*1.3f);
+                breathing?.24f+.32f*near+.36f*focus:0,Time.deltaTime*1.3f);
             // Keep the swallow aligned with the inspection, even across a pause.
-            if(campaign.SearchingShelf && !wasSearching)closeBreath.Play();
-            wasSearching=campaign.SearchingShelf;
+            if(breathing && !wasSearching)closeBreath.Play();
+            wasSearching=breathing;
             if(closeBreath.volume==0 && closeBreath.isPlaying)closeBreath.Stop();
+            if(inDuct)return; // Vent impacts follow each animated limb.
             float travel=Vector3.Distance(pos,lastHunter);lastHunter=pos;
             if(travel>2){stride=0;return;}
             stride+=travel;
@@ -70,7 +73,7 @@ namespace HollowCreek
                 if(snow){snowTrack=true;footsteps.clip=snow;footsteps.loop=true;}
             }
             threat = Make("N breathing", 3, 3, true);
-            if(campaign.sceneNumber==3){
+            if(campaign.sceneNumber==3 || campaign.sceneNumber==4){
                 heavyStep=Make("N heavy footfall",13,.49f,false);
                 var breathObject=new GameObject("N close rasp");
                 breathObject.transform.SetParent(transform,false);
@@ -153,13 +156,13 @@ namespace HollowCreek
             if (paused) { alarm.Pause(); staticNoise.Pause(); ambience.Pause(); musicBox.Pause(); threat.Pause(); return; }
             alarm.UnPause(); staticNoise.UnPause(); ambience.UnPause(); musicBox.UnPause(); threat.UnPause();
             bool chasing = campaign.Rules.stage == Stage.Chase || campaign.Rules.stage == Stage.Vent;
-            alarm.volume = Mathf.MoveTowards(alarm.volume, chasing ? (campaign.Rules.stage==Stage.Vent ? .09f : .22f) : 0, Time.deltaTime*.55f);
-            HunterSound(chasing);
+            alarm.volume = Mathf.MoveTowards(alarm.volume, chasing ? (campaign.Rules.stage==Stage.Vent ? 0f : .22f) : 0, Time.deltaTime*.55f);
+            HunterSound(chasing || campaign.ExitStruggle);
             float baseBreath=chasing ? Mathf.Lerp(.38f, .025f, Mathf.Clamp01(campaign.PursuerDistance / 28)) : 0;
             threat.volume=baseBreath*(closeBreath?1f-closeBreath.volume:1f);
             if (campaign.monster != null) threat.transform.position = campaign.monster.position + Vector3.up;
             threat.spatialBlend = 1; threat.minDistance = 2; threat.maxDistance = 35;
-            musicBox.volume = campaign.sceneNumber==1?.12f:chasing ? .018f : .05f;
+            musicBox.volume = campaign.sceneNumber==4?0f:campaign.sceneNumber==1?.12f:chasing ? .018f : .05f;
             var position = campaign.player.transform.position;
             float delta = Vector3.Distance(previous, position); previous = position;
             if(snowTrack){

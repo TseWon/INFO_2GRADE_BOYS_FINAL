@@ -72,6 +72,7 @@ namespace HollowCreek
 
         void OnEnable()
         {
+            SoloActorReflections.RegisterCreature(this);
             lastPosition = transform.position;
             hasSample = true;
             attackArmed = true;
@@ -87,7 +88,7 @@ namespace HollowCreek
             hasSample = true;
             smoothedSpeed = Mathf.Lerp(smoothedSpeed, rawSpeed, 1f - Mathf.Exp(-speedDamping * dt));
 
-            bool vent = campaign != null && campaign.Rules.stage == Stage.Vent;
+            bool vent = campaign != null && (campaign.Rules.stage == Stage.Vent || campaign.ExitStruggle);
             animator.SetFloat(Speed, smoothedSpeed, 0.08f, dt);
             animator.SetBool(IsVent, vent);
 
@@ -119,3 +120,4 @@ namespace HollowCreek
         }
     }
 }
+

@@ -1,0 +1,1 @@
+using UnityEngine;using UnityEditor;public class ResumeFilm{public static string Main(){var r="play="+Application.isPlaying+" pause="+EditorApplication.isPaused+" time="+Time.timeScale+" frame="+Time.frameCount; if(Application.isPlaying)EditorApplication.isPaused=false;return r;}}

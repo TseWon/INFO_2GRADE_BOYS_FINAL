@@ -50,7 +50,7 @@ namespace HollowCreek
                 {
                     impactSource.pitch = Random.Range(0.84f, 1.08f);
                     impactSource.volume = 0.2f + proximity * 0.48f;
-                    impactSource.PlayOneShot(scrapeClip);
+                    if(campaign.sceneNumber!=4 && scrapeClip)impactSource.PlayOneShot(scrapeClip);
                     debris.Emit(Mathf.RoundToInt(3 + proximity * 5));
                     nextScrape = Time.time + Random.Range(1.35f, 2.45f);
                 }

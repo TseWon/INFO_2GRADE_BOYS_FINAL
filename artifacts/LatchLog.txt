@@ -1,0 +1,5 @@
+0.00 start Vent (0.00, 0.07, 0.00)
+4.29 0 (19.96, 0.02, 0.00) gap 14.0 Vent
+4.33 Claw contact 0 0.14 Claw contact 1 0.45 Foot contact 2 0.27 Foot contact 3 0.00 
+4.33 frame 0 14.07134 grip=0 reach=0 pinned=0
+4.33 record True 48000 Stereo

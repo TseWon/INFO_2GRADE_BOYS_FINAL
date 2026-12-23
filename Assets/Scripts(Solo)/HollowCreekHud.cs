@@ -279,11 +279,7 @@ namespace HollowCreek
             Open("일시정지", "");
             Button(actions, "계속", Close);
             Button(actions, "설정", Options);
-            Button(actions, "메인 메뉴", () => {
-                Time.timeScale = 1;
-                HollowCreekSession.NewGame();
-                UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
-            });
+            Button(actions, "메인 메뉴", GoToMenu);
         }
 
         void Options()
@@ -338,8 +334,96 @@ namespace HollowCreek
             paused = true; Time.timeScale = 0;
             PauseHome();
         }
+        // Hand-drawn, split-serif capitals in a 700 x 148 design grid.
+        static void DrawLossTitle(MeshGenerationContext context)
+        {
+            var rect=context.visualElement.contentRect;
+            float s=Mathf.Min(rect.width/700f,rect.height/148f);
+            if(s<=0)return;
+            var pen=context.painter2D;
+            void Letter(float x,bool tall,params int[][] shapes){
+                float sy=tall?1.24f:.94f;
+                foreach(var points in shapes){
+                    pen.BeginPath();
+                    for(int i=0;i<points.Length;i+=2){
+                        var p=rect.center+s*new Vector2(x+points[i]-350,(points[i+1]-50)*sy);
+                        if(i==0)pen.MoveTo(p);else pen.LineTo(p);
+                    }
+                    pen.ClosePath();
+                    pen.strokeColor=new Color(.65f,.004f,.012f,.105f);
+                    pen.lineWidth=9*s;pen.Stroke();
+                    pen.strokeColor=new Color(.9f,.02f,.02f,.24f);
+                    pen.lineWidth=3*s;pen.Stroke();
+                    pen.fillColor=new Color(.81f,.034f,.045f);
+                    pen.Fill(FillRule.OddEven);
+                }
+            }
+            Letter(5,true,new[]{71,1,70,31,55,14,39,10,26,22,22,53,25,80,39,93,52,87,52,60,38,52,82,52,72,60,72,93,65,90,39,103,14,90,3,62,10,47,3,51,8,23,28,3,50,-2,63,6});
+            Letter(91,false,new[]{0,100,10,91,36,7,33,0,52,0,76,91,86,100,46,100,55,92,49,70,27,70,21,92,30,100,0,100,29,60,38,27,46,60,29,60});
+            Letter(179,false,new[]{0,0,30,0,49,57,66,0,95,0,86,9,86,91,96,100,57,100,66,91,66,37,45,103,23,35,23,90,33,100,0,100,10,91,10,10});
+            int[] e={0,0,69,0,70,26,55,11,30,10,30,44,47,44,57,33,57,66,47,55,30,55,30,90,55,89,73,70,68,100,0,100,10,91,10,10};
+            Letter(280,false,e);
+            Letter(383,true,new[]{42,-3,69,9,81,37,78,74,60,97,41,103,15,91,4,66,5,27,19,8,42,-3,42,8,28,23,25,68,30,84,43,94,55,78,59,33,54,17,42,8});
+            Letter(468,false,new[]{0,0,40,0,31,8,47,72,64,9,54,0,85,0,76,10,48,100,34,105,10,10});
+            Letter(552,false,e);
+            Letter(626,false,new[]{0,0,50,0,69,13,70,39,54,54,70,91,79,100,51,100,35,58,29,58,29,91,38,100,0,100,9,91,9,9,0,0,29,10,29,48,44,46,51,34,49,17,41,10,29,10});
+        }
+
+        void DuctLoss()
+        {
+            canClose=false;
+            modal.style.display=DisplayStyle.Flex;
+            var black=new VisualElement();
+            root.Add(black);
+            black.StretchToParentSize();
+            black.style.backgroundColor=Color.black;
+            black.style.alignItems=Align.Center;
+            black.style.justifyContent=Justify.Center;
+            var mark=new VisualElement();
+            mark.style.width=Length.Percent(43);
+            mark.style.height=Length.Percent(24);
+            mark.style.opacity=0;
+            mark.generateVisualContent+=DrawLossTitle;
+            black.Add(mark);
+            var menu=Button(black,"메인 메뉴",GoToMenu);
+            menu.style.position=Position.Absolute;
+            menu.style.right=Length.Percent(4);
+            menu.style.bottom=Length.Percent(6);
+            menu.style.width=112;menu.style.height=36;
+            menu.style.minWidth=0;menu.style.minHeight=0;
+            menu.style.paddingTop=menu.style.paddingBottom=0;
+            menu.style.paddingLeft=menu.style.paddingRight=0;
+            menu.style.fontSize=15;
+            menu.style.color=new Color(.81f,.74f,.73f);
+            menu.style.backgroundColor=new Color(.08f,.035f,.04f);
+            menu.style.borderLeftColor=menu.style.borderRightColor=menu.style.borderTopColor=menu.style.borderBottomColor=new Color(.38f,.11f,.12f);
+            menu.style.opacity=0;menu.SetEnabled(false);
+            Capture(false);
+            StartCoroutine(RevealLoss(mark,menu));
+        }
+
+        static System.Collections.IEnumerator RevealLoss(VisualElement mark,Button menu)
+        {
+            yield return new WaitForSeconds(2f);
+            for(float t=0;t<2.5f;t+=Time.unscaledDeltaTime){
+                mark.style.opacity=Mathf.SmoothStep(0,1,t/2.15f);
+                menu.style.opacity=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.7f,2.5f,t));
+                if(t>1.85f && !menu.enabledSelf)menu.SetEnabled(true);
+                yield return null;
+            }
+            mark.style.opacity=menu.style.opacity=1;
+            menu.SetEnabled(true);
+        }
+
+        static void GoToMenu()
+        {
+            Time.timeScale=1;
+            HollowCreekSession.NewGame();
+            UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+        }
         public void EndScreen(bool escaped, Action retry, Action home)
         {
+            if(!escaped && campaign && campaign.sceneNumber==4){ DuctLoss(); return; }
             Open(escaped ? "단 한 명의 생존자" : "수색 신호 소실", escaped ?
                 "지반이 내려앉고 연구시설이 눈 아래로 사라졌다.\n\n회수한 PROJECT NULL 기록은 기밀로 봉인됐다.\n연구원 N의 생사는 끝내 확인되지 않았다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— SIGNAL : ZERO RESEARCH COMPLEX / END —" :
                 "N에게 붙잡혔습니다.\nSHIFT로 달리고 CTRL 또는 C로 잔해 아래를 통과하세요.\n닫힌 방에서는 환풍구를 찾아야 합니다.", false);

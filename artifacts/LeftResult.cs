@@ -1,0 +1,1 @@
+using UnityEngine;using UnityEditor;using System.IO;using HollowCreek;using Unity.Collections;public static class LeftResult {public static string Main(){var c=Object.FindAnyObjectByType<HollowCreekCampaign>();ScreenCapture.CaptureScreenshot("artifacts/LeftEscapeResult.png");return c.Rules.stage+" busy="+c.Busy+" monster="+c.monster.gameObject.activeSelf;}}

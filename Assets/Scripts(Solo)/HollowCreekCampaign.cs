@@ -287,6 +287,7 @@ namespace HollowCreek
             if (Input.GetKeyDown(KeyCode.Escape) && !Busy && Rules.stage != Stage.Ending && Rules.stage != Stage.Dead) hud.Pause();
             if (Input.GetKeyDown(KeyCode.J) && !hud.IsOpen && !Busy && !InPursuit && Rules.stage!=Stage.Sealed && Rules.stage!=Stage.Dead && Rules.stage!=Stage.Ending) hud.Journal(Rules);
             player.InputBlocked = Busy || hud.IsOpen || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending || Rules.stage == Stage.Rescue;
+            if(duct && escape)UpdateBendAlarms();
             if (hud.Paused) return;
             trauma = Mathf.MoveTowards(trauma, 0, Time.deltaTime * .65f); hud.Flash(trauma);
             if (Time.time > subtitleUntil) hud.Subtitle("");
@@ -310,6 +311,11 @@ namespace HollowCreek
             hud.SetPrompt("");
             if (Busy || hud.IsOpen || Rules.stage == Stage.Rescue || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending) return;
             var cam = player.viewCamera;
+            if(escape && InPursuit && NearbyTrip() is TripSwitch trip){
+                hud.SetPrompt("E  셔터 레버 내리기");
+                if(Input.GetKeyDown(KeyCode.E))PullTrip(trip);
+                return;
+            }
             if(Rules.stage==Stage.Chase && NearRelay){
                 hud.SetPrompt("E  비상 전원 차단기 올리기");
                 if(Input.GetKeyDown(KeyCode.E))PowerRelay();
@@ -615,41 +621,230 @@ namespace HollowCreek
             if (monster != null) monster.gameObject.SetActive(false);
             ventReady = true; Busy = false;
         }
+        public Vector3 ClawGrip {get;private set;}
+        public Vector3 FlowerGrip {get;private set;}
+        public float ExitReach {get;private set;}
+        public float GrateGrip {get;private set;}
+        Mesh grilleMesh;
+
+        // Both ends stay welded to the rails. Each pull leaves a permanent bend.
+        sealed class GrilleBars
+        {
+            const int Segments=32, Sides=8;
+            readonly Mesh mesh;
+            readonly Vector3[] vertices=new Vector3[7*(Segments+1)*Sides];
+            readonly float[] spread={-.045f,-.19f,-.38f,.53f,.37f,.19f,.05f};
+            readonly float[] gripHeight={0,.07f,.16f,.14f,.09f,.04f,0};
+            readonly Vector2[] profile={
+                new Vector2(.042f,-.019f),new Vector2(.042f,.019f),
+                new Vector2(.034f,.027f),new Vector2(-.034f,.027f),
+                new Vector2(-.042f,.019f),new Vector2(-.042f,-.019f),
+                new Vector2(-.034f,-.027f),new Vector2(.034f,-.027f)};
+            float set, strain;
+
+            public GrilleBars(Mesh target)
+            {
+                mesh=target;
+                mesh.MarkDynamic();
+                var indices=new int[7*Segments*Sides*6];
+                int k=0;
+                for(int b=0;b<7;b++)
+                for(int j=0;j<Segments;j++)
+                for(int s=0;s<Sides;s++){
+                    int ring=(b*(Segments+1)+j)*Sides;
+                    int a=ring+s, next=ring+(s+1)%Sides;
+                    indices[k++]=a;indices[k++]=a+Sides;indices[k++]=next;
+                    indices[k++]=next;indices[k++]=a+Sides;indices[k++]=next+Sides;
+                }
+                mesh.vertices=vertices;
+                mesh.triangles=indices;
+                Bend(0,0);
+            }
+
+            public Vector3 Centre(int bar,float y)
+            {
+                float h=gripHeight[bar];
+                float u=Mathf.Clamp01((y+.76f)/1.52f);
+                float envelope=4*u*(1-u);
+                float offset=(y-h)/(y>h?.76f-h:.76f+h);
+                float arc=Mathf.SmoothStep(1,0,Mathf.Abs(offset));
+                float bow=arc*.74f+envelope*.26f;
+                float pull=Mathf.Abs(spread[bar]);
+                float depth=-(.08f+pull*.46f)*(set*.8f+strain*.45f)*bow;
+                float kink=.065f*set*envelope*Mathf.Sin(offset*6+bar*.78f);
+                return new Vector3(depth+kink,y,(bar-3)*.29f+spread[bar]*bow*(set+.14f*strain));
+            }
+
+            public void Bend(float cycle,float heave)
+            {
+                float phase=cycle/.9f;
+                set=(Mathf.Floor(phase)+Mathf.SmoothStep(0,1,Mathf.Clamp01((phase%1)*2)))/3;
+                strain=heave;
+                int k=0;
+                for(int b=0;b<7;b++)
+                for(int j=0;j<=Segments;j++){
+                    float y=1.52f*j/Segments-.76f;
+                    Vector3 p=Centre(b,y);
+                    var tangent=Centre(b,y+.003f)-Centre(b,y-.003f);
+                    var rotate=Quaternion.FromToRotation(Vector3.up,tangent);
+                    foreach(var v in profile)vertices[k++]=p+rotate*new Vector3(v.x,0,v.y);
+                }
+                mesh.vertices=vertices;
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+            }
+        }
+
+        public float Pinned { get; private set; }
+        public float CryWeight { get; private set; }
+
+        ParticleSystem CollapseCloud()
+        {
+            var node=new GameObject("Concrete dust");
+            node.transform.SetParent(escape,false);
+            node.transform.localPosition=new Vector3(55.04f,-3.44f,-50);
+            var dust=node.AddComponent<ParticleSystem>();
+            dust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=dust.main;
+            main.playOnAwake=false;main.loop=false;main.startSpeed=0;
+            main.startLifetime=new ParticleSystem.MinMaxCurve(.74f,2.14f);
+            main.startColor=new Color(.67f,.62f,.55f,.23f);
+            main.startSize=new ParticleSystem.MinMaxCurve(.48f,1.38f);
+            var emission=dust.emission;emission.enabled=false;
+            var shape=dust.shape;shape.shapeType=ParticleSystemShapeType.Box;
+            shape.scale=new Vector3(.34f,.42f,1.6f);
+            var flow=dust.velocityOverLifetime;flow.enabled=true;
+            flow.x=new ParticleSystem.MinMaxCurve(-.25f,1.48f);
+            flow.y=new ParticleSystem.MinMaxCurve(-.31f,.96f);
+            flow.z=new ParticleSystem.MinMaxCurve(-1.3f,1.3f);
+            var size=dust.sizeOverLifetime;size.enabled=true;
+            size.size=new ParticleSystem.MinMaxCurve(1,new AnimationCurve(new Keyframe(0,.1f),new Keyframe(.24f,1),new Keyframe(1,1.6f)));
+            var fade=dust.colorOverLifetime;fade.enabled=true;
+            var g=new Gradient();
+            g.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.gray,1)},
+                new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(.68f,.32f),new GradientAlphaKey(0,1)});
+            fade.color=g;
+            var mat=new Material(Resources.Load<Shader>("D9/StorageDust"));
+            node.AddComponent<PropMaterialLifetime>().owned=mat;
+            var r=dust.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial=mat;r.maxParticleSize=2;
+            return dust;
+        }
+
         IEnumerator DuctCollapse()
         {
-            // Stay in the low exit chamber. The old ending marker faces a sealed wall.
+            ExitStruggle=true;
+            player.SetThirdPerson(false);
+            var from=player.transform.position;
+            var safe=Origin+new Vector3(56.75f,from.y-Origin.y,-50);
             var cam=player.viewCamera.transform;
             var look=cam.rotation;
-            var entrance=Origin+new Vector3(54,-3.25f,-46);
-            var target=Quaternion.LookRotation(entrance-cam.position);
-            var slab=Equipment("BrokenSlab",new Vector3(54,-1.15f,-46),new Vector3(2.45f,1.78f,1.45f));
+            var grate=new GameObject("Emergency grille").transform;
+            grate.SetParent(escape,false);
+            var metal=new Color(.32f,.42f,.44f);
+            grilleMesh=new Mesh { name="Bent exit grille" };
+            var bars=new GrilleBars(grilleMesh);
+            grate.gameObject.AddComponent<MeshFilter>().sharedMesh=grilleMesh;
+            grate.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Finish(metal);
+            foreach(int sign in new[]{-1,1}){
+                Box("Grille jamb",new Vector3(0,0,sign*1.02f),new Vector3(.17f,1.8f,.11f),metal,false).transform.SetParent(grate,false);
+                for(int j=0;j<6;j++)
+                    Box("Grille louvre",new Vector3(0,-.7f+j*.28f,sign*1.55f),new Vector3(.12f,.22f,.97f),metal,false).transform.SetParent(grate,false);
+            }
+            foreach(int side in new[]{-1,1})
+                Box("Grille edge",new Vector3(0,side*.76f,0),new Vector3(.13f,.12f,4.1f),new Color(.55f,.22f,.085f),false)
+                    .transform.SetParent(grate,false);
+            var end=new Vector3(55.38f,-3.2f,-50);
+            var slab=Equipment("BrokenSlab",new Vector3(54.42f,-1.16f,-50),new Vector3(1.15f,1.48f,2.08f));
             slab.GetComponent<BoxCollider>().enabled=false;
-            Beacon(new Vector3(54,-2.65f,-47),Alarm,5);
-            Say("뒤쪽 통로가 무너진다!",3);
-            Impact(.5f);
-            bool landed=false;
-            for(float t=0;t<4;t+=Time.deltaTime){
-                cam.rotation=Quaternion.Slerp(look,target,Mathf.SmoothStep(0,1,t/.85f));
-                if(t<2.75f){
-                    float step=Time.deltaTime*6.2f;
-                    while(trail.Count>0 && Vector3.Distance(monster.position,trail.Peek())<=step){
-                        step-=Vector3.Distance(monster.position,trail.Peek());
-                        monster.position=trail.Dequeue();
+            Beacon(new Vector3(55.64f,-2.75f,-49.6f),new Color(1,.47f,.24f),3.2f);
+            var lamp=practicals[practicals.Count-1];
+            var driver=monster.GetComponentInChildren<ProjectNullAnimationDriver>();
+            var strike=Origin+new Vector3(54.8f,-3.98f,-50);
+            var steel=grate.gameObject.AddComponent<AudioSource>();
+            steel.playOnAwake=false;
+            steel.spatialBlend=.55f;steel.minDistance=2;
+            var strain=Resources.Load<AudioClip>("D9/GrilleStrain");
+            var rip=Resources.Load<AudioClip>("D9/GrilleTear");
+            var rush=Resources.Load<AudioClip>("D9/GraspRush");
+            var dust=CollapseCloud();
+            var cry=Resources.Load<AudioClip>("D9/NullCrushCry");
+            var boom=Resources.Load<AudioClip>("D9/DuctCaveIn");
+            Vector3 trappedClaw=default,trappedFlower=default;
+            bool secondary=false;
+            bool lunging=false;
+            bool slammed=false,landed=false;
+            int blows=0;
+            Impact(.45f);
+            for(float t=0;t<7.08f;t+=Time.deltaTime){
+                var turn=Mathf.SmoothStep(0,1,t/.63f);
+                if(t<.75f)player.transform.position=Vector3.Lerp(from,safe,turn);
+                var focus=Origin+end+Vector3.left*.7f;
+                cam.rotation=Quaternion.Slerp(look,Quaternion.LookRotation(focus-cam.position),turn);
+                float dropGate=Mathf.Clamp01(t/.58f);
+                grate.localPosition=end+Vector3.up*(1-dropGate*dropGate)*1.7f;
+                if(t>=.58f&&!slammed){slammed=true;Impact(.65f);}
+                if(t<1.1f){
+                    var goal=monster.position.z>Origin.z-49.85f?Origin+new Vector3(54,-3.98f,-50):strike;
+                    monster.position=Vector3.MoveTowards(monster.position,goal,7*Time.deltaTime);
+                    FaceTravel(goal-monster.position,540);
+                }else if(!landed){
+                    float cycle=Mathf.Clamp(t-1.1f,0,2.7f);
+                    float heave=Mathf.Sin(Mathf.PI*Mathf.Repeat(cycle,.9f)/.9f);
+                    if(blows<3 && cycle>=blows*.9f){
+                        steel.pitch=blows==0?.91f:blows==1?1.09f:1;
+                        steel.PlayOneShot(blows==2?rip:strain,.76f);
+                        if(driver)driver.PlayAttack();
+                        Impact(.7f+blows*.1f);blows++;
                     }
-                    var goal=trail.Count>0?trail.Peek():player.transform.position;
-                    var direction=goal-monster.position;
-                    FaceTravel(direction);
-                    if(monster.position.z>entrance.z+.75f)
-                        monster.position=Vector3.MoveTowards(monster.position,goal,step);
+                    if(t>=3.84f&&!lunging){lunging=true;steel.PlayOneShot(rush,.86f);}
+                    ExitReach=Mathf.SmoothStep(0,1,Mathf.InverseLerp(3.82f,4.39f,t));
+                    monster.position=Vector3.MoveTowards(monster.position,strike+Vector3.right*(-.25f-.16f*heave+.46f*ExitReach),6*Time.deltaTime);
+                    FaceTravel(Vector3.right);
+                    bars.Bend(cycle,heave);
+                    grate.localRotation=Quaternion.Euler(0,heave*1.6f,0);
+                    GrateGrip=Mathf.SmoothStep(0,1,cycle/.23f);
+                    var hand=grate.TransformPoint(bars.Centre(3,.14f));
+                    var opening=grate.TransformPoint(new Vector3(.06f,.02f,.08f));
+                    var grab=cam.position+cam.forward*.46f+cam.right*.08f-Vector3.up*.07f;
+                    ClawGrip=Vector3.Lerp(Vector3.Lerp(hand,opening,Mathf.Clamp01(ExitReach*2.8f)),
+                        grab,Mathf.InverseLerp(.32f,1,ExitReach));
+                    FlowerGrip=grate.TransformPoint(bars.Centre(2,.16f));
+                    lamp.intensity=1.7f+heave+ExitReach*.6f;
                 }
-                float drop=Mathf.Clamp01((t-2.24f)/.51f);
-                slab.transform.localPosition=new Vector3(54,-1.15f-1.99f*drop*drop,-46);
-                if(drop>=1&&!landed){
-                    landed=true;Impact();monster.gameObject.SetActive(false);
-                    cam.rotation=target;
+                PursuerDistance=Vector3.Distance(monster.position,player.transform.position);
+                // The leading edge contacts the shoulders just as the claw reaches the camera.
+                float hit=t-4.41f;
+                float fall=Mathf.Clamp01((hit+.34f)/.55f);
+                float settle=Mathf.Max(0,hit-.21f);
+                float bounce=.065f*Mathf.Exp(-9*settle)*Mathf.Abs(Mathf.Sin(26*settle));
+                slab.transform.localPosition=new Vector3(54.72f,-1.46f-1.38f*fall*fall+bounce,-50);
+                slab.transform.localRotation=Quaternion.Euler(-7*fall,0,-10*fall);
+                if(hit>=0){
+                    if(!landed){
+                        landed=true;Impact(.64f);
+                        steel.PlayOneShot(boom,.46f);
+                        steel.PlayOneShot(cry,.64f);
+                        trappedClaw=ClawGrip;trappedFlower=FlowerGrip;
+                        dust.Play();dust.Emit(118);
+                    }
+                    Pinned=Mathf.SmoothStep(0,1,hit/.26f);
+                    CryWeight=Mathf.Clamp01(1-hit/1.34f);
+                    monster.position=strike+Vector3.right*(.21f-.34f*Pinned);
+                    cam.rotation*=Quaternion.Euler(20*Mathf.SmoothStep(0,1,hit/.68f),0,0);
+                    float twitch=.07f*CryWeight*Mathf.Sin(22*hit);
+                    ClawGrip=Vector3.Lerp(trappedClaw,Origin+new Vector3(55.56f,-3.81f+twitch,-49.72f),
+                        Mathf.SmoothStep(0,1,hit/.56f));
+                    FlowerGrip=Vector3.Lerp(trappedFlower,Origin+new Vector3(55.21f,-3.69f,-50.54f),Pinned);
+                    float shock=Mathf.Exp(-3.55f*hit)+.36f*Mathf.Exp(-14*Mathf.Abs(hit-.24f));
+                    cam.rotation*=Quaternion.Euler(shock*5.2f*Mathf.Cos(49*hit),shock*3.3f*Mathf.Sin(73*hit),
+                        shock*4.6f*Mathf.Sin(35*hit));
+                    lamp.intensity=.9f+shock*(1.4f+Mathf.Cos(49*hit));
+                    if(hit>.23f&&!secondary){secondary=true;dust.Emit(66);}
                 }
                 yield return null;
             }
+            ExitStruggle=false;
         }
         IEnumerator Ending()
         {
@@ -667,7 +862,7 @@ namespace HollowCreek
                     yield return null;
                 }
             }
-            if (monster != null) monster.gameObject.SetActive(false);
+            if (monster != null && Pinned==0) monster.gameObject.SetActive(false);
             hud.SetCinematicHidden(false);
             Busy = false; hud.EndScreen(true, Retry, ReturnToStart);
         }
@@ -679,10 +874,89 @@ namespace HollowCreek
             hud.SetCinematicHidden(false);
             Busy = false; hud.Capture(true);
         }
+        public float DuctGrab { get; private set; }
+        public float DuctBite { get; private set; }
+        internal Transform DuctMaw;
+
+        IEnumerator CaughtInDuct()
+        {
+            Busy=true;
+            hud.SetCinematicHidden(true);
+            var cam=player.viewCamera.transform;
+            var look=cam.rotation;
+            var start=monster.position;
+            var toward=Vector3.ProjectOnPlane(player.transform.position-start,Vector3.up);
+            if(toward.sqrMagnitude<.001f)toward=monster.right;
+            toward.Normalize();
+            FaceTravel(toward);
+            var eyes=Quaternion.LookRotation(-toward);
+            var sound=cam.gameObject.AddComponent<AudioSource>();
+            sound.playOnAwake=false;
+            sound.spatialBlend=0;
+            var rush=Resources.Load<AudioClip>("D9/GraspRush");
+            var claw=Resources.Load<AudioClip>("D9/DuctClaw");
+            if(rush)sound.PlayOneShot(rush,.63f);
+            var howl=Resources.Load<AudioClip>("D9/MarrowShriek");
+            sound.pitch=1.03f;
+            var lens=player.viewCamera;
+            float baseFov=lens.fieldOfView;
+            var eyeOrigin=cam.localPosition;
+            player.DuctCameraLocked=true;
+            float near=lens.nearClipPlane;
+            lens.nearClipPlane=Mathf.Min(.025f,near);
+            bool hit=false;
+            for(float t=0;t<2.04f;t+=Time.deltaTime){
+                DuctGrab=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.14f,.66f,t));
+                DuctBite=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.74f,1.17f,t));
+                float pull=Mathf.SmoothStep(0,1,t/.55f);
+                monster.position=Vector3.Lerp(start,player.transform.position-toward*(1.65f-.29f*DuctBite),pull);
+                float shake=Mathf.Exp(-7*Mathf.Abs(t-.76f))+.28f*DuctBite;
+                float drag=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.38f,2.05f,t));
+                lens.fieldOfView=Mathf.Lerp(baseFov,46,DuctBite)+6*shake-9*drag;
+                cam.localPosition=eyeOrigin;
+                cam.position+=toward*(.09f*DuctBite+.26f*drag*drag)+Vector3.down*(.055f*DuctBite+.115f*drag);
+                float roll=-13*Mathf.Sin(DuctGrab*Mathf.PI)+9*DuctBite-17*drag;
+                cam.rotation=Quaternion.Slerp(look,eyes,Mathf.SmoothStep(0,1,t/.33f))
+                    *Quaternion.Euler(3+10*drag+shake*5*Mathf.Sin(t*51),shake*3*Mathf.Sin(t*37),roll+shake*7*Mathf.Cos(t*42));
+                if(DuctMaw && drag>0){
+                    var mouth=DuctMaw.position;
+                    var close=mouth+DuctMaw.forward*.094f;
+                    float snap=drag*drag;
+                    cam.position=Vector3.Lerp(cam.position,close,snap);
+                    cam.rotation=Quaternion.Slerp(cam.rotation,Quaternion.LookRotation(mouth-cam.position)*Quaternion.Euler(0,0,-12),drag);
+                }
+                if(!hit && t>.44f){
+                    hit=true;Impact(.83f);
+                    if(claw)sound.PlayOneShot(claw,.68f);
+                    if(howl)sound.PlayOneShot(howl,.92f);
+                }
+                yield return null;
+            }
+            sound.Stop();
+            Destroy(sound);
+            player.DuctCameraLocked=false;
+            lens.fieldOfView=baseFov;
+            lens.nearClipPlane=near;
+            hud.SetCinematicHidden(false);
+            Busy=false;
+            FinishDeath();
+        }
+
         public void Die()
         {
             if ((!InPursuit && Rules.stage!=Stage.Sealed) || deathShown) return;
-            deathShown = true; Rules.stage = Stage.Dead; Impact(); player.InputBlocked = true;
+            deathShown = true;
+            player.InputBlocked = true;
+            if(duct && Rules.stage==Stage.Vent && monster){
+                StartCoroutine(CaughtInDuct());
+                return;
+            }
+            FinishDeath();
+        }
+        void FinishDeath()
+        {
+            Rules.stage=Stage.Dead;
+            Impact();
             hud.EndScreen(false, Retry, ReturnToStart);
         }
         void Retry() {
@@ -754,6 +1028,6 @@ namespace HollowCreek
             lastObjective = text;
             hud.SetMission(text);
         }
-        void OnDestroy() { RestoreLighting(); Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+        void OnDestroy() { if(grilleMesh)Destroy(grilleMesh); RestoreLighting(); Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
     }
 }

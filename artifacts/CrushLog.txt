@@ -1,0 +1,80 @@
+0.00 start Vent (0.00, 0.07, 0.00)
+4.29 0 (19.96, 0.02, 0.00) gap 14.0 Vent
+5.58 1 (25.96, 0.02, 0.00) gap 15.5 Vent
+8.12 2 (26.00, 0.02, -11.82) gap 13.6 Vent
+11.54 3 (10.11, -3.98, -12.00) gap 3.3 Vent
+16.67 4 (10.00, -3.98, -35.83) gap 3.2 Vent
+20.54 Claw contact 0 0.06 Claw contact 1 0.16 Foot contact 2 0.12 Foot contact 3 0.19 
+20.54 frame 0 5.422869 grip=0 reach=0 pinned=0
+20.54 record True 48000 Stereo
+21.04 Claw contact 0 0.21 Claw contact 1 0.04 Foot contact 2 0.00 Foot contact 3 0.18 
+21.04 frame 12 3.865149 grip=0 reach=0 pinned=0
+21.54 Claw contact 0 0.00 Claw contact 1 0.19 Foot contact 2 0.09 Foot contact 3 0.29 
+21.54 frame 24 3.008293 grip=0 reach=0 pinned=0
+22.04 Claw contact 0 0.04 Claw contact 1 0.30 Foot contact 2 0.20 Foot contact 3 0.00 
+22.04 frame 36 2.557316 grip=0 reach=0 pinned=0
+22.54 Claw contact 0 0.07 Claw contact 1 0.34 Foot contact 2 0.23 Foot contact 3 0.00 
+22.54 frame 48 2.319956 grip=0 reach=0 pinned=0
+23.04 Claw contact 0 0.08 Claw contact 1 0.37 Foot contact 2 0.23 Foot contact 3 0.00 
+23.04 frame 60 2.195039 grip=0 reach=0 pinned=0
+23.54 Claw contact 0 0.08 Claw contact 1 0.32 Foot contact 2 0.23 Foot contact 3 0.00 
+23.54 frame 72 2.129304 grip=0 reach=0 pinned=0
+24.04 Claw contact 0 0.07 Claw contact 1 0.36 Foot contact 2 0.25 Foot contact 3 0.00 
+24.04 frame 84 2.094689 grip=0 reach=0 pinned=0
+24.54 Claw contact 0 0.04 Claw contact 1 0.31 Foot contact 2 0.19 Foot contact 3 0.00 
+24.54 frame 96 2.076477 grip=0 reach=0 pinned=0
+25.04 Claw contact 0 0.00 Claw contact 1 0.28 Foot contact 2 0.14 Foot contact 3 0.00 
+25.04 frame 108 2.066895 grip=0 reach=0 pinned=0
+25.54 Claw contact 0 0.00 Claw contact 1 0.27 Foot contact 2 0.15 Foot contact 3 0.00 
+25.54 frame 120 2.061844 grip=0 reach=0 pinned=0
+26.04 Claw contact 0 0.46 Claw contact 1 0.23 Foot contact 2 0.12 Foot contact 3 0.00 
+26.04 frame 132 2.059197 grip=0 reach=0 pinned=0
+26.12 5 (53.98, -3.98, -36.00) gap 2.1 Vent
+26.54 Claw contact 0 0.43 Claw contact 1 0.18 Foot contact 2 0.08 Foot contact 3 0.00 
+26.54 frame 144 1.969498 grip=0 reach=0 pinned=0
+27.04 Claw contact 0 0.34 Claw contact 1 0.13 Foot contact 2 0.04 Foot contact 3 0.30 
+27.04 frame 156 2.18825 grip=0 reach=0 pinned=0
+27.54 Claw contact 0 0.36 Claw contact 1 0.14 Foot contact 2 0.04 Foot contact 3 0.30 
+27.54 frame 168 2.125734 grip=0 reach=0 pinned=0
+28.04 Claw contact 0 0.34 Claw contact 1 0.13 Foot contact 2 0.00 Foot contact 3 0.31 
+28.04 frame 180 2.092821 grip=0 reach=0 pinned=0
+28.54 Claw contact 0 0.33 Claw contact 1 0.09 Foot contact 2 0.00 Foot contact 3 0.27 
+28.54 frame 192 2.075502 grip=0 reach=0 pinned=0
+29.04 Claw contact 0 0.30 Claw contact 1 0.05 Foot contact 2 0.00 Foot contact 3 0.22 
+29.04 frame 204 2.066377 grip=0 reach=0 pinned=0
+29.12 6 (54.00, -3.98, -49.95) gap 2.1 Vent
+29.54 Claw contact 0 0.26 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.16 
+29.54 frame 216 1.97439 grip=0 reach=0 pinned=0
+29.71 7 (56.71, -3.98, -50.00) gap 2.3 Vent
+29.71 use 출구 덮개 밀기
+29.71 stage Ending
+30.04 Claw contact 0 0.00 Claw contact 1 0.52 Foot contact 2 0.00 Foot contact 3 0.00 
+30.04 frame 228 1.928885 grip=0 reach=0 pinned=0
+30.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+30.54 frame 240 1.950003 grip=0 reach=0 pinned=0
+31.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+31.04 frame 252 2.299238 grip=0.9259253 reach=0 pinned=0
+31.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+31.54 frame 264 2.306371 grip=1 reach=0 pinned=0
+32.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+32.04 frame 276 2.336179 grip=1 reach=0 pinned=0
+32.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+32.54 frame 288 2.259077 grip=1 reach=0 pinned=0
+33.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+33.04 frame 300 2.356695 grip=1 reach=0 pinned=0
+33.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+33.54 frame 312 2.204657 grip=1 reach=0 pinned=0
+34.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+34.04 frame 324 1.776351 grip=1 reach=0.9209874 pinned=0
+34.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+34.54 frame 336 2.08 grip=1 reach=1 pinned=1
+35.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+35.04 frame 348 2.08 grip=1 reach=1 pinned=1
+35.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+35.54 frame 360 2.08 grip=1 reach=1 pinned=1
+36.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+36.04 frame 372 2.08 grip=1 reach=1 pinned=1
+36.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+36.54 frame 384 2.08 grip=1 reach=1 pinned=1
+36.83 finished Ending monster=True
+36.83 end 392

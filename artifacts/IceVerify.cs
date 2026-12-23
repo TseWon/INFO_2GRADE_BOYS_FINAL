@@ -1,0 +1,1 @@
+using UnityEngine;using UnityEditor;using System.IO;using HollowCreek;using Unity.Collections;public static class IceVerify {public static string Main(){return typeof(HollowCreekCampaign).GetProperty("GrateGrip")!=null?"updated":"stale";}}
