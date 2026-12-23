@@ -25,7 +25,7 @@ SubShader {
   // Slightly uneven surface and a curved meniscus around the spill.
   float edge=smoothstep(.78,1.09,length(a));
   float2 slope=float2(dust(i.world.xz*26),dust(i.world.zx*31+4))-.5;
-  slope=slope*.041+a*edge*.115;
+  slope=slope*lerp(.009,.041,edge)+a*edge*.115;
   float3 ray=reflect(-view,normalize(float3(slope.x,1,slope.y)));
   float fres=pow(1-saturate(view.y),3);
   float3 tint=seed<.34?float3(.54,.27,.048):(seed<.67?float3(.25,.36,.111):float3(.37,.149,.059));
@@ -34,7 +34,7 @@ SubShader {
   float3 c=tint*(.36+.28*dust(i.world.xz*18))+(.35+.58*fres)*env+rim*.048;
   float spec=ledReflection(i.world,ray);
   c+=float3(.72,.88,1)*(.72*spec+.115*atriumLED(i.world,ray,.065));
-  half4 actor=actorReflection(i.world,ray);
+  half4 actor=actorReflection(i.world,ray,.32*edge);
   c=lerp(c,actor.rgb,actor.a*.86);
   return half4(c,saturate(.56+.25*actor.a+.18*rim+.33*fres+.38*spec));
  }

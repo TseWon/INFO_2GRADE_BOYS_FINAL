@@ -7,7 +7,7 @@ namespace HollowCreek
     [DefaultExecutionOrder(9100)]
     public sealed class SoloActorReflections : MonoBehaviour
     {
-        const int Tile = 192;
+        const int Tile = 256;
         const int PaneTile = 512;
         public bool windowReflections = true;
         RenderTexture panes;
@@ -27,7 +27,13 @@ namespace HollowCreek
         readonly Actor[] actors = new Actor[2];
         readonly Vector4[] centers = new Vector4[2], axes = new Vector4[2], ups = new Vector4[2];
         Camera eye;
-        Material capture;
+        Material capture, portrait;
+        Mesh windowSoldier;
+        Transform carbine;
+        bool searchedEquipment, cachedPortrait, lastArmed;
+        Vector3 lastEye;
+        Quaternion lastRotation;
+        int lastCapture;
         RenderTexture atlas;
         CommandBuffer commands;
         public static void RegisterCreature(ProjectNullAnimationDriver creature)
@@ -41,10 +47,15 @@ namespace HollowCreek
         {
             eye = GetComponent<SnowFirstPerson>().viewCamera;
             capture = new Material(Resources.Load<Shader>("SoloActorCapture"));
-            atlas = new RenderTexture(Tile * 2, Tile, 16, RenderTextureFormat.ARGB32)
-                { name = "Solo actor reflections", wrapMode = TextureWrapMode.Clamp };
+            portrait = new Material(capture);
+            portrait.EnableKeyword("WINDOW_SOLDIER");
+            portrait.SetTexture("_Carbine", Resources.Load<Texture2D>("D9/Reviewed/Carbine"));
+            windowSoldier = Resources.Load<Mesh>("WindowSoldier");
+            atlas = new RenderTexture(Tile * 2, Tile, 16, RenderTextureFormat.ARGB32, 5)
+                { name = "Solo actor reflections", useMipMap = true, autoGenerateMips = false,
+                  filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
             atlas.Create();
-            panes = new RenderTexture(PaneTile * 2, PaneTile, 16, RenderTextureFormat.ARGB32, 5)
+            panes = new RenderTexture(PaneTile * 3, PaneTile, 16, RenderTextureFormat.ARGB32, 5)
                 { name = "Solo window reflections", useMipMap = true, autoGenerateMips = false,
                   filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
             panes.Create();
@@ -73,10 +84,37 @@ namespace HollowCreek
             }
         }
 
+        // FestivalView builds the weapon in Start, so resolve it after all Start calls.
+        void FindEquipment()
+        {
+            searchedEquipment = true;
+            foreach (var filter in eye.GetComponentsInChildren<MeshFilter>(true))
+                if (filter.name == "Carbine(Clone)") { carbine = filter.transform; break; }
+        }
+
+        // The first-person rig retracts both arms behind the backpack. Pose sleeves
+        // relative to the animated chest in the FBX's Z-up bind space, only for reflections.
+        static void PoseSleeve(Matrix4x4[] pose, int upper, float side, bool armed)
+        {
+            var shoulder = new Vector3(side*.0018f,0,.01446f);
+            var elbow = new Vector3(side*.0034f,0,.012f);
+            var palm = new Vector3(side*.0052f,-.0014f,.0093f);
+            var joint = new Vector3(side*.00263f,armed ? (side>0 ? -.0009f : -.00165f) : 0,
+                armed && side<0 ? .01215f : .01185f);
+            var target = armed ? (side>0 ? new Vector3(.0013f,-.00295f,.01225f) : new Vector3(-.00098f,-.00465f,.0122f))
+                : new Vector3(side*.003f,-.0018f,.0088f);
+            var upperRotation=Quaternion.FromToRotation(elbow-shoulder,joint-shoulder);
+            var lowerRotation=Quaternion.FromToRotation(palm-elbow,target-joint);
+            pose[upper] = pose[2] * Matrix4x4.TRS(shoulder,upperRotation,Vector3.one) * Matrix4x4.Translate(-shoulder);
+            pose[upper+1] = pose[2] * Matrix4x4.TRS(joint,lowerRotation,Vector3.one) * Matrix4x4.Translate(-elbow);
+            pose[upper+2] = pose[upper+1];
+        }
+
         void LateUpdate()
         {
             if (!eye) return;
-
+            if (!searchedEquipment) FindEquipment();
+            bool armed=carbine && carbine.gameObject.activeInHierarchy;
             Vector3 cameraPos = eye.transform.position;
             Vector3 mirror = cameraPos;
             mirror.y = .18f - cameraPos.y;
@@ -102,6 +140,12 @@ namespace HollowCreek
                 ups[count] = Vector3.Cross(forward, right) / extent;
                 for (int j = 0; j < a.bones.Length; j++)
                     if (a.bones[j]) a.pose[j] = a.bones[j].localToWorldMatrix * a.bind[j];
+                if (a == actors[0])
+                {
+                    PoseSleeve(a.pose,6,1,armed);
+                    PoseSleeve(a.pose,10,-1,armed);
+                    a.pose[19]=armed ? a.pose[2] : Matrix4x4.zero;
+                }
                 var block = a.properties;
                 block.SetMatrixArray("_Pose", a.pose);
                 block.SetVector("_Origin", center);
@@ -109,18 +153,36 @@ namespace HollowCreek
                 block.SetVector("_Upward", ups[count]);
                 block.SetVector("_Forward", forward);
                 if (a.skin) block.SetTexture("_Skin", a.skin);
+                float limit = a.highDetail ? 6f : 5f;
+                a.highDetail = a.paneDetail && (cameraPos - center).sqrMagnitude < limit * limit;
                 commands.SetViewport(new Rect(count * Tile, 0, Tile, Tile));
-                commands.DrawMesh(a.proxy, Matrix4x4.identity, capture, 0, 0, block);
+                // Reserve the detailed silhouette for downward close inspection.
+                commands.DrawMesh(a.highDetail && eye.transform.forward.y < -.55f ? a.paneDetail : a.proxy,
+                    Matrix4x4.identity, capture, 0, 0, block);
                 count++;
             }
+            if (count > 0) commands.GenerateMips(atlas);
             // Windows and roof share one camera-facing view, including when looking straight up.
             // Keep the floor view independent so a change of pitch never flips its reflections.
             bool drawPanes = windowReflections && count > 0 && eye.transform.forward.y > -.94f;
-            if (drawPanes)
+            bool detailed = drawPanes && visible[0] == actors[0] && windowSoldier && visible[0].highDetail
+                && Mathf.Abs(eye.transform.forward.y) < .7f;
+            // Reuse at most one idle frame. Never throttle camera motion, equipment changes or creatures.
+            bool solo = detailed && count == 1;
+            bool reuse = solo && cachedPortrait && lastArmed == armed && cameraPos == lastEye
+                && eye.transform.rotation == lastRotation && Time.frameCount == lastCapture+1
+                && Time.unscaledDeltaTime < 1f/60f && panes.IsCreated();
+            cachedPortrait = solo;
+            if (drawPanes && !reuse)
             {
+                lastCapture = Time.frameCount;
+                lastEye = cameraPos;
+                lastRotation = eye.transform.rotation;
+                lastArmed = armed;
                 commands.SetRenderTarget(panes);
                 commands.ClearRenderTarget(true, true, Color.clear);
                 Vector3 across = -eye.transform.right, up = eye.transform.up;
+                Shader.SetGlobalFloat("_PanePortrait", detailed ? 1 : 0);
                 for (int i = 0; i < count; i++)
                 {
                     var a = visible[i];
@@ -128,12 +190,18 @@ namespace HollowCreek
                     block.SetVector("_Across", across * centers[i].w);
                     block.SetVector("_Upward", up * centers[i].w);
                     block.SetVector("_Forward", -eye.transform.forward);
-                    commands.SetViewport(new Rect(i * PaneTile, 0, PaneTile, PaneTile));
-                    // A one-metre hysteresis band avoids toggling meshes on the distance boundary.
-                    float limit = a.highDetail ? 6f : 5f;
-                    a.highDetail = a.paneDetail && (cameraPos - (Vector3)centers[i]).sqrMagnitude < limit * limit
-                        && eye.transform.forward.y < .82f;
-                    commands.DrawMesh(a.highDetail ? a.paneDetail : a.proxy, Matrix4x4.identity, capture, 0, 0, block);
+                    // Rotate the portrait into two adjacent tiles. Leave the last tile for the creature.
+                    if (i == 0 && detailed)
+                    {
+                        block.SetVector("_Across", up * centers[i].w);
+                        block.SetVector("_Upward", -across * (2 * centers[i].w));
+                        commands.SetViewport(new Rect(0,0,2*PaneTile,PaneTile));
+                        commands.DrawMesh(windowSoldier, Matrix4x4.identity, portrait, 0, 0, block);
+                        continue;
+                    }
+                    commands.SetViewport(new Rect(i * 2 * PaneTile, 0, PaneTile, PaneTile));
+                    commands.DrawMesh(a.highDetail && eye.transform.forward.y < .82f ? a.paneDetail : a.proxy,
+                        Matrix4x4.identity, capture, 0, 0, block);
                 }
                 commands.GenerateMips(panes);
                 Shader.SetGlobalVector("_PaneAcross", across);
@@ -154,6 +222,8 @@ namespace HollowCreek
 
         void OnDisable()
         {
+            cachedPortrait = false;
+            searchedEquipment = false;
             Shader.SetGlobalFloat("_SoloCount", 0);
             Shader.SetGlobalTexture("_SoloActors", null);
             Shader.SetGlobalFloat("_PaneCount", 0);
@@ -162,6 +232,7 @@ namespace HollowCreek
             commands?.Release();
             if (atlas) { atlas.Release(); Destroy(atlas); }
             if (capture) Destroy(capture);
+            if (portrait) Destroy(portrait);
         }
     }
 }

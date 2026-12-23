@@ -12,6 +12,14 @@ namespace FacilityEscape
         [SerializeField] private LockColor color;
         [SerializeField, Range(0, 4)] private int dialIndex;
 
+        internal string ActionHint => control switch
+        {
+            EscapeControl.DialClockwise => "[E]  다이얼 오른쪽으로 돌리기",
+            EscapeControl.DialCounterclockwise => "[E]  다이얼 왼쪽으로 돌리기",
+            EscapeControl.ConfirmLever => "[E]  확인 레버 당기기",
+            _ => "[E]  버튼 누르기"
+        };
+
         internal void SetDial(int index) => dialIndex = index;
         internal void SetColor(LockColor value) => color = value;
 

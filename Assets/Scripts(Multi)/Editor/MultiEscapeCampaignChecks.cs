@@ -77,14 +77,15 @@ namespace FacilityEscape.Editor
             Check(r.State.openedCases==1 && !r.Act(a,41) && r.State.inputB=="4","independent cases");
             Type(b,30,"3152");
             Check(r.State.openedCases==3 && !r.Act(b,31),"both notes");
-            string board=MultiEscapeCampaignRules.Grid;
-            Type(a,40,board.Substring(4,4));
-            Check(!r.Terminal && r.State.solvedLocks==1 && !r.Act(a,40),"wait for partner");
-            Type(b,40,new string(new[]{board[2],board[6],board[10],board[14]}));
-            Check(r.State.chapter==EscapeChapter.Won,"team win without card prompts");
-            r.Advance(1000);Check(r.State.chapter==EscapeChapter.Won,"win stays final");
+            Check(r.State.FinalBoard && !r.Terminal,"both clue boards stay visible");
+            for (int key=40;key<50;key++)
+                Check(!r.Act(a,key) && !r.Act(b,key),"no digital exit entry");
+            Check(!r.Act(a,22) && !r.Act(b,22),"board ignores delete");
+            double frozen=r.State.roomTime;
+            r.Advance(1000);
+            Check(r.State.FinalBoard && r.State.roomTime==frozen && !r.Terminal,"physical lock has no countdown");
             var replica=new MultiEscapeCampaignRules();replica.Restore(JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(r.State)));
-            Check(replica.State.ropeDown&&replica.State.lifted==3&&replica.State.chapter==EscapeChapter.Won,"wire snapshot preserves campaign");
+            Check(replica.State.ropeDown&&replica.State.lifted==3&&replica.State.FinalBoard,"wire snapshot preserves campaign");
             r=Search();OpenDoor(r);r.Act(EscapeRole.HostA,13);r.Act(EscapeRole.ParticipantB,14);r.Act(EscapeRole.HostA,7);r.Act(EscapeRole.ParticipantB,8);r.Advance(10);
             Check(!r.State.gateOpen,"long frame cannot invent held switches");
             r.Advance(120);Check(r.Terminal,"chase timeout");

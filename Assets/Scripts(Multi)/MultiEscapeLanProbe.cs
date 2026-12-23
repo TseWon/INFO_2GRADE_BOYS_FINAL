@@ -16,6 +16,7 @@ namespace FacilityEscape
         private MultiEscapeLocalSession ui;
         private MultiEscapePlayer a, b;
         private double nextWrite;
+        private string lastHit;
         private int lastCommand;
         private int heldCampaignAction = -1;
         private int voiceTestFrames;
@@ -27,7 +28,7 @@ namespace FacilityEscape
         {
             public long timestamp;
             public bool connected, host, aInput, bInput, timerVisible, aAvatar, bAvatar;
-            public string status, clue;
+            public string status, clue, lastHit, prompt, room, board; public bool unlocking; public Vector3[] faces;
             public string campaignFeedback;
             public bool aClimbing, bClimbing;
             public int command, shocks;
@@ -64,6 +65,16 @@ namespace FacilityEscape
             var players = FindObjectsByType<MultiEscapePlayer>();
             a = players.Single(p => p.Role == EscapeRole.HostA); b = players.Single(p => p.Role == EscapeRole.ParticipantB);
         }
+        private Vector3[] faces;
+        private string DescribeBoard()
+        {
+            if (game.Campaign == null || !game.Campaign.State.FinalBoard) return "";
+            object Field(string name) => typeof(MultiEscapeCampaign).GetField(name,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(game.Campaign);
+            var cells = (Label[])Field("cells");
+            return ((Label)Field("roomTitle")).text + "/" + ((Label)Field("roomEntry")).resolvedStyle.display + "/" +
+                string.Join("|",cells.Where(x=>x.resolvedStyle.display==DisplayStyle.Flex).Select(x=>x.text));
+        }
         void CampaignInput(int action)
         {
             if (lan.IsHost && game.Campaign != null) game.Campaign.Act(EscapeRole.HostA, action);
@@ -99,6 +110,21 @@ namespace FacilityEscape
                             var motor = local.GetComponent<CharacterController>(); motor.enabled = false;
                             local.transform.position = command.position; motor.enabled = true;
                         }
+                        if (command.action == "retry") ui.Retry();
+                        if (command.action == "chair" && command.controlId >= -16 && command.controlId < 0)
+                            lan.SendCampaignAction(command.controlId);
+                        if (command.action == "use" && game.CanExplore)
+                        {
+                            var campaign = game.Campaign;
+                            int index = command.controlId;
+                            var face = (Vector3)typeof(MultiEscapeCampaign).GetMethod("ButtonFace",
+                                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(campaign,new object[]{index});
+                            local.ViewCamera.transform.LookAt(face);
+                            Physics.SyncTransforms();
+                            Physics.Raycast(local.InteractionRay,out var hit,3.6f,~0,QueryTriggerInteraction.Ignore);
+                            lastHit = hit.collider ? hit.collider.name : "miss";
+                            campaign.CheckInteraction(local,true,true);
+                        }
                         if (command.action == "start") ui.StartRound();
                         if (command.action == "leave") lan.Leave();
                         if (command.action == "join") lan.Join(command.address);
@@ -118,9 +144,18 @@ namespace FacilityEscape
                     var playback = voiceSpeaker.GetComponent<MultiEscapeVoicePlayback>();
                     peak = playback != null ? playback.OutputPeak : 0;
                 }
+                if (faces == null && game.Campaign != null && game.Rules.Stage == EscapeStage.Escaped)
+                {
+                    var face = typeof(MultiEscapeCampaign).GetMethod("ButtonFace", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    faces = Enumerable.Range(0,17).Select(i=>(Vector3)face.Invoke(game.Campaign,new object[]{i})).ToArray();
+                }
                 var report = new Report {
                     timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), connected = lan.Connected, host = lan.IsHost,
                     status = lan.Status, command = lastCommand, state = game.CaptureSnapshot(),
+                    lastHit = lastHit, room = lan.RoomCode, unlocking = game.Unlocking,
+                    prompt = root.Q<Label>("campaignPrompt")?.text,
+                    board = DescribeBoard(),
+                    faces = faces,
                     campaignFeedback = game.Campaign != null ? game.Campaign.Message : "",
                     aClimbing = a.GetComponent<MultiEscapeWalk>().IsClimbing,
                     bClimbing = b.GetComponent<MultiEscapeWalk>().IsClimbing,

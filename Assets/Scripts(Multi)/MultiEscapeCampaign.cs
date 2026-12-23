@@ -39,7 +39,6 @@ namespace FacilityEscape
         {
             int bit = a ? 1 : 2;
             bool open = (State.openedCases & bit) != 0;
-            bool solved = (State.solvedLocks & bit) != 0;
             bool colors = !a && !open;
             string entry = a ? State.inputA : State.inputB;
             int errors = a ? State.mistakesA : State.mistakesB;
@@ -51,7 +50,7 @@ namespace FacilityEscape
                 "\n종이 매뉴얼에서 맞는 줄을 찾으세요." :
                 a ? "상자 속 쪽지   /   숫자 빙고판\nB가 알려 주는 시작 칸부터 네 숫자를 읽으세요." :
                     "상자 속 쪽지   /   방향 지시도\nA에게 시작 칸과 읽는 방향을 알려 주세요.";
-            float unit = Mathf.Min(width*.18f,height*.125f);
+            float unit = Mathf.Min(width*.18f,height*.116f);
             for(int i=0;i<cells.Length;i++)
             {
                 var cell=cells[i];
@@ -64,7 +63,7 @@ namespace FacilityEscape
                 cell.style.top=open?height*.50f+(y-2)*unit:height*.47f-size*.5f;
                 cell.style.width=cell.style.height=size-3;
                 cell.style.fontSize=colors?font:size*.45f;
-                cell.style.backgroundColor=colors?keyColors[i]:new Color(.91f,.87f,.75f);
+                cell.style.backgroundColor=colors?keyColors[i]:new Color(.82f,.87f,.85f);
                 cell.style.color=colors && i!=1 && i!=4?Color.white:new Color(.065f,.1f,.13f);
                 if (!open)
                     cell.text=colors?(i+1)+"\n"+MultiEscapeCampaignRules.ButtonLabels[i]:
@@ -77,13 +76,12 @@ namespace FacilityEscape
                     if(i==4 || i==2)cell.style.backgroundColor=new Color(1,.68f,.24f);
                 }
             }
-            if (solved) roomEntry.text="내 암호 확인 완료\n상대가 입력할 때까지 쪽지를 함께 확인하세요.";
-            else if (open && State.openedCases!=3) roomEntry.text="상자 열림   /   상대의 상자를 기다리는 중";
-            else
+            roomEntry.style.display = open ? DisplayStyle.None : DisplayStyle.Flex;
+            if (!open)
             {
-                string heading=open?(a?"A 가로 암호":"B 세로 암호"):colors?"버튼 번호":"다이얼";
+                string heading=colors?"버튼 번호":"다이얼";
                 roomEntry.text=heading+"    "+entry.PadRight(colors?5:4,'_')+
-                    "\n"+(colors?"1~5 키":"숫자 키")+" 입력  ·  Backspace 삭제  ·  자동 확인"+
+                    "\n"+(colors?"1~5 키":"숫자 키")+"    ·    Backspace 지우기"+
                     (errors>0?"\n오답 "+errors+"회":"");
             }
         }
@@ -384,7 +382,7 @@ namespace FacilityEscape
             roomPanel.style.position = Position.Absolute;
             roomPanel.style.left = roomPanel.style.right = roomPanel.style.top = roomPanel.style.bottom = 0;
             roomPanel.style.unityTextAlign = TextAnchor.MiddleCenter;
-            roomPanel.style.color = new Color(.95f,.88f,.73f);
+            roomPanel.style.color = new Color(.94f,.95f,.94f);
             roomPanel.style.display = DisplayStyle.None;
             root.Add(roomPanel);
             roomTitle=RoomLabel(1,11); roomHint=RoomLabel(12,10); roomEntry=RoomLabel(80,17);
@@ -406,6 +404,7 @@ namespace FacilityEscape
                 lid.style.backgroundColor = Color.black;
                 root.Add(lid);
             }
+            CreateResult(root);
             upperLid.style.top = lowerLid.style.bottom = 0;
             ResetCampaign();
         }
@@ -457,9 +456,8 @@ namespace FacilityEscape
                 for (int i = 0; i < 10; i++)
                     if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha0+i)) ||
                         Input.GetKeyDown((KeyCode)((int)KeyCode.Keypad0+i))) key = 30+i;
-                if (key >= 0 && !folded)
+                if (key >= 0 && !folded && (State.openedCases & (1 << (int)LocalPlayer.Role)) == 0)
                 {
-                    if (key >= 30 && State.openedCases == 3) key += 10;
                     if (game.HasAuthority) Act(LocalPlayer.Role, key);
                     else game.Lan.SendCampaignAction(key);
                 }
@@ -518,6 +516,68 @@ namespace FacilityEscape
             nextHold=0;
         }
 
+        private const float UseDistance = 2.35f;
+        private const float AimDistance = 3.6f;
+        private bool InReach(MultiEscapePlayer player, int id, float allowance = 0)
+        {
+            if (id == 10)
+                return Vector3.ProjectOnPlane(player.transform.position - targets[id].transform.position, Vector3.up).magnitude <= 2.1f + allowance;
+            return (!HandButton(id) && id != 9) ||
+                Vector3.Distance(player.ViewCamera.transform.position, ButtonFace(id)) <= UseDistance + allowance;
+        }
+
+        private string ActionHint(int id)
+        {
+            if (WrongSide(LocalPlayer.Role,id)) return id == 7 || id == 13 ? "A 전용 장치" : "B 전용 장치";
+            if (id < 3) return (State.evidence & (1 << id)) == 0 ? "[E]  증거 조사하기" : "조사 완료";
+            if (id < 6) return "[E]  숫자 바꾸기";
+            if (id == 6) return "[E]  암호 확인 버튼 누르기";
+            if (id == 7 || id == 8)
+                return State.gateOpen ? "철문 개방 완료" : State.powerRelays != 3 ? "A와 B의 전원 복구 필요" : "[E 유지]  철문 버튼 함께 누르기 · 2초";
+            if (id == 9) return State.lifted == 0 ? "[E 유지]  동료 받쳐 주기" : "발판 사용 완료";
+            if (id == 10) return State.ropeDown ? "[E]  밧줄 타기" : "[E]  동료의 도움으로 담장 넘기";
+            if (id == 11) return State.ropeDown ? "밧줄 설치 완료" : "[E]  밧줄 내리기";
+            if (id == 12) return State.lifted != 3 ? "동료가 담장을 넘을 때까지 대기" :
+                (State.exited & (1 << (int)LocalPlayer.Role)) != 0 ? "동료의 탈출 대기" : "[E]  출구 버튼 누르기";
+            if (id == 13 || id == 14)
+                return (State.powerRelays & (1 << (id-13))) != 0 ? "전원 복구 완료" : "[E]  전원 버튼 누르기";
+            if (id == 15 || id == 16)
+                return (State.distractions & (1 << (id-15))) != 0 ? "소음 장치 사용 완료" :
+                    Rules.Distracted ? "소음 장치 작동 중" : "[E]  소음 버튼 누르기 · 5초 지연";
+            return "";
+        }
+
+        private VisualElement resultPanel;
+        private Button retry;
+        internal bool PlayingScare => frightening;
+
+        private void CreateResult(VisualElement root)
+        {
+            resultPanel = new VisualElement { name = "campaignResult" };
+            resultPanel.AddToClassList("campaign-result");
+            resultPanel.AddToClassList("blocks-world");
+            resultPanel.style.display = DisplayStyle.None;
+            retry = new Button(() => hud.GetComponent<MultiEscapeLocalSession>().Retry()) { name = "retryCampaign" };
+            retry.AddToClassList("control");
+            retry.AddToClassList("result-retry");
+            resultPanel.Add(retry);
+            root.Add(resultPanel);
+        }
+
+        private void ShowResult(VisualElement root)
+        {
+            root.Q("hudRoot").style.display = DisplayStyle.None;
+            roomPanel.style.display = journal.style.display = stamina.style.display = prompt.style.display = DisplayStyle.None;
+            overlay.style.backgroundColor = Color.clear;
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
+            bool canRetry = game.Lan == null || game.Lan.CanStartRound;
+            resultPanel.style.display = DisplayStyle.Flex;
+            resultPanel.BringToFront();
+            retry.text = canRetry ? "다시하기" : "다시하기 · 호스트 대기";
+            retry.SetEnabled(canRetry);
+        }
+
         private Vector3 ButtonFace(int id)
         {
             if(id<3)return scanKeys[id].TransformPoint(Vector3.back*.013f);
@@ -533,12 +593,12 @@ namespace FacilityEscape
         {
             if (Rules.Terminal || !game.CanExplore || !player.LocalInput) return;
             MultiEscapeCampaignTarget target=null;
-            if(Physics.Raycast(player.InteractionRay,out var hit,3.4f,~0,QueryTriggerInteraction.Ignore))
+            if(Physics.Raycast(player.InteractionRay,out var hit,AimDistance,~0,QueryTriggerInteraction.Ignore))
                 target=hit.collider.GetComponentInParent<MultiEscapeCampaignTarget>();
             int id=target?target.action:-1;
             if(id>=0 && (id<=6 ? State.chapter!=EscapeChapter.Search : State.chapter!=EscapeChapter.Chase))id=-1;
             bool gate=id==7 || id==8;
-            bool close=!HandButton(id) || Vector3.Distance(player.ViewCamera.transform.position,ButtonFace(id))<=1.12f;
+            bool close=id >= 0 && InReach(player,id);
             if(heldGate && (!gate || !held || !close || heldGate!=player || WrongSide(player.Role,id))) ReleaseGate();
             if(id<0 || !(pressed || ((target.hold || gate) && held && Time.unscaledTimeAsDouble>=nextHold)))return;
             nextHold=Time.unscaledTimeAsDouble+.12;
@@ -565,9 +625,8 @@ namespace FacilityEscape
             if (player.GetComponent<MultiEscapeWalk>().IsClimbing) return false;
             var target = targets[action];
             if (target == null || Vector3.Distance(player.ViewCamera.transform.position, target.transform.position) > 4.2f) return false;
-            if(HandButton(action) && Vector3.Distance(player.ViewCamera.transform.position,ButtonFace(action))>1.45f)return false;
-            if (action == 10 && Vector3.ProjectOnPlane(player.transform.position - target.transform.position, Vector3.up).magnitude > 1.7f)
-            { Reply(role, "담장 가까이 다가온 뒤 E를 누르세요."); return false; }
+            // Small allowance for movement between the client pose and the host tick.
+            if (!InReach(player, action, .25f)) return false;
             Vector3 origin = player.ViewCamera.transform.position;
             if (Physics.Linecast(origin, target.transform.position, out var obstruction, ~0, QueryTriggerInteraction.Ignore) &&
                 obstruction.collider.GetComponentInParent<MultiEscapeCampaignTarget>() != target) return false;
@@ -644,6 +703,12 @@ namespace FacilityEscape
         {
             if (journal == null) return;
             var root = hud.rootVisualElement;
+            if (Rules.Terminal && !frightening && !game.Unlocking)
+            {
+                ShowResult(root);
+                return;
+            }
+            resultPanel.style.display = DisplayStyle.None;
             if(game.Unlocking || frightening)
             {
                 root.Q("hudRoot").style.display=DisplayStyle.None;
@@ -673,23 +738,24 @@ namespace FacilityEscape
                 roomHint.style.display=roomEntry.style.display=folded?DisplayStyle.None:DisplayStyle.Flex;
                 foreach(var cell in cells)cell.style.display=folded?DisplayStyle.None:DisplayStyle.Flex;
                 int roomSeconds = (int)Math.Ceiling(Rules.Remaining);
-                bool cutting = State.roomTime >= 120;
-                int cuts = Mathf.Clamp((int)(State.roomTime - 120) / 3, 0, 20);
+                bool cutting = !State.FinalBoard && State.roomTime >= 120;
+                
                 roomPanel.style.fontSize = Mathf.Clamp(root.resolvedStyle.width / 47f, 14, 32);
-                roomPanel.style.backgroundColor = cutting ? new Color(.18f+.03f*Mathf.Sin(Time.time*19),.035f,.025f,.93f) : new Color(.022f,.042f,.052f,.92f);
+                roomPanel.style.backgroundColor = new Color(.035f,.05f,.057f,.96f);
+                roomTitle.style.color = cutting ? new Color(1,.47f,.36f) : new Color(.59f,.88f,.82f);
                 bool a = LocalPlayer.Role == EscapeRole.HostA;
-                roomTitle.text = $"<b>격리실   /   {(a ? "A" : "B")} 부스   /   {roomSeconds/60:00}:{roomSeconds%60:00}</b>" +
-                    (cutting ? "    전기톱 침입 중  " + cuts*5 + "%" : "");
-                roomTitle.text+="    [Tab] "+(folded?"펼치기":"접기");
+                roomTitle.text = State.FinalBoard
+                    ? $"{(a ? "A" : "B")} 부스    ·    4 × 4 단서판        Tab  {(folded ? "펼치기" : "접기")}"
+                    : $"{(a ? "A" : "B")} 부스      {roomSeconds/60:00}:{roomSeconds%60:00}        Tab  {(folded ? "펼치기" : "접기")}";
                 ShowPuzzle(a,pw,ph);
                 return;
             }
             // Keep microphone settings available with Esc, but give the room back to the player during movement.
-            root.Q("voicePanel").style.display = Rules.Terminal || UnityEngine.Cursor.lockState == CursorLockMode.Locked ? DisplayStyle.None : DisplayStyle.Flex;
+            root.Q("voicePanel").style.display = UnityEngine.Cursor.lockState == CursorLockMode.Locked ? DisplayStyle.None : DisplayStyle.Flex;
             root.Q("crosshair").EnableInClassList("hidden", Rules.Terminal);
             journal.style.display = chair || Rules.Terminal ? DisplayStyle.None : DisplayStyle.Flex;
             stamina.style.display = chair || Rules.Terminal ? DisplayStyle.None : DisplayStyle.Flex;
-            root.Q("connectionControls").EnableInClassList("hidden", !chair || game.Rules.Stage != EscapeStage.Ready);
+            root.Q("connectionControls").EnableInClassList("hidden", !chair || game.Rules.Stage != EscapeStage.Ready || (game.Lan != null && game.Lan.Connected));
             root.Q("connectionLabel").EnableInClassList("hidden", !chair || game.Rules.Stage != EscapeStage.Ready);
             prompt.text = "";
             overlay.style.backgroundColor = State.swarmHit && State.elapsed < 140.2 && State.chapter == EscapeChapter.Search
@@ -697,12 +763,18 @@ namespace FacilityEscape
             if (chair)
             {
                 ChairGuide();
+                if (game.Rules.IsRunning && game.IsOperator(LocalPlayer))
+                {
+                    var control = LocalPlayer.AimedControl(LocalPlayer.InteractionRay);
+                    if (control) prompt.text = control.ActionHint;
+                }
+                prompt.style.display = prompt.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 var chairTimer = root.Q<Label>("timerLabel");
                 chairTimer.style.translate = new Translate(0, 0); chairTimer.style.color = Color.white;
                 if (game.Rules.Stage == EscapeStage.Ready)
                 {
                     root.Q<Label>("modalTitle").text = "연쇄살인마의 집";
-                    root.Q<Label>("modalBody").text = "01 전기의자: 왼쪽 참가자 B가 장치를 설명하고 조작합니다. 오른쪽 호스트 A는 종이 매뉴얼을 보고 순서를 알려 주세요. 서로 대화할 수 있습니다. 오답은 둘 다 -1 HP, 세 번 틀리면 감전사합니다.\n02 증거실: 3분 안에 증거 3개로 암호를 푸세요.\n03 추격전: 셔터 옆 낮은 통로로 이동하면 자동으로 숙입니다. A·B 전원을 복구하고 함께 철문을 여세요. 소음 장치로 추격을 늦추고 담장을 함께 넘으세요.\n04 격리실: 종이 매뉴얼로 각자 상자를 여세요. 두 쪽지를 대조해 A는 가로, B는 세로 암호를 입력하세요.\n\nE / 클릭: 상호작용 · 마우스: 시점\nWASD: 이동 · Shift: 달리기 · Esc: 커서 해제\n같은 Wi-Fi에서 목록의 방을 클릭해 참가하세요.";
+                    root.Q<Label>("modalBody").text = "A는 매뉴얼을 읽고 B는 장치를 조작합니다. 서로 대화하며 함께 탈출하세요.\nWASD 이동    Shift 달리기    E / 클릭 조작    Esc 커서";
                     root.Q<Label>("statusLabel").text = "게임 시작 전 역할과 조작법을 확인하세요";
                 }
                 else if (game.Rules.Stage == EscapeStage.Failed)
@@ -749,32 +821,26 @@ namespace FacilityEscape
                     "소음 장치는 각 1회 사용 가능 · 갈림길에서 동료의 위치를 확인하세요.";
             if (State.chapter == EscapeChapter.Chase && !State.gateOpen && State.gateProgress > 0)
                 root.Q<Label>("statusLabel").text = $"철문 개방 중… {Mathf.Clamp01((float)State.gateProgress / 2) * 100:0}% · 두 사람 모두 E 유지";
-            if (Time.realtimeSinceStartupAsDouble < messageUntil) prompt.text = Message;
-            else if (!Rules.Terminal && Physics.Raycast(LocalPlayer.InteractionRay, out var hit, 3.4f, ~0, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(LocalPlayer.InteractionRay, out var hit, AimDistance, ~0, QueryTriggerInteraction.Ignore))
             {
                 var target = hit.collider.GetComponentInParent<MultiEscapeCampaignTarget>();
-                if (target != null && (target.action<=6 ? State.chapter==EscapeChapter.Search : State.chapter==EscapeChapter.Chase)) prompt.text = HandButton(target.action) && Vector3.Distance(LocalPlayer.ViewCamera.transform.position,ButtonFace(target.action))>1.12f ?
-                    "가까이 이동  ·  "+target.prompt : "[E" + (target.hold ? " 유지" : "") + "] " + target.prompt;
+                if (target && target.action >= 0 && target.action < targets.Length &&
+                    (target.action <= 6 ? State.chapter == EscapeChapter.Search : State.chapter == EscapeChapter.Chase))
+                    prompt.text = InReach(LocalPlayer,target.action) ? ActionHint(target.action) : "조금 더 가까이 이동하세요";
             }
+            if (Time.realtimeSinceStartupAsDouble < messageUntil)
+            {
+                if (prompt.text.Length == 0) prompt.text = Message;
+                else root.Q<Label>("statusLabel").text = Message;
+            }
+            prompt.style.display = prompt.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if(State.chapter==EscapeChapter.Chase && State.shutterAt>=0){
                 var pos=LocalPlayer.transform.position;
                 if(pos.z<32 && pos.x < -10 && pos.x > -28)
                     root.Q<Label>("statusLabel").text = AtVent(pos) ? "청록색 화살표를 따라 계속 전진하세요." :
                         pos.x > -15 ? "셔터 앞에서 오른쪽 청록색 통로로 이동하세요. 자동으로 몸을 숙입니다." : "통로에서 나와 오른쪽으로 이동하세요. 왼쪽 벽에 B 전원이 있습니다.";
             }
-            root.Q("modal").EnableInClassList("hidden", !Rules.Terminal || frightening);
-            if (Rules.Terminal)
-            {
-                prompt.text = "";
-                UnityEngine.Cursor.lockState = CursorLockMode.None; UnityEngine.Cursor.visible = true;
-                root.Q<Label>("statusLabel").text = State.chapter == EscapeChapter.Won ? "두 암호 확인 완료 · 상대에게 번호를 읽어 주세요." : "팀 탈출 실패 · 다시 도전할 수 있습니다.";
-                root.Q<Label>("hintLabel").text = "호스트가 재시작하거나 방을 나갈 수 있습니다.";
-                root.Q<Label>("modalTitle").text = State.chapter == EscapeChapter.Won ? (LocalPlayer.Role == EscapeRole.HostA ? "B 부스 자물쇠    7 1 4 9" : "A 부스 자물쇠    1 3 1 6") : "탈출 실패";
-                root.Q<Label>("modalBody").text = State.chapter == EscapeChapter.Won ? "이 번호를 상대에게 읽어 주세요.\n상대에게 들은 번호로 내 부스의 실제 자물쇠를 여세요.\n게임에 더 입력할 번호는 없습니다." : State.failure;
-                root.Q<Button>("startButton").text = "처음부터 다시 도전";
-                root.Q<Button>("startButton").RemoveFromClassList("hidden");
-                root.Q<Button>("startButton").SetEnabled(game.Lan == null || game.Lan.CanStartRound);
-            }
+            root.Q("modal").EnableInClassList("hidden", true);
         }
         private string Evidence(int index, string title) => title + ": " + ((State.evidence & 1 << index) != 0 ? State.code[index].ToString() : "미발견");
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
@@ -1052,14 +1118,13 @@ namespace FacilityEscape
             if(!chase && score.volume==0 && score.isPlaying)score.Stop();
             if(chase)for(int j=0;j<6;j++)if(pulses[j])
                 pulses[j].SetColor("_EmissionColor",pulses[j].color*(.62f+.73f*(1+Mathf.Cos(7*t-j*2.0944f))));
-            bool timeout=State.chapter==EscapeChapter.Failed && (State.elapsed>=MultiEscapeCampaignRules.SearchDuration ||
-                State.chaseElapsed>=MultiEscapeCampaignRules.ChaseDuration || State.roomTime>=180);
-            if(!timeout)frightAt=-1;
-            if(timeout && frightAt<0){frightAt=t;sting.Play();}
-            float age=t-frightAt;
-            bool breach=timeout && State.roomTime>=180;
-            frightening=timeout&&age<(breach?1.06f:1.18f);
-            if(breach && frightening){FrameBreach(LocalPlayer.ViewCamera,age);return;}
+            bool breach = State.chapter == EscapeChapter.Failed && (State.chaseElapsed > 0 || State.roomTime >= 180);
+            bool scare = breach || (State.chapter == EscapeChapter.Failed && State.elapsed >= MultiEscapeCampaignRules.SearchDuration);
+            if (!scare) frightAt = -1;
+            if (scare && frightAt < 0) { frightAt = t; sting.Play(); }
+            float age = t - frightAt;
+            frightening = scare && age < (breach ? 1.06f : 1.18f);
+            if (breach && frightening) { FrameBreach(LocalPlayer.ViewCamera, age); return; }
             EndBreach();
             scareLight.enabled=frightening;
             if(!frightening)return;

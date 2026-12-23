@@ -3,7 +3,7 @@
     <ui:VisualElement name="hudRoot" class="escape-hud" picking-mode="Ignore">
         <ui:VisualElement class="header blocks-world">
             <ui:VisualElement>
-                <ui:Label text="FACILITY  /  RESTRAINT TEST 01" class="eyebrow" />
+                <ui:Label text="HOLLOW CREEK" class="eyebrow" />
                 <ui:Label name="roleLabel" class="role" />
             </ui:VisualElement>
             <ui:Label name="timerLabel" text="60" class="timer" />
@@ -18,8 +18,8 @@
             <ui:Label name="hintLabel" class="hint" />
             <ui:VisualElement class="toolbar">
                 <ui:Button name="switchButton" text="TAB  /  SWITCH ROLE" class="control" focusable="false" />
-                <ui:Button name="restartButton" text="R  /  RESTART" class="control" focusable="false" />
-                <ui:Button name="leaveButton" text="LEAVE ROOM" class="control hidden" focusable="false" />
+                <ui:Button name="restartButton" text="다시하기   R" class="control" focusable="false" />
+                <ui:Button name="leaveButton" text="나가기" class="control hidden" focusable="false" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:Label name="noticeLabel" class="notice" picking-mode="Ignore" />
@@ -32,7 +32,7 @@
         </ui:VisualElement>
         <ui:VisualElement name="modal" class="modal blocks-world">
             <ui:VisualElement class="card">
-                <ui:Label text="TWO ROLES. ONE WAY OUT." class="eyebrow" />
+                <ui:Label text="CO-OP    /    02" class="eyebrow" />
                 <ui:Label name="modalTitle" text="RELEASE THE RESTRAINTS" class="title" />
                 <ui:Label name="modalBody" class="body" />
                 <ui:VisualElement name="connectionControls" class="connection-controls">
@@ -45,17 +45,17 @@
                 </ui:VisualElement>
                 <ui:Label name="connectionLabel" class="body connection-status" />
                 <ui:Button name="startButton" text="SPACE  /  START" class="control" focusable="false" />
-                <ui:Button name="lobbyLeaveButton" text="LEAVE / CANCEL" class="control hidden" focusable="false" />
+                <ui:Button name="lobbyLeaveButton" text="취소" class="control hidden" focusable="false" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="voicePanel" class="voice-panel blocks-world">
             <ui:Label name="voiceLabel" text="VOICE / Connect both players first" class="hint" />
             <ui:VisualElement class="voice-controls">
-                <ui:DropdownField name="microphoneField" label="Headset mic" class="microphone-field" />
-                <ui:Button name="microphoneRefresh" text="REFRESH MICS" class="control" focusable="false" />
+                <ui:DropdownField name="microphoneField" label="마이크" class="microphone-field" />
+                <ui:Button name="microphoneRefresh" text="새로고침" class="control" focusable="false" />
                 <ui:Button name="microphoneMute" text="MUTE MIC" class="control" focusable="false" />
-                <ui:Slider name="voiceInputGain" label="Mic gain" low-value="0.5" high-value="3" value="1" class="voice-slider" />
-                <ui:Slider name="voiceOutputVolume" label="Receive" low-value="0" high-value="1" value="1" class="voice-slider" />
+                <ui:Slider name="voiceInputGain" label="입력" low-value="0.5" high-value="3" value="1" class="voice-slider" />
+                <ui:Slider name="voiceOutputVolume" label="수신" low-value="0" high-value="1" value="1" class="voice-slider" />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

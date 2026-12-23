@@ -14,11 +14,13 @@ Shader "HollowCreek/ObservationReflection"
    #pragma fragment frag
    #pragma target 3.5
    #include "UnityCG.cginc"
+   #define HC_AGED_GLASS
+   #include "LitterNoise.cginc"
    samplerCUBE _Room;
    sampler2D _PaneActors;
    float4 _SoloCenters[2];
    float3 _PaneAcross, _PaneUp;
-   float _PaneCount;
+   float _PaneCount, _PanePortrait;
    half4 _Color;
    struct V { float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; };
    V vert(appdata_base v) {
@@ -33,6 +35,9 @@ Shader "HollowCreek/ObservationReflection"
      float eyeDistance=max(.001,length(toEye));
      float3 view=toEye/eyeDistance;
      float3 n=normalize(i.n);
+     float2 surface=abs(n.y)>.7 ? i.p.xz : float2(abs(n.x)>.7 ? i.p.z : i.p.x,i.p.y);
+     half grain=lerp(dust(surface*63),.5,smoothstep(4,12,eyeDistance));
+     half3 wear=glassWear(surface,0,grain);
      float3 ray=reflect(-view,n);
      float facing=abs(dot(n,view));
      half fres=pow(1-saturate(facing),4);
@@ -52,14 +57,17 @@ Shader "HollowCreek/ObservationReflection"
          if(t<=0 || t>=nearest || dot(d,n)*dot(view,n)<0) continue;
          float3 q=(ray*t-d)*_SoloCenters[k].w;
          float2 uv=float2(dot(q,_PaneAcross),dot(q,_PaneUp));
+         bool portrait=k==0 && _PanePortrait>.5;
+         if(portrait) uv=float2(uv.y,-2*uv.x);
          if(max(abs(uv.x),abs(uv.y))>.987) continue;
          uv=uv*.5+.5;
-         uv.x=(uv.x+k)*.5;
+         float width=portrait ? 2 : 1;
+         float offset=2*k;
          // Virtual image distance includes both sides of the reflection path.
          float path=eyeDistance+t;
-         float lod=clamp(log2(max(1.0,(path-2.5)*.51)),0,2.75);
-         float pad=exp2(lod)*(.65/1024.0);
-         uv.x=clamp(uv.x,k*.5+pad,(k+1)*.5-pad);
+         float lod=clamp(log2(max(1.0,(path-2.5)*.51*width))+.5*wear.x+wear.y,0,4);
+         float pad=exp2(ceil(lod))*(.51/512.0);
+         uv.x=(offset+clamp(uv.x*width,pad,width-pad))/3;
          half4 sampleActor=tex2Dlod(_PaneActors,float4(uv,0,lod));
          if(sampleActor.a>.01){
            // Transparent texels contribute black to the mip chain.
@@ -72,6 +80,7 @@ Shader "HollowCreek/ObservationReflection"
      col=lerp(col,actor.rgb*1.09+room*.115,visibility);
      float closeUp=1-smoothstep(3,10,eyeDistance+nearest);
      alpha=lerp(alpha,.55+.14*closeUp+.15*fres,visibility);
+     ageGlass(col,alpha,wear);
      return half4(col,alpha);
    }
    ENDCG

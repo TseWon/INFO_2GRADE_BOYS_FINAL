@@ -10,7 +10,9 @@ public static class IndependentGameBuilds
 {
     public const string SoloProfile = "Assets/BuildProfiles/SoloWindows.asset";
     public const string MultiProfile = "Assets/BuildProfiles/MultiplayerWindows.asset";
-    public static readonly string[] SoloScenes = Enumerable.Range(1, 4).Select(i => "Assets/Scene/SoloScene" + i + ".unity").ToArray();
+    // The title screen offers both modes. Keep the launch scene and the final duct chapter.
+    public static readonly string[] SoloScenes = new[] { "Assets/Scene/Menu.unity", "Assets/Scene/MultiScene1.unity" }
+        .Concat(Enumerable.Range(1, 5).Select(i => "Assets/Scene/SoloScene" + i + ".unity")).ToArray();
     public static readonly string[] MultiScenes = { "Assets/Scene/MultiScene1.unity" };
 
     [MenuItem("Game Builds/Solo/Select Scene Group")]

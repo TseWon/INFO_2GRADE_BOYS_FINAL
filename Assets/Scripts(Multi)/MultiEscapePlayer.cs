@@ -118,15 +118,18 @@ namespace FacilityEscape
             viewCamera.transform.localRotation = Quaternion.Euler(pitch, initial.y + look.x, 0);
         }
 
+        internal MultiEscapeInteractable AimedControl(Ray ray)
+        {
+            if (Physics.Raycast(ray, out var hit, interactionDistance, interactionMask, QueryTriggerInteraction.Ignore))
+                return hit.collider.GetComponentInParent<MultiEscapeInteractable>();
+            return null;
+        }
+
         public void TryInteract(Ray ray)
         {
             if (game == null || !game.IsOperator(this)) return;
-            // 레이는 벽 등 가장 가까운 Collider에서 멈추므로 가려진 장치를 조작할 수 없습니다.
-            if (Physics.Raycast(ray, out RaycastHit hit, interactionDistance, interactionMask, QueryTriggerInteraction.Ignore))
-            {
-                var target = hit.collider.GetComponentInParent<MultiEscapeInteractable>();
-                if (target != null) target.Interact(this);
-            }
+            var target = AimedControl(ray);
+            if (target) target.Interact(this);
         }
     }
 }

@@ -66,7 +66,11 @@ for kind in ['Interlock','Relay','Beacon','Hoist','Release']:
  if kind=='Relay':
   for x in [-.17,.17]:shape(3,x,0,-.17,.035,.32,.13,.012)
  if kind=='Beacon':
-  for y in [-.135,-.045,.045,.135]:shape(0,0,y,-.265,.39,.025,.024)
+  # Keep the actuator clear. Recess the acoustic slots into each side bezel.
+  for sign in [-1,1]:
+   for y in [-.105,-.065,-.025,.015,.055]:
+    shape(0,sign*.219,y,-.12,.045,.013,.015,.004)
+   shape(2,sign*.208,.155,-.126,.06,.017,.023,.005)
  if kind=='Hoist':
   for x in [-.18,.18]:shape(2,x,0,-.19,.035,.4,.16,.01)
   shape(3,0,-.18,-.26,.39,.05,.05,.015)
