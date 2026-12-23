@@ -8,9 +8,11 @@ namespace FacilityEscape
     public sealed class MultiGrayscaleCamera : MonoBehaviour
     {
         private Material grayscaleMaterial;
+        private MultiEscapePlayer player;
 
         private void OnEnable()
         {
+            player=GetComponentInParent<MultiEscapePlayer>();
             if (GraphicsSettings.currentRenderPipeline != null)
             {
                 Debug.LogError("MultiGrayscaleCamera는 Built-in 전용입니다. SRP에서는 카메라별 후처리를 연결하세요.", this);
@@ -29,7 +31,7 @@ namespace FacilityEscape
 
         private void OnRenderImage(RenderTexture source, RenderTexture destination)
         {
-            if (grayscaleMaterial != null) Graphics.Blit(source, destination, grayscaleMaterial);
+            if (grayscaleMaterial != null && !(player && player.Game && player.Game.Unlocking)) Graphics.Blit(source, destination, grayscaleMaterial);
             else Graphics.Blit(source, destination);
         }
 

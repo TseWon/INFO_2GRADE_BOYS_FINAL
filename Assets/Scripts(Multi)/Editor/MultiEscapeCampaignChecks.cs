@@ -38,6 +38,11 @@ namespace FacilityEscape.Editor
             Check(r.Act(EscapeRole.HostA,13)&&r.Act(EscapeRole.ParticipantB,14),"both relays restored");
             Check(!r.Act(EscapeRole.ParticipantB,7),"B cannot hold A switch");
             Check(!r.Act(EscapeRole.HostA,8),"A cannot hold B switch");
+            for(int tap=0;tap<5;tap++){
+                r.Act(EscapeRole.HostA,7);r.Act(EscapeRole.ParticipantB,8);r.Advance(.06);
+                r.Act(EscapeRole.ParticipantB,17);r.Advance(.39);
+            }
+            Check(!r.State.gateOpen && r.State.gateProgress==0,"tap and release cannot accumulate gate progress");
             r.Act(EscapeRole.HostA,7);r.Advance(.3);Check(!r.State.gateOpen&&r.State.gateProgress==0,"one player cannot open gate");
             for(int i=0;i<8;i++){r.Act(EscapeRole.HostA,7);r.Act(EscapeRole.ParticipantB,8);r.Advance(.25);}
             Check(r.State.gateOpen,"two distinct players open gate");
@@ -51,9 +56,12 @@ namespace FacilityEscape.Editor
             r.Advance(1.5);
             Check(r.Act(EscapeRole.HostA,11),"upper player lowers rope");
             Check(r.Act(EscapeRole.ParticipantB,10)&&r.State.lifted==3,"partner climbs rope");
+            Check(r.State.ropeClimber==(int)EscapeRole.ParticipantB,"rope animation assigned to second climber");
             r.Act(EscapeRole.HostA,12);Check(!r.Terminal,"both players required at exit");
             Check(!r.Act(EscapeRole.ParticipantB,12),"climbing player cannot finish early");
             r.Advance(1.5);
+            Check(!r.Act(EscapeRole.ParticipantB,12),"rope pull is still in progress");
+            r.Advance(MultiEscapeWalk.RopeDuration-1.49);
             r.Act(EscapeRole.ParticipantB,12);Check(r.State.chapter==EscapeChapter.SafeRoom,"room");
             r.Advance(120);
             void Type(EscapeRole role,int start,string keys)

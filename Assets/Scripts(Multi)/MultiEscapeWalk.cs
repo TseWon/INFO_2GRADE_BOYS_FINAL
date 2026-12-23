@@ -23,6 +23,45 @@ namespace FacilityEscape
         public const float ClimbDuration = 1.4f;
         private Vector3 climbStart, climbEnd;
         private float climbTime;
+        public const float RopeDuration=3.78f;
+        public bool OnRope => IsClimbing && useRope;
+        private bool useRope;
+        internal float RopeTime => climbTime;
+        internal Vector3 Line { get; private set; }
+        private Quaternion entryView;
+        internal static float Ease(float t,float start,float end)
+            => Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,t));
+
+        // Pull in three strokes, move right of the drum, then clear the coping and drop.
+        internal Vector3 RopePosition(float t)
+        {
+            var approach=Line+new Vector3(0,.035f,-.434f);
+            Vector3 p=Vector3.Lerp(climbStart,approach,Ease(t,0,.49f));
+            p.y+=.31f*Ease(t,.54f,.91f)+.32f*Ease(t,.86f,1.24f)+.37f*Ease(t,1.19f,1.62f);
+            p.x+=.19f*Ease(t,1.22f,1.65f)+.435f*Ease(t,1.61f,2.21f);
+            p.z+=.28f*Ease(t,1.74f,2.38f);
+            p.y+=1.615f*Ease(t,1.58f,2.59f);
+            p.z+=1.08f*Ease(t,2.27f,2.99f);
+            p.x=Mathf.Lerp(p.x,climbEnd.x,Ease(t,2.69f,3.47f));
+            p.z=Mathf.Lerp(p.z,climbEnd.z,Ease(t,2.9f,3.55f));
+            float fall=Mathf.InverseLerp(2.88f,3.49f,t);
+            p.y=Mathf.Lerp(p.y,climbEnd.y,fall*fall);
+            return p;
+        }
+        internal static float Tuck(float t)=>Ease(t,1.87f,2.45f)*(1-Ease(t,2.66f,3.03f));
+        internal static float Land(float t)=>Ease(t,3.4f,3.53f)*(1-Ease(t,3.53f,3.78f));
+
+        internal void FrameClimb(Camera cam)
+        {
+            float t=climbTime;
+            var eye=cam.transform;
+            float focus=Ease(t,0,.48f);
+            float pitch=-7+24*Ease(t,.67f,1.39f)+33*Ease(t,1.55f,2.35f)-35*Ease(t,2.53f,3.08f)-13*Ease(t,3.24f,3.78f);
+            float sway=Mathf.Sin((t-.5f)*9.1f)*focus*(1-Ease(t,1.44f,1.88f));
+            eye.rotation=Quaternion.Slerp(entryView,Quaternion.Euler(pitch,0,1.7f*sway),focus);
+            eye.localPosition+=new Vector3(.023f*sway,-.1f*focus*(1-Ease(t,2.83f,3.2f))-.83f*Tuck(t)-.23f*Land(t),-.155f*focus*(1-Ease(t,2.3f,2.94f)));
+        }
+
 
         private void Awake()
         {
@@ -78,10 +117,11 @@ namespace FacilityEscape
             {
                 if (!game.CanExplore) return;
                 climbTime += Time.deltaTime;
-                transform.position = ClimbPosition(climbStart, climbEnd, climbTime / ClimbDuration);
-                if (climbTime >= ClimbDuration)
+                transform.position = useRope ? RopePosition(climbTime) : ClimbPosition(climbStart, climbEnd, climbTime / ClimbDuration);
+                if (climbTime >= (useRope?RopeDuration:ClimbDuration))
                 {
                     IsClimbing = false;
+                    if(useRope && player.LocalInput) player.FaceForward();
                     motor.enabled = player.LocalInput;
                 }
                 return;
@@ -104,8 +144,19 @@ namespace FacilityEscape
             Vector3 right = Vector3.Cross(Vector3.up, forward);
             if (motor.isGrounded && verticalSpeed < 0) verticalSpeed = -2;
             verticalSpeed = Mathf.Max(-20, verticalSpeed - 20 * Time.deltaTime);
-            motor.Move(((forward * input.y + right * input.x) * (crawling ? 1.65f : Sprinting ? speed * 1.85f : speed) + Vector3.up * verticalSpeed) * Time.deltaTime);
+            Vector3 travel=forward*input.y+right*input.x;
+            if(crawling) travel=GuideVent(transform.position,travel);
+            motor.Move((travel*(crawling?1.65f:Sprinting?speed*1.85f:speed)+Vector3.up*verticalSpeed)*Time.deltaTime);
 #endif
+        }
+        public static Vector3 GuideVent(Vector3 pos,Vector3 wish)
+        {
+            // Ease into the bore only while moving inward. Backing out stays free.
+            float side=pos.x+19,offset=pos.z-24;
+            if(Mathf.Abs(offset)>.88f || Mathf.Abs(wish.x)<.4f ||
+                (Mathf.Abs(side)>5.2f && side*wish.x>0))return wish;
+            float lateral=Mathf.Clamp(-offset*5,-.84f,.84f);
+            return new Vector3(wish.x,0,lateral).normalized*wish.magnitude;
         }
         public void Warp(Vector3 position)
         {
@@ -115,9 +166,16 @@ namespace FacilityEscape
             verticalSpeed = 0;
             motor.enabled = player.LocalInput;
         }
-        public void BeginClimb(Vector3 destination)
+        public void BeginClimb(Vector3 destination,Transform winch=null)
         {
             if (IsClimbing) return;
+            useRope=winch!=null;
+            if(useRope)
+            {
+                var eye=winch.Find("Eye");
+                Line=new Vector3(eye.position.x,winch.position.y-2.85f,eye.position.z);
+                entryView=player.ViewCamera.transform.rotation;
+            }
             climbStart = transform.position; climbEnd = destination; climbTime = 0;
             IsClimbing = true; Sprinting = false; verticalSpeed = 0; motor.enabled = false;
         }
@@ -133,7 +191,7 @@ namespace FacilityEscape
         public void TickStamina(float dt, bool wantsSprint)
         {
             if (Exhausted && Stamina >= .3f) Exhausted = false;
-            Sprinting = wantsSprint && !Exhausted && Stamina > 0;
+            Sprinting = !crawling && wantsSprint && !Exhausted && Stamina > 0;
             Stamina = Mathf.Clamp01(Stamina + Mathf.Max(0, dt) * (Sprinting ? -.18f : .12f));
             if (Stamina <= 0) { Exhausted = true; Sprinting = false; }
         }

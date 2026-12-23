@@ -21,6 +21,7 @@ namespace FacilityEscape
         public double distractionUntil, gateBreach;
         public bool gateForced;
         public double liftAtA = -10, liftAtB = -10;
+        public int ropeClimber = -1;
         public int feedbackSequence, feedbackRole;
         public string feedback = "";
         public string failure = "";
@@ -145,6 +146,13 @@ namespace FacilityEscape
             }
             else if (State.chapter == EscapeChapter.Chase)
             {
+                if (action == 17)
+                {
+                    if(role==EscapeRole.HostA) State.holdAUntil=0;
+                    else State.holdBUntil=0;
+                    if(!State.gateOpen)State.gateProgress=0;
+                    return true;
+                }
                 if (action == 13 && role == EscapeRole.HostA && (State.powerRelays & 1) == 0)
                 { State.powerRelays |= 1; return true; }
                 if (action == 14 && role == EscapeRole.ParticipantB && (State.powerRelays & 2) == 0)
@@ -159,18 +167,19 @@ namespace FacilityEscape
                 }
                 if (State.gateOpen && (action == 7 || action == 8)) return false;
                 if (State.powerRelays != 3 && (action == 7 || action == 8)) return false;
-                if (action == 7 && role == EscapeRole.HostA) { State.holdAUntil = State.chaseElapsed + .5; return true; }
-                if (action == 8 && role == EscapeRole.ParticipantB) { State.holdBUntil = State.chaseElapsed + .5; return true; }
+                if (action == 7 && role == EscapeRole.HostA) { State.holdAUntil = State.chaseElapsed + .30; return true; }
+                if (action == 8 && role == EscapeRole.ParticipantB) { State.holdBUntil = State.chaseElapsed + .30; return true; }
                 if (action == 9 && State.gateOpen && State.lifted == 0)
                 { State.braceRole = (int)role; State.braceUntil = State.chaseElapsed + .5; return true; }
                 if (action == 10 && State.gateOpen && (State.lifted & bit) == 0 &&
                     (State.ropeDown || (State.braceUntil > State.chaseElapsed && State.braceRole >= 0 && State.braceRole != (int)role)))
                 {
+                    if(State.ropeDown) State.ropeClimber=(int)role;
                     State.lifted |= bit;
                     if (role == EscapeRole.HostA) State.liftAtA = State.chaseElapsed; else State.liftAtB = State.chaseElapsed;
                     return true;
                 }
-                if ((State.lifted & bit) != 0 && State.chaseElapsed - (role == EscapeRole.HostA ? State.liftAtA : State.liftAtB) < 1.4) return false;
+                if ((State.lifted & bit) != 0 && State.chaseElapsed - (role == EscapeRole.HostA ? State.liftAtA : State.liftAtB) < (State.ropeClimber==(int)role ? MultiEscapeWalk.RopeDuration : 1.4)) return false;
                 if (action == 11 && (State.lifted & bit) != 0) { State.ropeDown = true; return true; }
                 if (action == 12 && State.lifted == 3)
                 { State.exited |= bit; if (State.exited == 3) State.chapter = EscapeChapter.SafeRoom; return true; }

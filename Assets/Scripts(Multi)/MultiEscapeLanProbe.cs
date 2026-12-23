@@ -139,7 +139,7 @@ namespace FacilityEscape
                     grayscale = a.ViewCamera.GetComponent<MultiGrayscaleCamera>()?.enabled == true,
                     voiceSpeakerPlaying = voiceSpeaker != null && voiceSpeaker.isPlaying,
                     voiceOutputPeak = peak, canSendVoice = lan.CanSendVoice, canReceiveVoice = lan.CanReceiveVoice,
-                    clue = FindAnyObjectByType<MultiEscapeClueBoard>().GetComponent<TextMesh>().text
+                    clue = string.Empty
                 };
                 File.WriteAllText(output, JsonUtility.ToJson(report));
             }

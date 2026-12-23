@@ -86,6 +86,7 @@ namespace FacilityEscape
         private Vector3 remotePosition;
         private Quaternion remoteRotation;
         private bool hasRemotePose;
+        private long sentSequence, lastSequence;
         public event Action Changed;
         public bool IsHost => manager != null && manager.IsHost && !stopping;
         public bool IsBusy => manager != null || discovery != null || online != null || relay != null;
@@ -456,10 +457,11 @@ namespace FacilityEscape
                 var remote = IsHost ? playerB : playerA;
                 var motor = remote.GetComponent<CharacterController>();
                 if (motor != null) motor.enabled = false;
-                if (!remote.GetComponent<MultiEscapeWalk>().IsClimbing)
+                var walk=remote.GetComponent<MultiEscapeWalk>();
+                if (!walk.IsClimbing)
                     remote.transform.position = Vector3.Lerp(remote.transform.position, remotePosition,
                         1 - Mathf.Exp(-18 * Time.unscaledDeltaTime));
-                remote.ViewCamera.transform.rotation = Quaternion.Slerp(remote.ViewCamera.transform.rotation,
+                if(!walk.OnRope) remote.ViewCamera.transform.rotation = Quaternion.Slerp(remote.ViewCamera.transform.rotation,
                     remoteRotation, 1 - Mathf.Exp(-18 * Time.unscaledDeltaTime));
             }
             double now = Time.realtimeSinceStartupAsDouble;
@@ -468,7 +470,9 @@ namespace FacilityEscape
             if (IsHost && Connected)
             {
                 ulong peer = manager.ConnectedClientsIds.First(id => id != NetworkManager.ServerClientId);
-                Send(StateMessage, peer, JsonUtility.ToJson(game.CaptureSnapshot()));
+                var snapshot = game.CaptureSnapshot();
+                snapshot.sequence = ++sentSequence;
+                Send(StateMessage, peer, JsonUtility.ToJson(snapshot));
                 if(!booth) SendPose(peer, playerA);
             }
             else if (!booth && !IsHost && manager.IsConnectedClient) SendPose(NetworkManager.ServerClientId, playerB);
@@ -499,19 +503,34 @@ namespace FacilityEscape
         {
             public int round;
             public int lifted;
+            public bool sprint;
+            public bool reaching;
+            public HandAction gesture;
+            public Vector3 fingertip;
             public Vector3 position;
             public Quaternion rotation;
         }
-        private void SendPose(ulong recipient, MultiEscapePlayer player) => Send(PoseMessage, recipient,
+        private void SendPose(ulong recipient, MultiEscapePlayer player)
+        {
+            var avatar=player.GetComponentInChildren<MultiEscapeAvatar>(true);
+            Send(PoseMessage, recipient,
             JsonUtility.ToJson(new Pose { round = game.RoundNumber, position = player.transform.position,
+                sprint = player.GetComponent<MultiEscapeWalk>().Sprinting,
                 lifted = game.Campaign != null ? game.Campaign.State.lifted : 0,
+                reaching = avatar && avatar.PressHeld,
+                gesture = avatar ? avatar.Gesture : HandAction.Push,
+                fingertip = avatar && avatar.PressHeld ? avatar.PressTarget : Vector3.zero,
                 rotation = player.ViewCamera.transform.rotation }));
+        }
 
         private void ReceiveState(ulong sender, FastBufferReader reader)
         {
             if (IsHost || sender != NetworkManager.ServerClientId || stopping) return;
             string json = ReadSnapshot(reader);
             var state = JsonUtility.FromJson<MultiEscapeSnapshot>(json);
+             // Large and small packets travel on independently ordered channels.
+            if (state == null || (receivedState && state.sequence > 0 && state.sequence <= lastSequence)) return;
+            lastSequence = state.sequence;
             if (state.round != game.RoundNumber) hasRemotePose = false;
             game.ApplyRemoteSnapshot(state);
             if (!receivedState) { receivedState = true; Changed?.Invoke(); }
@@ -527,6 +546,12 @@ namespace FacilityEscape
             if (pose.round != game.RoundNumber || !Finite(pose.position.x) || !Finite(pose.position.y) || !Finite(pose.position.z)
                 || !Finite(pose.rotation.x) || !Finite(pose.rotation.y) || !Finite(pose.rotation.z) || !Finite(pose.rotation.w)) return;
             var remote = IsHost ? playerB : playerA;
+            var avatar=remote.GetComponentInChildren<MultiEscapeAvatar>(true);
+            if(avatar)
+            {
+                avatar.RemoteSprint=pose.sprint;
+                avatar.RemoteReach(pose.reaching,pose.fingertip,pose.gesture);
+            }
             // Bound players can turn their heads, but cannot leave their chairs.
             remotePosition = game.Rules.Stage == EscapeStage.Escaped ? pose.position : remote.transform.position;
             remotePosition = new Vector3(Mathf.Clamp(remotePosition.x, game.Campaign != null && game.Campaign.State.chapter != EscapeChapter.Search ? -47 : -5, 5), Mathf.Clamp(remotePosition.y, -1, 3), Mathf.Clamp(remotePosition.z, -4, game.Campaign != null ? 66 : 10));

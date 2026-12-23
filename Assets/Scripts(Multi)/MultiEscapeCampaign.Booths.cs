@@ -121,6 +121,9 @@ namespace FacilityEscape
                     var o=GameObject.CreatePrimitive(PrimitiveType.Cube);
                     o.transform.SetParent(room,false);o.transform.localPosition=p;o.transform.localScale=size;
                     o.GetComponent<Renderer>().sharedMaterial=mat;o.GetComponent<Collider>().enabled=solid;
+                    // Leave wall and ceiling surfaces flush; only furniture and floor tiles use trim.
+                    if(!solid || (size.y<4 && p.y<4))
+                        FacilityFixtures.Fit(o,FacilityFixtures.Panel(size));
                     return o.transform;
                 }
                 Light Lamp(Vector3 p,Color tint,float intensity,float radius)
@@ -156,23 +159,10 @@ namespace FacilityEscape
                 foreach(int side in new[]{-1,1}){
                     Box(new Vector3(0,2,side*4),new Vector3(8,4,.16f),enamel,true);
                     Box(new Vector3(side*4,2,0),new Vector3(.16f,4,8),enamel,true);
-                    for(int k=-3;k<=3;k++){
-                        Box(new Vector3(k,2,side*3.9f),new Vector3(.044f,4,.05f),iron);
-                        Box(new Vector3(side*3.9f,2,k),new Vector3(.08f,4,.11f),iron);
-                        Box(new Vector3(0,3.92f,k),new Vector3(7.9f,.14f,.12f),dark);
-                    }
-                    Box(new Vector3(side*3.84f,.52f,0),new Vector3(.12f,1.04f,8),dark);
-                    Box(new Vector3(side*3.75f,1.09f,0),new Vector3(.08f,.065f,8),accent);
                     Box(new Vector3(side*1.47f,.013f,0),new Vector3(.072f,.006f,7.8f),brass);
                     Box(new Vector3(side*1.6f,3.72f,.45f),new Vector3(.56f,.13f,3.3f),dark);
                     for(int n=-1;n<=1;n++)Box(new Vector3(side*1.6f+n*.14f,3.64f,.45f),new Vector3(.08f,.04f,3.1f),white);
                     Lamp(new Vector3(side*1.6f,3.18f,.45f),new Color(.73f,.87f,1),1.8f,6);
-                    for(int n=0;n<3;n++){
-                        var pipe=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                        pipe.transform.SetParent(room,false);pipe.transform.localPosition=new Vector3(side*3.57f,3.24f+n*.23f,0);
-                        pipe.transform.localRotation=Quaternion.Euler(90,0,0);pipe.transform.localScale=new Vector3(.16f,4,.16f);
-                        pipe.GetComponent<Renderer>().sharedMaterial=n==1?brass:dark;
-                    }
                 }
                 Box(new Vector3(-1.44f,1.55f,3.78f),new Vector3(2.68f,3.1f,.22f),dark);
                 Asset("door",new Vector3(-1.44f,1.46f,3.52f),new Vector3(2.29f,2.9f,.42f));
@@ -205,14 +195,6 @@ namespace FacilityEscape
                 }
                 for(int j=0;j<7;j++){
                     Box(new Vector3(.91f+j*.18f,.857f,1.68f),new Vector3(.095f,.024f,.084f),j%3==0?fire:accent);
-                    foreach(int side in new[]{-1,1}){
-                        Box(new Vector3(side*3.76f,2.1f+j*.087f,1.8f),new Vector3(.14f,.048f,2.02f),dark);
-                        Box(new Vector3(side*3.78f,.6f,j-3),new Vector3(.13f,1.2f,.12f),iron);
-                    }
-                }
-                for(int j=0;j<3;j++){
-                    Box(new Vector3(-3.42f+j*.16f,1.9f,3.49f),new Vector3(.105f,3.8f,.15f),j==1?brass:dark);
-                    Box(new Vector3(-3.25f,.62f+j*1.23f,3.43f),new Vector3(.61f,.095f,.22f),iron);
                 }
                 Lamp(new Vector3(-.45f,1.74f,2.35f),new Color(1,.52f,.23f),2.2f,3.8f);
                 alarms[i]=Lamp(new Vector3(-1.4f,2.9f,2.4f),new Color(1,.08f,.015f),.18f,6);

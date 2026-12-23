@@ -21,6 +21,10 @@ namespace FacilityEscape
         private int lastBreachBeat;
         private bool shutterHit;
         private AudioSource shutterSlam;
+        internal void GrilleImpact(Vector3 point)
+        {
+            if(shutterSlam && shutterSlam.clip) AudioSource.PlayClipAtPoint(shutterSlam.clip,point,.65f);
+        }
         private Light flashlight;
         private Color searchFogColor = new Color(.105f, .13f, .15f, 1f);
         private Color chaseFogColor = new Color(.12f, .055f, .052f, 1f);
@@ -113,7 +117,7 @@ namespace FacilityEscape
                     name == "OuterWall" || name == "Wall_L" || name == "Wall_R" ||
                     name == "DoorWall" || name == "TurnWall_1" || name == "TurnWall_2" ||
                     name == "TurnWall_3" || name == "EndWall" || name == "05_ObserverWall" ||
-                    name == "BoostWall")
+                    name == "BoostWall" && wall.GetComponent<MeshFilter>()?.sharedMesh?.name!="WallClimb")
                     wall.sharedMaterial = brick;
             }
         }
@@ -212,6 +216,7 @@ namespace FacilityEscape
                 piece.transform.localPosition=new Vector3(.32f*x,.30f*y,.08f);
                 piece.transform.localScale=new Vector3(.32f,.30f,.17f);
                 piece.GetComponent<Renderer>().sharedMaterial=plaster;
+                FacilityFixtures.Fit(piece,"Plaster");
                 if(x*x+y*y<=5 && (x!=2 || y!=1)) tiles[index].Add(piece.transform);
             }
             var scar=GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -219,6 +224,7 @@ namespace FacilityEscape
             scar.transform.SetParent(face,false);
             scar.transform.localScale=new Vector3(1.59f,1.49f,.018f);
             scar.GetComponent<Renderer>().sharedMaterial=strap;
+            FacilityFixtures.Fit(scar,"Plate");
         }
         private void BreakFace(int index)
         {
@@ -302,6 +308,7 @@ namespace FacilityEscape
                     tube.transform.localPosition = pos;
                     tube.transform.localScale = new Vector3(width,height*.5f,width);
                     tube.GetComponent<Renderer>().sharedMaterial = mat;
+                    FacilityFixtures.Fit(tube,"Charge");
                 }
                 Tube(Vector3.zero,.12f,.58f,redPaper);
                 for(int j=0;j<6;j++)
@@ -318,7 +325,7 @@ namespace FacilityEscape
             sparks = Plume("Embers",.72f,8,.065f,1.25f,new Color(1,1,.75f),new Color(1,.35f,.02f));
             fuse = Source("Fuse",7,.34f,false);
             boom = Source("Blast",8,1.85f,false);
-            fuse.volume = .32f; boom.volume = .82f;
+            fuse.volume = .16f; boom.volume = .41f;
             fuse.minDistance = boom.minDistance = 3;
             fuse.spatialBlend = boom.spatialBlend = .8f;
         }
@@ -407,6 +414,7 @@ namespace FacilityEscape
                 obj.transform.localScale=scale;
                 obj.transform.localRotation=Quaternion.Euler(0,0,roll);
                 obj.GetComponent<Renderer>().sharedMaterial=mat;
+                FacilityFixtures.Fit(obj,label);
             }
             Part("Smock",Vector3.zero,new Vector3(.38f,.5f,.3f),redPaper);
             Part("Porcelain",new Vector3(0,.38f,0),Vector3.one*.48f,plaster);
@@ -504,7 +512,7 @@ namespace FacilityEscape
                     flashlight.intensity = 2.8f * flicker;
                 }
             }
-            saw.volume = state.chapter == EscapeChapter.SafeRoom && state.roomTime >= 120 ? .65f : chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0;
+            saw.volume = .3f * (state.chapter == EscapeChapter.SafeRoom && state.roomTime >= 120 ? .65f : chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0);
             saw.transform.position = campaign.killer.position + Vector3.up;
             saw.spatialBlend = state.chapter == EscapeChapter.SafeRoom ? 0 : 1; saw.minDistance = 2; saw.maxDistance = 35;
             saw.pitch = chase ? campaign.Rules.WindingUp ? 1.5f : campaign.Rules.Rushing ? 1.8f : campaign.Rules.Distracted ? .75f : 1 + Mathf.Sin(Time.unscaledTime * 2) * .08f : 1;
@@ -530,7 +538,7 @@ namespace FacilityEscape
             UpdateScare(chase,position,distance);
             if(call.isPlaying) saw.volume*=.45f;
             float delta = Vector3.Distance(position, previousPosition);
-            if ((search || chase) && delta < 1) footDistance += delta;
+            if ((search || chase) && !campaign.LocalPlayer.GetComponent<MultiEscapeWalk>().IsClimbing && delta < 1) footDistance += delta;
             previousPosition = position;
             // Approaching footsteps continue while the player is still during the final minute.
             bool sprint = campaign.LocalPlayer.GetComponent<MultiEscapeWalk>().Sprinting;
@@ -539,7 +547,7 @@ namespace FacilityEscape
                 Mathf.Repeat(Time.unscaledTime, Mathf.Lerp(1.1f, .4f, tension)) < Time.unscaledDeltaTime)
             {
                 stepIndex++;
-                footsteps.volume = crawl ? .19f : sprint ? .48f : .34f;
+                footsteps.volume = .3f * (crawl ? .19f : sprint ? .48f : .34f);
                 footsteps.pitch = (sprint ? 1.06f : .96f) + .046f*Mathf.Sin(stepIndex*2.4f);
                 footsteps.panStereo = stepIndex%2==0 ? -.09f : .09f;
                 footsteps.Play(); footDistance = 0;
@@ -554,8 +562,10 @@ namespace FacilityEscape
                     trauma += recoil;
                     if(chase && shutterHit) trauma += .17f*Mathf.Exp(-9f*(float)(state.chaseElapsed-state.shutterAt-.58));
                 }
-                player.ViewCamera.transform.localPosition = cameraRest[i] - Vector3.up * (MultiEscapeCampaign.AtVent(player.transform.position) ? .79f : 0) + new Vector3(
+                player.ViewCamera.transform.localPosition = cameraRest[i] - Vector3.up * (1.25f * MultiEscapeCampaign.Prone(player.transform.position)) + new Vector3(
                     Mathf.Sin(Time.unscaledTime * 47) * trauma, Mathf.Cos(Time.unscaledTime * 39) * trauma, 0);
+                var walk=player.GetComponent<MultiEscapeWalk>();
+                if(walk.OnRope) walk.FrameClimb(player.ViewCamera);
             }
         }
         private void OnDestroy()
