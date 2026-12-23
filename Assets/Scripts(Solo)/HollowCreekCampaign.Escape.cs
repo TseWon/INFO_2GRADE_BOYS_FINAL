@@ -1034,16 +1034,12 @@ namespace HollowCreek
             if(duct && p.y < -2 && p.x>25 && p.z<=-34){
                 float lead=Vector3.Distance(foot,monster.position);
                 speed=Mathf.Clamp(4.65f+(lead-2.25f)*1.25f,3.35f,8.2f);
-<<<<<<< Updated upstream
+                // Pause once on the second shutter impact before checking for a sprint.
+                if(secondTime>0 && secondTime<.7f) speed=0;
                 if(!sprinting && speed>5.1f){
                     sprinting=true;
                     surge.Play();
                 }
-=======
-                // The second shutter closes ahead of the turn, not across the pursuit trail.
-                // Let its impact interrupt the chase once while the player rounds the corner.
-                if(lastTrip.elapsed>0 && lastTrip.elapsed<.7f) speed=0;
->>>>>>> Stashed changes
             }
             if(duct && (ambushMask&8)!=0 && (ambushMask&19)==0 && monster.position.x>Origin.x+26){
                 trail.Clear();lastTrail=foot;trail.Enqueue(foot);
