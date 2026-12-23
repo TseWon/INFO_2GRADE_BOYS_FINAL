@@ -11,6 +11,8 @@ namespace HollowCreek
         public HollowCreekCampaign pursuit;
         Transform chest,neck,head,claw,flower;
         Transform sourceRoot, targetRoot;
+        Quaternion closedMandible;
+        Vector3 mandibleRest;
         Vector3 restRoot, restTarget, arrivalHeadRest, arrivalChestRest;
 
         public void Bind()
@@ -52,7 +54,11 @@ namespace HollowCreek
                 if(target.name=="Chest"){chest=target;arrivalChestRest=chest.localPosition;}
                 if(target.name=="Neck")neck=target;
                 if(target.name=="Head"){head=target;arrivalHeadRest=head.localPosition;}
-                if(target.name=="Jaw")jaw=target;
+                if(target.name=="Jaw"){
+                    jaw=target;
+                    closedMandible=jaw.localRotation;
+                    mandibleRest=jaw.localPosition;
+                }
                 if(target.name=="Leg.Massive.Foot")legA=target;
                 if(target.name=="Leg.Thin.Foot")legB=target;
                 if (target.name == "Root")
@@ -76,7 +82,7 @@ namespace HollowCreek
             }
 
             if(gameObject.scene.name is "SoloScene1" or "SoloScene4" or "SoloScene5"){
-                var split=Resources.Load<Mesh>("D9/Marrow/ArticulatedMarrow");
+                var split=Resources.Load<Mesh>(gameObject.scene.name=="SoloScene1" ? "D9/Marrow/ArrivalMandible" : "D9/Marrow/ArticulatedMarrow");
                 if(split)skin.sharedMesh=split;
                 var rig=skin.bones;
                 int hi=System.Array.IndexOf(rig,head);
@@ -126,7 +132,7 @@ namespace HollowCreek
         Transform lowerArch, upperArch;
         Mesh cavity;
         Material enamel, lining;
-        readonly Vector3[] palate=new Vector3[18];
+        Vector3[] palate=new Vector3[18];
         Transform MakeArch(int row,Transform anchor)
         {
             var rng=new System.Random(482+row);
@@ -174,17 +180,32 @@ namespace HollowCreek
                 pursuit.DuctMaw=inside.transform;
                 cavity=new Mesh{name="Inner jaw lining"};
                 cavity.MarkDynamic();
+                bool exterior=pursuit.sceneNumber==1;
+                if(exterior)palate=new Vector3[49];
                 cavity.vertices=palate;
                 var tris=new List<int>();
-                for(int i=0;i<8;i++){
+                if(exterior){
+                    var colors=new Color[49];
+                    colors[0]=new Color(.013f,.006f,.009f);
+                    for(int i=0;i<24;i++){
+                        int a=1+i,b=1+(i+1)%24;
+                        colors[a]=new Color(.044f,.014f,.018f);
+                        colors[a+24]=new Color(.114f,.042f,.045f);
+                        tris.AddRange(new[]{0,a,b,a,a+24,b+24,a,b+24,b});
+                    }
+                    cavity.colors=colors;
+                }else for(int i=0;i<8;i++){
                     int a=i*2;
                     tris.AddRange(new[]{a,a+1,a+2,a+1,a+3,a+2,a+2,a+1,a,a+2,a+3,a+1});
                 }
                 cavity.SetTriangles(tris,0);
                 inside.AddComponent<MeshFilter>().sharedMesh=cavity;
-                lining=new Material(pupil ? pupil : surface){mainTexture=null,color=new Color(.048f,.009f,.012f)};
-                lining.DisableKeyword("_EMISSION");
-                lining.SetFloat("_Glossiness",0);
+                if(exterior)lining=new Material(Shader.Find("Sprites/Default"));
+                else{
+                    lining=new Material(pupil){mainTexture=null,color=new Color(.048f,.009f,.012f)};
+                    lining.DisableKeyword("_EMISSION");
+                    lining.SetFloat("_Glossiness",0);
+                }
                 inside.AddComponent<MeshRenderer>().sharedMaterial=lining;
             }
             var front=skull*Vector3.right;
@@ -201,9 +222,24 @@ namespace HollowCreek
             lowerArch.localScale=Vector3.one*(unit/jaw.lossyScale.x);
             var mouth=pursuit.DuctMaw;
             mouth.SetPositionAndRotation((upper+lower)*.5f,basis);
-            for(int i=0;i<=8;i++){
+            if(pursuit.sceneNumber==1){
+                // Two curved rings recessed behind the tooth rows.
+                palate[0]=mouth.InverseTransformPoint(mouth.position-mouth.forward*(unit*.11f));
+                for(int i=0;i<24;i++){
+                    float a=i*Mathf.PI/12;
+                    float y=Mathf.Sin(a);
+                    float x=Mathf.Cos(a);
+                    for(int ring=0;ring<2;ring++){
+                        float radius=ring==0?.7f:1;
+                        var center=Vector3.Lerp(lower,upper,.5f+.5f*radius*y);
+                        var inset=new Vector3(.068f*x*radius,.019f*y*radius,-.022f-.047f*(1-ring)-.015f*x*x);
+                        palate[1+i+ring*24]=mouth.InverseTransformPoint(center+basis*inset*unit);
+                    }
+                }
+            }else for(int i=0;i<=8;i++){
                 float x=(i-4)*.25f;
-                var recess=unit*(basis*new Vector3(.056f*x,0,-.034f-.016f*(1-x*x)));
+                float halfWidth=.056f;
+                var recess=unit*(basis*new Vector3(halfWidth*x,0,-.034f-.016f*(1-x*x)));
                 palate[2*i]=mouth.InverseTransformPoint(upper+recess+up*(.021f*unit));
                 palate[2*i+1]=mouth.InverseTransformPoint(lower+recess-up*(.024f*unit));
             }
@@ -459,7 +495,7 @@ namespace HollowCreek
             float t=pursuit.ArrivalTime;
             float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
             float watch=1-Ease(.51f,.99f);
-            var bind=head.rotation;
+
             var axis=body.forward;
             var ahead=body.right;
             float breath=Mathf.Sin(Time.time*1.7f);
@@ -467,16 +503,18 @@ namespace HollowCreek
             chest.localPosition=arrivalChestRest;
             head.localPosition=arrivalHeadRest;
             if(watch>0){
-                // Keep the shoulders back while the neck snakes out past the west jamb.
-                chest.rotation=Quaternion.AngleAxis((-14+2*breath)*watch,axis)*chest.rotation;
-                neck.rotation=Quaternion.AngleAxis((13+7*twitch)*watch,axis)*neck.rotation;
+                // The shoulder girdle slides around the jamb. Keep the skull seated on the neck.
+                float lean=Ease(.04f,.22f)-.28f*Ease(.36f,.46f);
+                chest.rotation=Quaternion.AngleAxis((-8+2*breath)*watch,axis)*chest.rotation;
+                neck.rotation=Quaternion.AngleAxis((8+4*twitch)*watch,axis)*neck.rotation;
+                var peek=new Vector3(-7.94f-.25f*lean,3.06f+.025f*breath-.095f*lean,-61.25f-.16f*lean);
+                chest.position+=(peek-head.position)*watch;
                 float grip=1-Ease(.69f,.87f);
                 PullBar(claw,pursuit.CornerWrist,grip,Vector3.left+Vector3.down*.4f);
                 var nails=new Vector3(.88f,-.34f,.30f).normalized;
                 claw.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(claw.up,nails),grip)*claw.rotation;
                 PullBar(flower,body.position+new Vector3(-.32f,1.28f,.37f),watch,Vector3.back);
-                var peek=new Vector3(-8.17f,3.10f+.026f*breath-.06f*twitch,-61.35f-.055f*twitch);
-                head.position=Vector3.Lerp(head.position,peek,watch);
+
             }
 
 
@@ -506,7 +544,7 @@ namespace HollowCreek
             // Derive the face axes from the same bind matrix as the teeth, independent of the running pose.
             var skull=head.localToWorldMatrix*upperToBone;
             var face=Quaternion.LookRotation(skull.MultiplyVector(Vector3.right),skull.MultiplyVector(Vector3.up));
-            var stare=Quaternion.LookRotation(aim,Vector3.up)*Quaternion.Euler(5*watch,0,-watch*(25+10*twitch+2*breath));
+            var stare=Quaternion.LookRotation(aim,Vector3.up)*Quaternion.Euler(1.5f*watch-6*pursuit.ArrivalRoar,0,-watch*(7+11*twitch+1.5f*breath));
             var correction=stare*Quaternion.Inverse(face);
             head.rotation=Quaternion.Slerp(Quaternion.identity,correction,track*(1-.05f*pursuit.ArrivalRoar))*head.rotation;
             skullFill.transform.position=head.position+Vector3.Lerp(ahead,aim.normalized,track)*.86f+Vector3.up*.13f;
@@ -519,11 +557,26 @@ namespace HollowCreek
                 Plunge(body,fall,Ease(6.95f,7.37f));
             }
             if(t>=3.68f && t<6.14f)MantleRoof(t,body);
-            var hinge=(head.localToWorldMatrix*upperToBone).MultiplyVector(Vector3.forward).normalized;
-            jaw.rotation=Quaternion.AngleAxis(-pursuit.ArrivalRoar*42-2*watch,hinge)*jaw.rotation;
-            ArticulateJaw(head.rotation*Quaternion.Inverse(bind)*body.rotation,Vector3.Distance(head.position,jaw.position)/.164f);
+            OpenArrivalJaw(t);
         }
 
+        void OpenArrivalJaw(float t)
+        {
+            // Register the lower incisors to the skull every frame, cancelling any yaw from the run clip.
+            var top=head.localToWorldMatrix*upperToBone;
+            var up=top.MultiplyVector(Vector3.up);
+            var front=top.MultiplyVector(Vector3.right);
+            var hinge=Vector3.Cross(front,up).normalized;
+            float gape=pursuit.ArrivalRoar*(.96f+.04f*Mathf.Cos(t*19));
+            jaw.localPosition=mandibleRest;
+            jaw.localRotation=closedMandible;
+            jaw.rotation=Quaternion.AngleAxis(-19*gape,hinge)*jaw.rotation;
+            var incisors=new Vector3(1.298f,2.136f,.043f);
+            var lower=(jaw.localToWorldMatrix*lowerToBone).MultiplyPoint3x4(incisors);
+            var goal=top.MultiplyPoint3x4(incisors)-gape*(up*.155f+front*.016f);
+            jaw.position+=goal-lower;
+            ArticulateJaw(Quaternion.LookRotation(Vector3.Cross(front,up),up),up.magnitude);
+        }
         // Lock each wrist in world space while the torso moves over the sloping lip.
         void MantleRoof(float t,Transform body)
         {
