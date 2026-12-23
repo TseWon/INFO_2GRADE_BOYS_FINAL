@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
 
 using System.Net.Sockets;
 using System.Text;
@@ -18,6 +19,48 @@ namespace FacilityEscape
         private readonly byte[] query, reply;
         private readonly IPEndPoint broadcast, loopback;
         private double nextQuery;
+        private readonly IPEndPoint[] targets;
+
+        internal static IPAddress[] LocalAddresses()
+        {
+            try
+            {
+                return NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                    .Select(n => n.GetIPProperties())
+                    .OrderByDescending(p => p.GatewayAddresses.Count > 0)
+                    .SelectMany(p => p.UnicastAddresses)
+                    .Select(u => u.Address)
+                    .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a)
+                        && !a.ToString().StartsWith("169.254.", StringComparison.Ordinal))
+                    .Distinct().ToArray();
+            }
+            catch (NetworkInformationException) { return Array.Empty<IPAddress>(); }
+        }
+
+        private static IPEndPoint[] SearchTargets(IPEndPoint fallback)
+        {
+            try
+            {
+                var result = new System.Collections.Generic.List<IPEndPoint> { fallback };
+                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.OperationalStatus != OperationalStatus.Up ||
+                        nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    foreach (var u in nic.GetIPProperties().UnicastAddresses)
+                    {
+                        if (u.Address.AddressFamily != AddressFamily.InterNetwork || u.IPv4Mask == null) continue;
+                        var bytes = u.Address.GetAddressBytes();
+                        var mask = u.IPv4Mask.GetAddressBytes();
+                        if (mask[3] >= 254 || bytes[0] == 169 && bytes[1] == 254) continue;
+                        for (int i = 0; i < 4; i++) bytes[i] = (byte)(bytes[i] | ~mask[i]);
+                        result.Add(new IPEndPoint(new IPAddress(bytes), fallback.Port));
+                    }
+                }
+                return result.Distinct().ToArray();
+            }
+            catch (NetworkInformationException) { return new[] { fallback }; }
+        }
 
         public RoomDiscovery(bool host, string code, int port)
         {
@@ -26,6 +69,7 @@ namespace FacilityEscape
             reply = Encoding.ASCII.GetBytes("Facility.Here.1/" + code);
             broadcast = new IPEndPoint(IPAddress.Broadcast, port);
             loopback = new IPEndPoint(IPAddress.Loopback, port);
+            targets = host ? Array.Empty<IPEndPoint>() : SearchTargets(broadcast);
             socket = new UdpClient(host ? port : 0);
             try
             {
@@ -41,8 +85,11 @@ namespace FacilityEscape
             {
                 nextQuery = now + 0.6;
                 socket.Send(query, query.Length, loopback);
-                try { socket.Send(query, query.Length, broadcast); }
-                catch (SocketException e) when (e.SocketErrorCode == SocketError.NetworkUnreachable) { }
+                foreach (var endpoint in targets)
+                {
+                    try { socket.Send(query, query.Length, endpoint); }
+                    catch (SocketException) { /* Other adapters can still reach the host. */ }
+                }
             }
 
             IPEndPoint sender = null;
@@ -95,7 +142,7 @@ namespace FacilityEscape
             ? manager.ConnectedClientsIds.Count == 2 : manager.IsConnectedClient && receivedState);
         public bool CanStartRound => IsHost && Connected;
         public EscapeRole LocalRole { get; private set; } = EscapeRole.HostA;
-        public string Status { get; private set; } = "A가 인터넷 방 생성 후 초대 주소 전달 · B는 주소 전체를 붙여 넣고 참가";
+        public string Status { get; private set; } = "같은 네트워크에서는 A가 LAN 방 생성 · B는 6자리 번호 또는 IP#번호로 참가";
 
         public ushort Port => port;
 
@@ -130,7 +177,7 @@ namespace FacilityEscape
         {
             if (!CanCopyInvite) return;
             GUIUtility.systemCopyBuffer=invitation;
-            Status="초대 주소 복사 완료 · B가 방 번호 칸에 주소 전체를 붙여 넣으세요.";
+            Status=online == null ? "LAN 직접 참가 주소 복사 완료 · " + invitation : "초대 주소 복사 완료 · B가 방 번호 칸에 주소 전체를 붙여 넣으세요.";
             Changed?.Invoke();
         }
         private double launchTime;
@@ -261,11 +308,15 @@ namespace FacilityEscape
             if (IsBusy || !Application.isPlaying) return;
             // Public codes range from 100000 to 999999. Reserve a leading zero for LAN.
             RoomCode = UnityEngine.Random.Range(0,100000).ToString("D6");
-            if (!OpenDiscovery(true)) return;
+            bool searchable = OpenDiscovery(true);
             Begin(true, "127.0.0.1");
             if (!IsHost || !manager.IsListening) return;
             GUIUtility.systemCopyBuffer = RoomCode;
-            Status = "같은 네트워크 전용 방 " + RoomCode + " · B 참가 대기 중";
+            var addresses = RoomDiscovery.LocalAddresses();
+            if (addresses.Length > 0) invitation = addresses[0] + "#" + RoomCode;
+            Status = "LAN 방 " + RoomCode + (searchable ? "" : " · 자동 검색 불가")
+                + (invitation == null ? " · 네트워크 연결 확인" : " · 직접 참가 " + invitation);
+            if (!searchable && invitation != null) GUIUtility.systemCopyBuffer = invitation;
             Changed?.Invoke();
         }
 
@@ -275,6 +326,21 @@ namespace FacilityEscape
         {
             if (IsBusy || !Application.isPlaying) return;
             code = code?.Trim();
+            if (code != null && code.Contains("#") && !code.StartsWith("https://", StringComparison.Ordinal))
+            {
+                var parts = code.Split('#');
+                if (parts.Length != 2 || !System.Text.RegularExpressions.Regex.IsMatch(parts[1], @"^0[0-9]{5}\z")
+                    || !IPAddress.TryParse(parts[0], out var ip) || ip.AddressFamily != AddressFamily.InterNetwork
+                    || ip.ToString() != parts[0] || ip.GetAddressBytes()[0] == 0 || ip.GetAddressBytes()[0] >= 224)
+                {
+                    Status = "LAN 직접 참가 주소를 확인하세요. 예시 192.168.0.10#012345";
+                    Changed?.Invoke();
+                    return;
+                }
+                RoomCode = parts[1];
+                Begin(false, ip.ToString());
+                return;
+            }
             if (!lanOnly && !(code != null && code.Length == 6 && code[0] == '0')) { FindRoom(code ?? ""); return; }
             if (code == null || code.Length != 6 || code.Any(c => c < '0' || c > '9'))
             {
@@ -299,7 +365,7 @@ namespace FacilityEscape
             }
             catch (SocketException)
             {
-                Leave("Room search unavailable. Check UDP port " + (port + 1) + ".");
+                if (!host) Leave("자동 검색 불가 · A 화면의 IP#번호로 직접 참가하세요.");
                 return false;
             }
         }
@@ -315,7 +381,7 @@ namespace FacilityEscape
             double now = Time.realtimeSinceStartupAsDouble;
             if (manager == null && now - connectingSince > 6)
             {
-                Leave("방을 찾지 못했습니다. 같은 네트워크인지와 방 번호를 확인하세요.");
+                Leave("자동 검색 실패 · A 화면의 IP#번호 전체를 입력해 직접 참가하세요.");
                 return;
             }
             string address;
@@ -444,7 +510,7 @@ namespace FacilityEscape
                 return;
             }
             if (!manager.IsHost && !Connected && Time.realtimeSinceStartupAsDouble - connectingSince > 12)
-                Leave("Connection timed out. Check the room code, network and firewall.");
+                Leave(online == null ? $"LAN 연결 실패 · 방 번호, PC 간 통신 허용 및 UDP {port} 방화벽 확인" : "인터넷 연결 시간 초과");
         }
 
         private void LateUpdate()

@@ -36,9 +36,9 @@
                 <ui:Label name="modalTitle" text="RELEASE THE RESTRAINTS" class="title" />
                 <ui:Label name="modalBody" class="body" />
                 <ui:VisualElement name="connectionControls" class="connection-controls">
-                    <ui:Button name="hostButton" text="인터넷 방 만들기 / A" tooltip="A의 PC에서 서버 실행 · 다른 와이파이에서도 참가 가능" class="control" focusable="false" />
-                    <ui:Button name="testButton" text="6자리 번호 방" tooltip="Cloudflare 중계 · 번호 또는 주소로 참가" class="control" focusable="false" />
-                    <ui:Button name="lanButton" text="LAN 방 만들기" class="control" focusable="false" />
+                    <ui:Button name="lanButton" text="LAN 방 만들기 / A" class="control" focusable="false" />
+                    <ui:Button name="hostButton" text="인터넷 방 만들기" tooltip="A의 PC에서 서버 실행 · 다른 와이파이에서도 참가 가능" class="control" focusable="false" />
+                    <ui:Button name="testButton" text="인터넷 번호 방" tooltip="Cloudflare 중계 · 번호 또는 주소로 참가" class="control" focusable="false" />
                     <ui:Button name="inviteButton" text="초대 주소 복사" class="control hidden" focusable="false" />
                     <ui:TextField name="addressField" label="번호 / 주소" max-length="128" class="address-field" />
                     <ui:Button name="joinButton" text="방 참가 / B" class="control" focusable="false" />
