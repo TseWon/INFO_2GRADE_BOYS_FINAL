@@ -93,7 +93,9 @@ namespace FacilityEscape
                 Debug.LogError("서로 다른 A(호스트), B(참가자)와 각 플레이어의 Game 참조를 지정하세요.", this);
                 return;
             }
-            if (!CreateRules(true)) return;
+            if (Rules == null || Rules.Stage != EscapeStage.Ready || !CreateRules(true)) return;
+            Result = TeamResult.None;
+            deathRecorded = false;
             Rules.StartRound();
             RoundNumber++;
             wrongCount = shockCount = 0;
@@ -103,7 +105,42 @@ namespace FacilityEscape
             onRoundStarted.Invoke();
         }
 
-        private void Update() => AdvanceClock();
+        public int TeamDeaths { get; private set; }
+        public TeamResult Result { get; private set; }
+        private bool deathRecorded;
+        private double returnAt;
+        private bool Failed => Rules.Stage == EscapeStage.Failed ||
+            (Campaign && Campaign.State.chapter == EscapeChapter.Failed);
+        private bool Cleared => Campaign && (Campaign.State.chapter == EscapeChapter.Won || Campaign.State.FinalBoard);
+
+        private void Update()
+        {
+            AdvanceClock();
+            if (!HasAuthority || Rules == null || Rules.Stage == EscapeStage.Ready) return;
+            if (Failed)
+            {
+                RecordDeath();
+                if (TeamDeaths >= 2 && Time.realtimeSinceStartupAsDouble >= returnAt &&
+                    (!Campaign || !Campaign.PlayingScare)) Finish(TeamResult.GameOver);
+            }
+            else if (Campaign && Campaign.State.chapter == EscapeChapter.Won) Finish(TeamResult.Clear);
+        }
+
+        private void RecordDeath()
+        {
+            // The two failure systems can stay terminal for many frames. Count the team once.
+            if (deathRecorded) return;
+            deathRecorded = true;
+            TeamDeaths++;
+            returnAt = Time.realtimeSinceStartupAsDouble + 2.8;
+        }
+
+        private void Finish(TeamResult result)
+        {
+            Result = result;
+            TeamDeaths = 0;
+            ResetToReady(RoundNumber + 1);
+        }
 
         private void AdvanceClock()
         {
@@ -176,6 +213,8 @@ namespace FacilityEscape
         public MultiEscapeSnapshot CaptureSnapshot()
         {
             var state = Rules.Capture();
+            state.teamDeaths = TeamDeaths;
+            state.result = Result;
             state.round = RoundNumber; state.wrong = wrongCount; state.shocks = shockCount;
             state.campaign = Campaign != null ? Campaign.Rules.State : null;
             return state;
@@ -184,6 +223,8 @@ namespace FacilityEscape
         public void ApplyRemoteSnapshot(MultiEscapeSnapshot state)
         {
             if (HasAuthority) return;
+            TeamDeaths = state.teamDeaths;
+            Result = state.result;
             bool newRound = state.round != RoundNumber;
             var oldStage = Rules.Stage;
             Rules = MultiEscapeRules.FromSnapshot(state);
@@ -204,11 +245,26 @@ namespace FacilityEscape
             PublishTerminalEvent();
         }
 
-        public void ReturnToLobby() => ResetToReady(0);
+        public void ReturnToLobby()
+        {
+            TeamDeaths = 0;
+            Result = TeamResult.None;
+            ResetToReady(0);
+        }
 
         internal void RetryInRoom()
         {
             if (!HasAuthority || (Lan != null && !Lan.CanStartRound) || Rules.Stage == EscapeStage.Ready) return;
+            if (Failed)
+            {
+                RecordDeath();
+                if (TeamDeaths >= 2) return;
+            }
+            else if (Cleared)
+            {
+                Finish(TeamResult.Clear);
+                return;
+            }
             // A fresh snapshot generation invalidates delayed actions and resets both players.
             ResetToReady(RoundNumber + 1);
         }
@@ -216,6 +272,7 @@ namespace FacilityEscape
         private void ResetToReady(int generation)
         {
             if (!CreateRules()) return;
+            deathRecorded = false;
             RoundNumber = generation;
             wrongCount = shockCount = 0;
             terminalEventSent = false;

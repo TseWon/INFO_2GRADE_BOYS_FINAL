@@ -19,7 +19,7 @@ namespace FacilityEscape
         public CampaignState State => Rules.State;
         public MultiEscapePlayer LocalPlayer => playerA.LocalInput ? playerA : playerB;
         public string Message { get; private set; }
-        private Label roomPanel, roomTitle, roomHint, roomEntry;
+        private Label roomPanel, roomTitle, roomHint, roomEntry, clearHint;
         private readonly Label[] cells = new Label[16];
         private static readonly Color[] keyColors = {new Color(.12f,.35f,.82f),new Color(1,.78f,.16f),
             new Color(.78f,.16f,.15f),new Color(.05f,.46f,.29f),Color.white};
@@ -45,6 +45,8 @@ namespace FacilityEscape
             float font = Mathf.Min(width/28f,height/36f);
             roomPanel.style.fontSize = font;
             roomTitle.style.fontSize = width/34f;
+            clearHint.style.display = !folded && State.FinalBoard && game.HasAuthority
+                ? DisplayStyle.Flex : DisplayStyle.None;
             if (folded) return;
             roomHint.text = !open ? (a ? "숫자 다이얼 상자   /   4자리" : "색깔 버튼 상자   /   5개") +
                 "\n종이 매뉴얼에서 맞는 줄을 찾으세요." :
@@ -394,6 +396,10 @@ namespace FacilityEscape
             roomPanel.style.display = DisplayStyle.None;
             root.Add(roomPanel);
             roomTitle=RoomLabel(1,11); roomHint=RoomLabel(12,10); roomEntry=RoomLabel(80,17);
+            clearHint = RoomLabel(79, 14);
+            clearHint.text = "자물쇠를 풀 수 있다면 R키를 눌러주세요";
+            clearHint.style.color = new Color(.59f, .88f, .82f);
+            clearHint.style.display = DisplayStyle.None;
             for(int i=0;i<cells.Length;i++){cells[i]=RoomLabel(0,1);cells[i].style.right=StyleKeyword.Auto;}
             journal = new Label { name = "campaignJournal", pickingMode = PickingMode.Ignore };
             journal.AddToClassList("campaign-journal"); root.Add(journal);
@@ -583,7 +589,8 @@ namespace FacilityEscape
             resultPanel.style.display = DisplayStyle.Flex;
             resultPanel.BringToFront();
             retry.text = canRetry ? "다시하기" : "다시하기 · 호스트 대기";
-            retry.SetEnabled(canRetry);
+            if (game.TeamDeaths >= 2) retry.text = "게임 오버";
+            retry.SetEnabled(canRetry && game.TeamDeaths < 2);
         }
 
         private Vector3 ButtonFace(int id)
@@ -753,7 +760,7 @@ namespace FacilityEscape
                 roomTitle.style.color = cutting ? new Color(1,.47f,.36f) : new Color(.59f,.88f,.82f);
                 bool a = LocalPlayer.Role == EscapeRole.HostA;
                 roomTitle.text = State.FinalBoard
-                    ? $"{(a ? "A" : "B")} 부스    ·    4 × 4 단서판        Tab  {(folded ? "펼치기" : "접기")}"
+                    ? $"{(a ? "A" : "B")}  ·  4 × 4 단서   Tab {(folded ? "펼치기" : "접기")}"
                     : $"{(a ? "A" : "B")} 부스      {roomSeconds/60:00}:{roomSeconds%60:00}        Tab  {(folded ? "펼치기" : "접기")}";
                 ShowPuzzle(a,pw,ph);
                 return;
@@ -781,13 +788,15 @@ namespace FacilityEscape
                 chairTimer.style.translate = new Translate(0, 0); chairTimer.style.color = Color.white;
                 if (game.Rules.Stage == EscapeStage.Ready)
                 {
-                    root.Q<Label>("modalTitle").text = "연쇄살인마의 집";
+                    root.Q<Label>("modalTitle").text = game.Result == TeamResult.GameOver ? "게임 오버" :
+                        game.Result == TeamResult.Clear ? "탈출 성공" :
+                        game.TeamDeaths == 1 ? "마지막 기회" : "연쇄살인마의 집";
                     root.Q<Label>("modalBody").text = "A는 매뉴얼을 읽고 B는 장치를 조작합니다. 서로 대화하며 함께 탈출하세요.\nWASD 이동    Shift 달리기    E / 클릭 조작    Esc 커서";
                     root.Q<Label>("statusLabel").text = "게임 시작 전 역할과 조작법을 확인하세요";
                 }
                 else if (game.Rules.Stage == EscapeStage.Failed)
                 {
-                    root.Q<Label>("modalTitle").text = "전기의자에서 사망했습니다";
+                    root.Q<Label>("modalTitle").text = game.TeamDeaths >= 2 ? "게임 오버" : "전기의자에서 사망했습니다";
                     root.Q<Label>("modalBody").text = "오답 세 번 또는 제한 시간 초과입니다. A가 종이 매뉴얼로 안내하고 B가 입력하세요.";
                 }
                 root.Q<Label>("hintLabel").text = "E / 왼쪽 클릭: 조작  |  마우스: 시점  |  Esc: 커서  |  R: 재시작";
