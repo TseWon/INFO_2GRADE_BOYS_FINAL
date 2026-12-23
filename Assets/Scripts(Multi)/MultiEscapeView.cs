@@ -9,7 +9,7 @@ namespace FacilityEscape
         [SerializeField] private GameObject[] wristRestraints = new GameObject[0];
         [SerializeField] private GameObject[] remainingRestraints = new GameObject[0];
         [SerializeField] private GameObject symbolPanel;
-        [SerializeField] private GameObject panelLockedIndicator;
+
         [SerializeField] private GameObject successPanel;
         [SerializeField] private GameObject failurePanel;
         [SerializeField] private GameObject[] playerAHearts = new GameObject[3];
@@ -55,7 +55,7 @@ namespace FacilityEscape
                 root.name = "Dial_" + i;
                 dialVisuals[i] = root.Find("Rotor_Visual_ReplaceMesh");
                 dialTexts[i] = root.Find("SelectedSymbol").GetComponent<TextMesh>();
-                root.Find("DialNumber").GetComponent<TextMesh>().text = "D" + (i + 1);
+
                 foreach (var key in root.GetComponentsInChildren<MultiEscapeInteractable>(true))
                     key.SetDial(i);
             }
@@ -121,7 +121,7 @@ namespace FacilityEscape
             SetAll(wristRestraints, !wristReleased);
             SetAll(remainingRestraints, !escaped);
             SetActive(symbolPanel, wristReleased);
-            SetActive(panelLockedIndicator, rules.Stage == EscapeStage.ColorLock && rules.ColorLockoutSeconds > 0);
+
             SetActive(successPanel, escaped);
             SetActive(failurePanel, rules.Stage == EscapeStage.Failed);
             SetHearts(playerAHearts, rules.HeartsA);

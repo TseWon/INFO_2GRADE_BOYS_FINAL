@@ -324,8 +324,8 @@ namespace FacilityEscape
             return false;
         }
 
-        private void Wrong() { notice = "WRONG INPUT / TRY AGAIN"; noticeUntil = Time.realtimeSinceStartupAsDouble + 2; }
-        private void Shock() { notice = "ELECTRIC SHOCK / BOTH PLAYERS -1 HP"; noticeUntil = Time.realtimeSinceStartupAsDouble + 1; }
+        private void Wrong() { notice = "입력을 다시 확인하세요."; noticeUntil = Time.realtimeSinceStartupAsDouble + 2; }
+        private void Shock() { notice = "감전으로 두 사람 모두 체력이 1 감소했습니다."; noticeUntil = Time.realtimeSinceStartupAsDouble + 1; }
         private static string Hearts(int count) => string.Join(" ", new[]
             { count > 0 ? "♥" : "♡", count > 1 ? "♥" : "♡", count > 2 ? "♥" : "♡" });
 
@@ -335,25 +335,25 @@ namespace FacilityEscape
             var rules = game.Rules;
             bool observer = ActiveRole == EscapeRole.ParticipantB;
             roleLabel.text = rules.Stage == EscapeStage.Escaped
-                ? (observer ? "B" : "A") + " / FREE / COLOR"
+                ? (observer ? "B" : "A")
                 : observer ? "B / 왼쪽 제어판" : "A / 오른쪽 종이 매뉴얼";
             timerLabel.text = Mathf.CeilToInt((float)rules.RemainingSeconds).ToString("00") + "s";
             timerLabel.EnableInClassList("hidden", rules.Stage == EscapeStage.Escaped);
             heartsA.text = "A  [ " + Hearts(rules.HeartsA) + " ]  " + rules.HeartsA + " HP";
             heartsB.text = "B  [ " + Hearts(rules.HeartsB) + " ]  " + rules.HeartsB + " HP";
-            hintLabel.text = "Mouse: look  |  Aim + left-click: operate  |  Esc: free cursor  |  Tab: role  |  R: restart";
+            hintLabel.text = "마우스 시점 이동  ·  클릭 조작  ·  Esc 커서  ·  R 재시작";
             modal.EnableInClassList("hidden", rules.IsRunning || rules.Stage == EscapeStage.Escaped);
             switch (rules.Stage)
             {
                 case EscapeStage.Ready:
                     if (MouseCaptured) SetMouseCaptured(false);
-                    statusLabel.text = "WAITING / TWO LOCKS";
-                    modalTitle.text = "RELEASE THE RESTRAINTS";
-                    modalBody.text = "A reads the printed manual. B describes and operates the controls.\n\nMove the mouse to look. Aim at a control and left-click. Esc releases the cursor; click the room to resume. Tab switches roles.";
+                    statusLabel.text = "게임 시작 대기 중";
+                    modalTitle.text = "연쇄살인마의 집";
+                    modalBody.text = "A는 매뉴얼을 읽고 B는 장치를 조작하세요.";
                     startButton.text = "게임 시작    Space";
                     break;
                 case EscapeStage.ColorLock:
-                    statusLabel.text = rules.ColorLockoutSeconds > 0 ? $"PANEL LOCKED / {rules.ColorLockoutSeconds:0.0}s"
+                    statusLabel.text = rules.ColorLockoutSeconds > 0 ? $"{rules.ColorLockoutSeconds:0.0}초 후 다시 입력하세요"
                         : observer ? $"색깔 버튼 {rules.ColorCount}개 · 개수를 알려 주고 순서대로 누르세요" : "종이 매뉴얼로 색깔 순서를 알려 주세요";
                     break;
                 case EscapeStage.SymbolLock:
@@ -361,13 +361,13 @@ namespace FacilityEscape
                     break;
                 case EscapeStage.Escaped:
                     statusLabel.text = "구속 해제 / 양방향 음성";
-                    hintLabel.text = "WASD: walk through the exit  |  Mouse: look  |  Esc: free cursor  |  Tab: role  |  R: restart";
+                    hintLabel.text = "WASD 이동  ·  E 상호작용  ·  Esc 커서";
                     break;
                 case EscapeStage.Failed:
                     if (MouseCaptured) SetMouseCaptured(false);
-                    statusLabel.text = "TEAM FAILED / CONTROLS DISABLED";
-                    modalTitle.text = "TIME RAN OUT";
-                    modalBody.text = "The team did not release both locks in time.\nUse the printed manual.";
+                    statusLabel.text = "탈출 실패";
+                    modalTitle.text = "전기의자에서 사망했습니다";
+                    modalBody.text = "매뉴얼을 확인하고 다시 도전하세요.";
                     startButton.text = game.TeamDeaths >= 2 ? "시작 화면으로 돌아가는 중" : "다시하기    Space";
                     break;
             }
@@ -388,17 +388,17 @@ namespace FacilityEscape
                 restartButton.SetEnabled(lan.CanStartRound && game.TeamDeaths < 2);
                 startButton.EnableInClassList("hidden", rules.Stage == EscapeStage.Ready && !lan.CanStartRound);
                 timerLabel.EnableInClassList("hidden", rules.Stage == EscapeStage.Escaped || rules.Stage == EscapeStage.Ready);
-                hintLabel.text = (rules.Stage == EscapeStage.Escaped ? "WASD: walk  |  " : "Aim + left-click: operate  |  ")
-                    + "Mouse: look  |  Esc: free cursor" + (lan.IsHost ? "  |  R: restart" : "  |  Host controls restart");
+                hintLabel.text = (rules.Stage == EscapeStage.Escaped ? "WASD 이동  ·  " : "클릭 조작  ·  ")
+                    + "마우스 시점 이동  ·  Esc 커서" + (lan.IsHost ? "  ·  R 재시작" : "");
                 if (rules.Stage == EscapeStage.Ready)
                 {
-                    modalTitle.text = "TWO-PLAYER LAN";
-                    modalBody.text = "A creates a room. B clicks it in the Wi-Fi list.\nB describes the panel and operates it. A reads the printed manual. Both players can talk.\nVoice starts when both players connect.";
-                    statusLabel.text = lan.Connected ? "TWO PLAYERS CONNECTED / READY" : "WAITING FOR TWO PLAYERS";
+                    modalTitle.text = "연쇄살인마의 집";
+                    modalBody.text = "A가 방을 만들면 B가 같은 Wi-Fi에서 방을 선택해 참가하세요.";
+                    statusLabel.text = lan.Connected ? "두 명 모두 연결됐습니다." : "상대방 연결 대기 중";
                     if (MouseCaptured) SetMouseCaptured(false);
                 }
                 else if (rules.Stage == EscapeStage.Failed && !lan.IsHost)
-                    modalBody.text = "Team failed. Waiting for the host to start a new round.";
+                    modalBody.text = "호스트가 다시 시작할 때까지 기다려 주세요.";
             }
         }
     }
