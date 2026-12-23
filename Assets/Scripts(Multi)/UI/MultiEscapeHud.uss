@@ -137,3 +137,8 @@ Button:hover, Button:focus, .control:hover {
     border-color: rgb(205, 145, 110);
 }
 .title, .status, .role, .body, .control, .hint { -unity-font-definition: url("../../Meshy/Main_Font.ttf"); }
+
+.wifi-heading { width: 100%; margin-bottom: 4px; color: rgb(164, 213, 204); }
+.wifi-rooms { width: 100%; max-height: 108px; margin-bottom: 6px; }
+.wifi-room { min-height: 36px; margin: 2px 0; background-color: rgb(27, 54, 54); border-color: rgb(77, 132, 124); font-size: 16px; }
+.wifi-room:hover { background-color: rgb(47, 93, 85); }

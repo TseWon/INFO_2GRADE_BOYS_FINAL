@@ -55,6 +55,7 @@ namespace FacilityEscape
             inviteButton = root.Q<Button>("inviteButton");
             hostButton = root.Q<Button>("hostButton"); joinButton = root.Q<Button>("joinButton");
             leaveButton = root.Q<Button>("leaveButton"); lobbyLeaveButton = root.Q<Button>("lobbyLeaveButton");
+            roomList = root.Q<ScrollView>("wifiRooms"); roomHeading = root.Q<Label>("wifiHeading");
             addressField = root.Q<TextField>("addressField");
             connectionControls = root.Q("connectionControls"); connectionLabel = root.Q<Label>("connectionLabel");
             if (lan != null)
@@ -83,6 +84,7 @@ namespace FacilityEscape
 
         private void OnDisable()
         {
+            CloseBrowser();
             inputGain?.UnregisterValueChangedCallback(InputGainChanged); outputVolume?.UnregisterValueChangedCallback(OutputVolumeChanged);
             microphoneField?.UnregisterValueChangedCallback(MicrophoneChanged);
             if (microphoneRefresh != null) microphoneRefresh.clicked -= RefreshMicrophones;
@@ -109,8 +111,103 @@ namespace FacilityEscape
             SetMouseCaptured(false);
         }
 
+        private RoomDiscovery browser;
+        private WifiNetwork browsingWifi;
+        private ScrollView roomList;
+        private Label roomHeading;
+        private double checkWifiAt;
+        private readonly System.Collections.Generic.Dictionary<string, (string code, Button row, double expires)> rooms =
+            new System.Collections.Generic.Dictionary<string, (string, Button, double)>();
+
+        private void CloseBrowser()
+        {
+            browser?.Dispose();
+            browser = null;
+            browsingWifi = null;
+            rooms.Clear();
+            roomList?.Clear();
+            checkWifiAt = 0;
+        }
+
+        private void RoomFound(string ip, string code)
+        {
+            if (!rooms.TryGetValue(ip, out var room) || room.code != code)
+            {
+                if (rooms.Count >= 64 && room.row == null) return;
+                room.row?.RemoveFromHierarchy();
+                var button = new Button(() =>
+                {
+                    if (!lan.IsBusy && rooms.TryGetValue(ip, out var current) && current.code == code &&
+                        current.expires > Time.realtimeSinceStartupAsDouble)
+                        lan.Join(ip + "#" + code);
+                });
+                button.name = "wifiRoom";
+                button.text = "방 " + code + "      ·      " + ip + "                         1 / 2     참가하기  >";
+                button.AddToClassList("control");
+                button.AddToClassList("wifi-room");
+                roomList.Add(button);
+                room = (code, button, 0);
+            }
+            rooms[ip] = (code, room.row, Time.realtimeSinceStartupAsDouble + 4);
+        }
+
+        private void UpdateRoomList()
+        {
+            if (lan == null || roomList == null) return;
+            bool visible = !lan.IsBusy && game.Rules.Stage == EscapeStage.Ready;
+            roomHeading.EnableInClassList("hidden", !visible);
+            if (!visible)
+            {
+                if (browser != null) CloseBrowser();
+                roomList.AddToClassList("hidden");
+                return;
+            }
+            double now = Time.realtimeSinceStartupAsDouble;
+            try
+            {
+                if (now >= checkWifiAt)
+                {
+                    var current = WifiNetwork.Current();
+                    if (current == null || browsingWifi == null || !current.Address.Equals(browsingWifi.Address)
+                        || !current.Broadcast.Equals(browsingWifi.Broadcast))
+                    {
+                        CloseBrowser();
+                        if (current != null)
+                        {
+                            browser = new RoomDiscovery(false, null, lan.Port + 1, current);
+                            browsingWifi = current;
+                        }
+                        else roomHeading.text = "Wi-Fi에 연결하면 참가 가능한 방이 표시됩니다.";
+                    }
+                    checkWifiAt = now + 3;
+                }
+                if (browser != null)
+                {
+                    browser.Poll(now, RoomFound);
+                    string expired = null;
+                    foreach (var entry in rooms)
+                        if (entry.Value.expires <= now) { expired = entry.Key; break; }
+                    if (expired != null)
+                    {
+                        rooms[expired].row.RemoveFromHierarchy();
+                        rooms.Remove(expired);
+                    }
+                    string heading = rooms.Count == 0 ? "같은 Wi-Fi에서 빈 방을 찾는 중…" : "참가 가능한 방   " + rooms.Count;
+                    if (roomHeading.text != heading) roomHeading.text = heading;
+                }
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                CloseBrowser();
+                checkWifiAt = now + 3;
+                roomHeading.text = "자동 검색 재시도 중 · 직접 참가도 가능합니다.";
+            }
+            roomList.EnableInClassList("hidden", rooms.Count == 0);
+        }
+
         private void Update()
         {
+            UpdateRoomList();
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (Input.GetKeyDown(KeyCode.Escape)) SetMouseCaptured(false);
             else if (!MouseCaptured && CanLook() && Input.GetMouseButtonDown(0) && !PointerBlocked())
@@ -280,7 +377,7 @@ namespace FacilityEscape
                 if (rules.Stage == EscapeStage.Ready)
                 {
                     modalTitle.text = "TWO-PLAYER LAN";
-                    modalBody.text = "Host as A, join as B with A's 6-digit room code.\nB describes the panel and operates it. A reads the printed manual. Both players can talk.\nVoice starts when both players connect.";
+                    modalBody.text = "A creates a room. B clicks it in the Wi-Fi list.\nB describes the panel and operates it. A reads the printed manual. Both players can talk.\nVoice starts when both players connect.";
                     statusLabel.text = lan.Connected ? "TWO PLAYERS CONNECTED / READY" : "WAITING FOR TWO PLAYERS";
                     if (MouseCaptured) SetMouseCaptured(false);
                 }

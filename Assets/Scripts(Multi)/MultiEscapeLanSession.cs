@@ -69,6 +69,9 @@ namespace FacilityEscape
         private readonly UdpClient socket;
         private readonly bool host;
         private readonly byte[] query, reply;
+        private static readonly byte[] Browse = Encoding.ASCII.GetBytes("Facility.Wifi.List.9/");
+        private const string Offer = "Facility.Wifi.Open.9/";
+        private readonly byte[] offer;
         private readonly IPEndPoint broadcast;
         private readonly WifiNetwork wifi;
         private double nextQuery;
@@ -79,6 +82,7 @@ namespace FacilityEscape
             this.wifi = wifi;
             query = Encoding.ASCII.GetBytes("Facility.Wifi.Find.2/" + code);
             reply = Encoding.ASCII.GetBytes("Facility.Wifi.Here.2/" + code);
+            if (host) offer = Encoding.ASCII.GetBytes(Offer + code);
             broadcast = new IPEndPoint(wifi.Broadcast, port);
             socket = new UdpClient(new IPEndPoint(wifi.Address, host ? port : 0));
             try
@@ -89,12 +93,13 @@ namespace FacilityEscape
             catch { Dispose(); throw; }
         }
 
-        public string Poll(double now)
+        public string Poll(double now, Action<string,string> found = null)
         {
             if (!host && now >= nextQuery)
             {
-                nextQuery = now + 0.6;
-                socket.Send(query, query.Length, broadcast);
+                nextQuery = now + (found == null ? 0.6 : 1.25);
+                var request = found == null ? query : Browse;
+                socket.Send(request, request.Length, broadcast);
             }
 
             IPEndPoint sender = null;
@@ -103,7 +108,18 @@ namespace FacilityEscape
             {
                 var bytes = socket.Receive(ref sender);
                 if (!wifi.Contains(sender.Address)) continue;
-                if (host && bytes.SequenceEqual(query))
+                if (host && bytes.SequenceEqual(Browse))
+                    socket.Send(offer, offer.Length, sender);
+                else if (!host && found != null)
+                {
+                    if (sender.Port != broadcast.Port || bytes.Length != Offer.Length + 6) continue;
+                    var message = Encoding.ASCII.GetString(bytes);
+                    if (!message.StartsWith(Offer, StringComparison.Ordinal)) continue;
+                    var code = message.Substring(Offer.Length);
+                    if (code[0] != '0' && code.All(c => c >= '0' && c <= '9'))
+                        found(sender.Address.ToString(), code);
+                }
+                else if (host && bytes.SequenceEqual(query))
                     socket.Send(reply, reply.Length, sender);
                 else if (!host && sender.Port == broadcast.Port && bytes.SequenceEqual(reply))
                     return sender.Address.ToString();
@@ -148,7 +164,7 @@ namespace FacilityEscape
             ? manager.ConnectedClientsIds.Count == 2 : manager.IsConnectedClient && receivedState);
         public bool CanStartRound => IsHost && Connected;
         public EscapeRole LocalRole { get; private set; } = EscapeRole.HostA;
-        public string Status { get; private set; } = "같은 Wi-Fi에서 A가 방 생성 · B는 6자리 번호 또는 IP#번호로 참가";
+        public string Status { get; private set; } = "A가 방을 만들면 B는 목록에서 해당 방을 클릭하세요.";
 
         public ushort Port => port;
 
