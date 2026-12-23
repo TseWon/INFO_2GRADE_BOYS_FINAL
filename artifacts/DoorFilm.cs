@@ -1,0 +1,38 @@
+using UnityEngine;using UnityEditor;using System.IO;using HollowCreek;using Unity.Collections;
+public class DoorFilm{public static string Main(){
+var c=Object.FindAnyObjectByType<HollowCreekCampaign>();
+if(!Application.isPlaying||!c||c.sceneNumber!=1||c.Busy)return "busy";
+var p=c.player;var cam=p.viewCamera;
+EditorApplication.isPaused=false;Time.timeScale=1;Time.captureFramerate=24;
+p.Teleport(new Vector3(0,.08f,-76),Quaternion.Euler(0,24,0));
+c.StartCoroutine(Film());return "recording";
+System.Collections.IEnumerator Film(){
+string folder="artifacts/DoorFilm/";Directory.CreateDirectory(folder);
+void Log(string msg)=>File.AppendAllText(folder+"log.txt",msg+"\n");
+var rt=RenderTexture.GetTemporary(1280,720,24);var tex=new Texture2D(1280,720,TextureFormat.RGB24,false);
+int count=0;bool recording=false;FileStream outFile=null;
+void StopFilm(){if(recording){AudioRenderer.Stop();outFile.Dispose();recording=false;Log("end "+count);}}
+void Frame(){
+
+if(!recording){recording=AudioRenderer.Start();outFile=File.Create(folder+"mix.f32");Log("record "+recording+" "+AudioSettings.outputSampleRate+" "+AudioSettings.speakerMode);}
+int n=AudioRenderer.GetSampleCountForCaptureFrame()*2;
+if(n>0){using(var samples=new NativeArray<float>(n,Allocator.Temp)){
+AudioRenderer.Render(samples);var bytes=new byte[n*4];System.Buffer.BlockCopy(samples.ToArray(),0,bytes,0,bytes.Length);outFile.Write(bytes,0,bytes.Length);}}
+var old=RenderTexture.active;var before=cam.targetTexture;cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;tex.ReadPixels(new Rect(0,0,1280,720),0,0,false);RenderTexture.active=old;cam.targetTexture=before;
+File.WriteAllBytes(folder+count.ToString("D4")+".jpg",tex.EncodeToJPG(93));count++;
+}
+
+try{
+var motor=p.GetComponent<CharacterController>();
+for(int i=0;i<264;i++){
+yield return new WaitForEndOfFrame();
+if(i%12==0) Log(i+" busy="+c.Busy+" p="+p.transform.position+" m="+c.monster.position+" cam="+cam.transform.eulerAngles);
+Frame();
+yield return null;
+if(!c.Busy && i<95){
+p.transform.rotation=Quaternion.Euler(0,Mathf.SmoothStep(24,0,Mathf.InverseLerp(10,55,i)),0);
+motor.Move(Vector3.forward*.157f);
+}
+}
+}finally{StopFilm();Time.captureFramerate=0;RenderTexture.ReleaseTemporary(rt);Object.Destroy(tex);EditorApplication.isPaused=true;}
+}}}
