@@ -12,65 +12,75 @@ using UnityEngine;
 
 namespace FacilityEscape
 {
+    internal sealed class WifiNetwork
+    {
+        public readonly IPAddress Address, Broadcast;
+        private readonly byte[] network, mask;
+
+        internal WifiNetwork(IPAddress address, IPAddress subnet)
+        {
+            Address = address;
+            network = address.GetAddressBytes();
+            mask = subnet.GetAddressBytes();
+            var last = new byte[4];
+            for (int i = 0; i < 4; i++)
+            {
+                network[i] &= mask[i];
+                last[i] = (byte)(network[i] | (255 - mask[i]));
+            }
+            Broadcast = new IPAddress(last);
+        }
+
+        public bool Contains(IPAddress address)
+        {
+            if (address == null || address.AddressFamily != AddressFamily.InterNetwork ||
+                address.Equals(Broadcast) || IPAddress.IsLoopback(address)) return false;
+            var bytes = address.GetAddressBytes();
+            for (int i = 0; i < 4; i++)
+                if ((bytes[i] & mask[i]) != network[i]) return false;
+            return !bytes.SequenceEqual(network);
+        }
+
+        public static WifiNetwork Current()
+        {
+            try
+            {
+                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.NetworkInterfaceType != NetworkInterfaceType.Wireless80211 ||
+                        nic.OperationalStatus != OperationalStatus.Up) continue;
+                    foreach (var u in nic.GetIPProperties().UnicastAddresses)
+                    {
+                        if (u.Address.AddressFamily != AddressFamily.InterNetwork ||
+                            u.Address.ToString().StartsWith("169.254.", StringComparison.Ordinal)) continue;
+                        var subnet = u.IPv4Mask;
+                        if (subnet != null && subnet.GetAddressBytes()[0] == 255 &&
+                            subnet.GetAddressBytes()[3] < 254) return new WifiNetwork(u.Address, subnet);
+                    }
+                }
+            }
+            catch (NetworkInformationException) { }
+            return null;
+        }
+    }
+
     internal sealed class RoomDiscovery : IDisposable
     {
         private readonly UdpClient socket;
         private readonly bool host;
         private readonly byte[] query, reply;
-        private readonly IPEndPoint broadcast, loopback;
+        private readonly IPEndPoint broadcast;
+        private readonly WifiNetwork wifi;
         private double nextQuery;
-        private readonly IPEndPoint[] targets;
 
-        internal static IPAddress[] LocalAddresses()
-        {
-            try
-            {
-                return NetworkInterface.GetAllNetworkInterfaces()
-                    .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-                    .Select(n => n.GetIPProperties())
-                    .OrderByDescending(p => p.GatewayAddresses.Count > 0)
-                    .SelectMany(p => p.UnicastAddresses)
-                    .Select(u => u.Address)
-                    .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a)
-                        && !a.ToString().StartsWith("169.254.", StringComparison.Ordinal))
-                    .Distinct().ToArray();
-            }
-            catch (NetworkInformationException) { return Array.Empty<IPAddress>(); }
-        }
-
-        private static IPEndPoint[] SearchTargets(IPEndPoint fallback)
-        {
-            try
-            {
-                var result = new System.Collections.Generic.List<IPEndPoint> { fallback };
-                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    if (nic.OperationalStatus != OperationalStatus.Up ||
-                        nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                    foreach (var u in nic.GetIPProperties().UnicastAddresses)
-                    {
-                        if (u.Address.AddressFamily != AddressFamily.InterNetwork || u.IPv4Mask == null) continue;
-                        var bytes = u.Address.GetAddressBytes();
-                        var mask = u.IPv4Mask.GetAddressBytes();
-                        if (mask[3] >= 254 || bytes[0] == 169 && bytes[1] == 254) continue;
-                        for (int i = 0; i < 4; i++) bytes[i] = (byte)(bytes[i] | ~mask[i]);
-                        result.Add(new IPEndPoint(new IPAddress(bytes), fallback.Port));
-                    }
-                }
-                return result.Distinct().ToArray();
-            }
-            catch (NetworkInformationException) { return new[] { fallback }; }
-        }
-
-        public RoomDiscovery(bool host, string code, int port)
+        public RoomDiscovery(bool host, string code, int port, WifiNetwork wifi)
         {
             this.host = host;
-            query = Encoding.ASCII.GetBytes("Facility.Find.1/" + code);
-            reply = Encoding.ASCII.GetBytes("Facility.Here.1/" + code);
-            broadcast = new IPEndPoint(IPAddress.Broadcast, port);
-            loopback = new IPEndPoint(IPAddress.Loopback, port);
-            targets = host ? Array.Empty<IPEndPoint>() : SearchTargets(broadcast);
-            socket = new UdpClient(host ? port : 0);
+            this.wifi = wifi;
+            query = Encoding.ASCII.GetBytes("Facility.Wifi.Find.2/" + code);
+            reply = Encoding.ASCII.GetBytes("Facility.Wifi.Here.2/" + code);
+            broadcast = new IPEndPoint(wifi.Broadcast, port);
+            socket = new UdpClient(new IPEndPoint(wifi.Address, host ? port : 0));
             try
             {
                 socket.EnableBroadcast = !host;
@@ -84,12 +94,7 @@ namespace FacilityEscape
             if (!host && now >= nextQuery)
             {
                 nextQuery = now + 0.6;
-                socket.Send(query, query.Length, loopback);
-                foreach (var endpoint in targets)
-                {
-                    try { socket.Send(query, query.Length, endpoint); }
-                    catch (SocketException) { /* Other adapters can still reach the host. */ }
-                }
+                socket.Send(query, query.Length, broadcast);
             }
 
             IPEndPoint sender = null;
@@ -97,6 +102,7 @@ namespace FacilityEscape
             for (int i = 0; i < 16 && socket.Available > 0; i++)
             {
                 var bytes = socket.Receive(ref sender);
+                if (!wifi.Contains(sender.Address)) continue;
                 if (host && bytes.SequenceEqual(query))
                     socket.Send(reply, reply.Length, sender);
                 else if (!host && sender.Port == broadcast.Port && bytes.SequenceEqual(reply))
@@ -116,7 +122,7 @@ namespace FacilityEscape
         [SerializeField] private MultiEscapePlayer playerA, playerB;
         [SerializeField] private ushort port = 7777;
         private const string StateMessage = "Facility.State.v1", PoseMessage = "Facility.Pose.v1";
-        private const string Protocol = "FacilityEscape-8-UTF8";
+        private const string Protocol = "FacilityEscape-Wifi-9";
         private const string CampaignMessage = "Facility.Campaign.v1";
         private const string VoiceMessage = "Facility.Voice.v2";
         private readonly short[] voiceFrame = new short[MultiEscapeVoiceBuffer.FrameSamples];
@@ -136,13 +142,13 @@ namespace FacilityEscape
         private long sentSequence, lastSequence;
         public event Action Changed;
         public bool IsHost => manager != null && manager.IsHost && !stopping;
-        public bool IsBusy => manager != null || discovery != null || online != null || relay != null;
+        public bool IsBusy => manager != null || discovery != null;
         private bool CanSend => manager != null && !stopping && manager.IsListening && !manager.ShutdownInProgress;
         public bool Connected => CanSend && (manager.IsHost
             ? manager.ConnectedClientsIds.Count == 2 : manager.IsConnectedClient && receivedState);
         public bool CanStartRound => IsHost && Connected;
         public EscapeRole LocalRole { get; private set; } = EscapeRole.HostA;
-        public string Status { get; private set; } = "같은 네트워크에서는 A가 LAN 방 생성 · B는 6자리 번호 또는 IP#번호로 참가";
+        public string Status { get; private set; } = "같은 Wi-Fi에서 A가 방 생성 · B는 6자리 번호 또는 IP#번호로 참가";
 
         public ushort Port => port;
 
@@ -157,166 +163,42 @@ namespace FacilityEscape
         }
 
 
-        private readonly bool lanOnly = Environment.GetCommandLineArgs().Contains("-escape-lan");
-        private InternetRoom online;
-
-        
-        private ushort onlineHostPort;
-
-        private static ushort FindLocalPort()
-        {
-            using (var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
-                return (ushort)((IPEndPoint)probe.Client.LocalEndPoint).Port;
-        }
-        private System.Diagnostics.Process relay;
-        private System.Threading.Tasks.Task<string> launch;
-        private string hostKey, pendingCode, invitation;
-        private bool directOnly, alternateTunnel;
+        private WifiNetwork wifi;
+        private double nextNetworkCheck;
+        private string invitation;
         public bool CanCopyInvite => IsHost && invitation != null;
         public void CopyInvite()
         {
             if (!CanCopyInvite) return;
-            GUIUtility.systemCopyBuffer=invitation;
-            Status=online == null ? "LAN 직접 참가 주소 복사 완료 · " + invitation : "초대 주소 복사 완료 · B가 방 번호 칸에 주소 전체를 붙여 넣으세요.";
+            GUIUtility.systemCopyBuffer = invitation;
+            Status = "Wi-Fi 참가 주소 복사 완료 · " + invitation;
             Changed?.Invoke();
         }
-        private double launchTime;
 
-        public void HostNumberRoom()
+        private bool SelectWifi()
         {
-            if (!IsBusy && Application.isPlaying) LaunchRoom();
+            wifi = WifiNetwork.Current();
+            if (wifi != null) return true;
+            Status = "두 PC를 같은 Wi-Fi에 연결한 후 다시 시도하세요.";
+            Changed?.Invoke();
+            return false;
         }
 
-        private void LaunchRoom(bool testRoom = false, string guestCode = null, string invite = null)
-        {
-            var dir = System.IO.Path.Combine(Application.streamingAssetsPath, "BoothRelay");
-            var info = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(dir, "node.exe"), testRoom ? "booth.cjs --test-room" : "booth.cjs") {
-                WorkingDirectory = dir, CreateNoWindow = true, UseShellExecute = false,
-                RedirectStandardInput = true, RedirectStandardOutput = true
-            };
-            hostKey = Guid.NewGuid().ToString("N");
-            info.EnvironmentVariables["BOOTH_KEY"] = hostKey;
-            pendingCode = guestCode;
-            alternateTunnel = testRoom;
-            info.EnvironmentVariables["BOOTH_JOIN"] = guestCode ?? "";
-            info.EnvironmentVariables["BOOTH_INVITE"] = invite ?? "";
-            try
-            {
-                relay = System.Diagnostics.Process.Start(info);
-                launch = relay.StandardOutput.ReadLineAsync();
-                launchTime = Time.realtimeSinceStartupAsDouble;
-                Status = guestCode != null ? "호스트 PC에 연결 중…" : testRoom ? "초대 주소 방 생성 중 · localhost.run" : "Cloudflare 외부 접속 확인 중… 최대 2분 소요";
-                Changed?.Invoke();
-            }
-            catch(Exception e) { Debug.LogWarning(e.Message); RelayFailed("relay launch failed"); }
-        }
-
-        private void FindRoom(string code)
-        {
-            var parts = code.Split('#');
-            string number = parts[parts.Length-1];
-            if(parts.Length>2 || !System.Text.RegularExpressions.Regex.IsMatch(number, @"^[1-9][0-9]{5}\z") ||
-               (parts.Length==2 && !System.Text.RegularExpressions.Regex.IsMatch(parts[0],
-                   @"^https://[a-z0-9-]{1,63}(?:(?:\.z[0-9]{1,3})?\.trycloudflare\.com|(?:\.app)?\.lhr\.life)\z")))
-            {
-                Status = "방 번호 6자리 또는 초대 주소 전체를 입력하세요.";
-                Changed?.Invoke();
-                return;
-            }
-            LaunchRoom(false,number,parts.Length==2 ? parts[0] : null);
-        }
-
-        private void PollRoom()
-        {
-            if(relay == null) return;
-            if(relay.HasExited && launch == null){ Leave("중계 서버 연결이 종료됐습니다. 방을 다시 만들어 주세요.");return; }
-            if(launch == null) return;
-            if(Time.realtimeSinceStartupAsDouble-launchTime > (pendingCode != null ? 15 : alternateTunnel ? 85 : 70)){ RelayFailed("relay startup timeout");return; }
-            if(!launch.IsCompleted) return;
-            var fields = (launch.IsFaulted || launch.IsCanceled ? "" : launch.Result ?? "").Split(' ');
-            launch = null;
-            if(pendingCode != null)
-            {
-                if(fields.Length!=4 || fields[0]!="GUEST" || fields[2]!=pendingCode ||
-                    !ushort.TryParse(fields[1],out var guestPort) || guestPort==0)
-                {
-                    Leave(string.Join(" ",fields).Contains("Directory 404") ?
-                        "방이 없거나 종료됐습니다. 번호를 확인하세요." :
-                        "방 조회 실패 · A의 초대 주소 전체를 붙여 넣어 주세요.");
-                    return;
-                }
-                try { online = new InternetRoom(false,port,pendingCode,new Uri("ws://127.0.0.1:"+guestPort+"/play")); }
-                catch(SocketException){ Leave("게임 연결을 열 수 없습니다."); }
-                return;
-            }
-            if(fields.Length!=4 || (fields[0]!="READY" && fields[0]!="DIRECT") || !ushort.TryParse(fields[1],out var localPort) || localPort==0)
-            { RelayFailed(fields[0]=="ERROR" ? string.Join(" ",fields) : "relay closed before READY");return; }
-            try
-            {
-                directOnly=fields[0]=="DIRECT";
-                invitation=fields[3]+"#"+fields[2];
-                onlineHostPort = FindLocalPort();
-                online = new InternetRoom(true,onlineHostPort,null,new Uri("ws://127.0.0.1:"+localPort+"/play"),hostKey);
-            }
-            catch(SocketException){Leave("호스트 연결을 열 수 없습니다.");}
-        }
-
-        private void CloseOnline()
-        {
-            pendingCode=null;
-            online?.Dispose(); online=null;
-            launch=null; hostKey=null; invitation=null; directOnly=false;
-            if(relay!=null)
-            {
-                try { relay.StandardInput.Close(); }
-                catch(System.IO.IOException) {}
-                catch(InvalidOperationException) {}
-                finally { relay.Dispose(); relay=null; }
-            }
-        }
         private RoomDiscovery discovery;
         public string RoomCode { get; private set; }
         private string Handshake => Protocol + "/" + RoomCode;
 
         public void Host()
         {
-            if (IsBusy || !Application.isPlaying) return;
-            if (!lanOnly) { LaunchRoom(true); return; }
-            HostLan();
-        }
-
-        private void RelayFailed(string reason)
-        {
-            Debug.LogWarning("Internet room unavailable: "+reason);
-            if(pendingCode == null && alternateTunnel && relay != null)
-            {
-                CloseOnline();
-                LaunchRoom();
-                return;
-            }
-            Leave(reason.Contains("OpenSSH") ? "Windows OpenSSH 클라이언트를 확인하세요." :
-                reason.Contains("Test tunnel") ? "테스트 중계 연결 실패 · 다른 PC에서 방을 만들어 보세요." :
-                reason.Contains("429") ? "Cloudflare 방 발급 한도 초과 · 잠시 후 다시 시도하세요." :
-                reason.Contains("Public") ? "외부 중계 주소 확인 실패 · 잠시 후 다시 시도하세요." :
-                "인터넷 방 생성 실패 · 중계 프로그램과 인터넷 연결을 확인하세요.");
-        }
-
-        public void CreateLanRoom() => HostLan();
-
-        private void HostLan()
-        {
-            if (IsBusy || !Application.isPlaying) return;
-            // Public codes range from 100000 to 999999. Reserve a leading zero for LAN.
-            RoomCode = UnityEngine.Random.Range(0,100000).ToString("D6");
+            if (IsBusy || !Application.isPlaying || !SelectWifi()) return;
+            RoomCode = UnityEngine.Random.Range(100000, 1000000).ToString();
             bool searchable = OpenDiscovery(true);
-            Begin(true, "127.0.0.1");
+            Begin(true, wifi.Address.ToString());
             if (!IsHost || !manager.IsListening) return;
-            GUIUtility.systemCopyBuffer = RoomCode;
-            var addresses = RoomDiscovery.LocalAddresses();
-            if (addresses.Length > 0) invitation = addresses[0] + "#" + RoomCode;
-            Status = "LAN 방 " + RoomCode + (searchable ? "" : " · 자동 검색 불가")
-                + (invitation == null ? " · 네트워크 연결 확인" : " · 직접 참가 " + invitation);
-            if (!searchable && invitation != null) GUIUtility.systemCopyBuffer = invitation;
+            invitation = wifi.Address + "#" + RoomCode;
+            GUIUtility.systemCopyBuffer = searchable ? RoomCode : invitation;
+            Status = "Wi-Fi 방 " + RoomCode + (searchable ? "" : " · 자동 검색 불가")
+                + " · 직접 참가 " + invitation;
             Changed?.Invoke();
         }
 
@@ -324,16 +206,22 @@ namespace FacilityEscape
 
         public void Join(string code)
         {
-            if (IsBusy || !Application.isPlaying) return;
+            if (IsBusy || !Application.isPlaying || !SelectWifi()) return;
             code = code?.Trim();
-            if (code != null && code.Contains("#") && !code.StartsWith("https://", StringComparison.Ordinal))
+            if (code != null && code.Contains("#"))
             {
                 var parts = code.Split('#');
-                if (parts.Length != 2 || !System.Text.RegularExpressions.Regex.IsMatch(parts[1], @"^0[0-9]{5}\z")
+                if (parts.Length != 2 || !System.Text.RegularExpressions.Regex.IsMatch(parts[1], @"^[1-9][0-9]{5}\z")
                     || !IPAddress.TryParse(parts[0], out var ip) || ip.AddressFamily != AddressFamily.InterNetwork
                     || ip.ToString() != parts[0] || ip.GetAddressBytes()[0] == 0 || ip.GetAddressBytes()[0] >= 224)
                 {
-                    Status = "LAN 직접 참가 주소를 확인하세요. 예시 192.168.0.10#012345";
+                    Status = "Wi-Fi 참가 주소를 확인하세요. 예시 192.168.0.10#123456";
+                    Changed?.Invoke();
+                    return;
+                }
+                if (!wifi.Contains(ip))
+                {
+                    Status = "같은 Wi-Fi의 호스트 주소만 입력할 수 있습니다.";
                     Changed?.Invoke();
                     return;
                 }
@@ -341,10 +229,10 @@ namespace FacilityEscape
                 Begin(false, ip.ToString());
                 return;
             }
-            if (!lanOnly && !(code != null && code.Length == 6 && code[0] == '0')) { FindRoom(code ?? ""); return; }
-            if (code == null || code.Length != 6 || code.Any(c => c < '0' || c > '9'))
+
+            if (code == null || code.Length != 6 || code[0] == '0' || code.Any(c => c < '0' || c > '9'))
             {
-                Status = "Enter the 6-digit room code.";
+                Status = "Wi-Fi 방 번호 6자리를 입력하세요.";
                 Changed?.Invoke();
                 return;
             }
@@ -352,7 +240,7 @@ namespace FacilityEscape
             RoomCode = code;
             if (!OpenDiscovery(false)) return;
             connectingSince = Time.realtimeSinceStartupAsDouble;
-            Status = "같은 네트워크에서 방 검색 중 " + code + "...";
+            Status = "같은 Wi-Fi에서 방 검색 중 " + code + "...";
             Changed?.Invoke();
         }
 
@@ -360,7 +248,7 @@ namespace FacilityEscape
         {
             try
             {
-                discovery = new RoomDiscovery(host, RoomCode, port + 1);
+                discovery = new RoomDiscovery(host, RoomCode, port + 1, wifi);
                 return true;
             }
             catch (SocketException)
@@ -404,11 +292,10 @@ namespace FacilityEscape
             var networkRoot = new GameObject("Facility_LAN_Runtime");
             manager = networkRoot.AddComponent<NetworkManager>();
             var transport = networkRoot.AddComponent<SessionUnityTransport>();
-            transport.SetConnectionData(address, online == null ? port : (host ? onlineHostPort : online.Port),
-                online == null ? "0.0.0.0" : "127.0.0.1");
+            transport.SetConnectionData(address, port, wifi.Address.ToString());
             manager.NetworkConfig = new NetworkConfig {
                 NetworkTransport = transport, EnableSceneManagement = false,
-                ConnectionApproval = true, ForceSamePrefabs = false, ProtocolVersion = 8,
+                ConnectionApproval = true, ForceSamePrefabs = false, ProtocolVersion = 9,
                 ConnectionData = Encoding.UTF8.GetBytes(Handshake), TickRate = 20
             };
             manager.ConnectionApprovalCallback = Approve;
@@ -430,6 +317,12 @@ namespace FacilityEscape
         {
             bool matching = Encoding.UTF8.GetString(request.Payload) == Handshake;
             bool hostSelf = request.ClientNetworkId == NetworkManager.ServerClientId;
+            if (!hostSelf)
+            {
+                var transport = (SessionUnityTransport)manager.NetworkConfig.NetworkTransport;
+                string endpoint = transport.GetEndpoint(request.ClientNetworkId).Address;
+                matching &= IPAddress.TryParse(endpoint.Split(':')[0], out var remote) && wifi.Contains(remote);
+            }
             response.Approved = matching && (hostSelf || peerId == ulong.MaxValue) && game.Rules.Stage == EscapeStage.Ready;
             if (response.Approved && !hostSelf) peerId = request.ClientNetworkId;
             response.CreatePlayerObject = false;
@@ -465,7 +358,7 @@ namespace FacilityEscape
         {
             if (stopping) return;
             CloseDiscovery();
-            CloseOnline();
+            invitation = null;
             RoomCode = null;
             Status = message;
             stopping = manager != null;
@@ -477,23 +370,14 @@ namespace FacilityEscape
 
         private void Update()
         {
-            PollRoom();
-            if (online != null)
+            if (IsBusy && !stopping && Time.realtimeSinceStartupAsDouble >= nextNetworkCheck)
             {
-                if (online.Error != null) { Leave(online.Error); return; }
-                if (manager == null && online.Code != null)
+                nextNetworkCheck = Time.realtimeSinceStartupAsDouble + 3;
+                var current = WifiNetwork.Current();
+                if (current == null || !current.Address.Equals(wifi.Address) || !current.Broadcast.Equals(wifi.Broadcast))
                 {
-                    RoomCode = online.Code;
-                    bool hosting = online.Host;
-                    Begin(hosting, "127.0.0.1");
-                    if (hosting && IsHost && manager.IsListening && online != null &&
-                        RoomCode != null && RoomCode.Length == 6 && RoomCode == online.Code)
-                    {
-                        if (directOnly) { CopyInvite(); return; }
-                        GUIUtility.systemCopyBuffer = RoomCode;
-                        Status = "방 번호 " + RoomCode + " 복사 완료 · 조회 실패 시 초대 주소 복사";
-                        Changed?.Invoke();
-                    }
+                    Leave("Wi-Fi 연결이 변경됐습니다. 같은 Wi-Fi에서 다시 참가하세요.");
+                    return;
                 }
             }
             if (discovery != null) UpdateDiscovery();
@@ -510,7 +394,7 @@ namespace FacilityEscape
                 return;
             }
             if (!manager.IsHost && !Connected && Time.realtimeSinceStartupAsDouble - connectingSince > 12)
-                Leave(online == null ? $"LAN 연결 실패 · 방 번호, PC 간 통신 허용 및 UDP {port} 방화벽 확인" : "인터넷 연결 시간 초과");
+                Leave( $"Wi-Fi 연결 실패 · 방 번호, PC 간 통신 허용 및 UDP {port} 방화벽 확인");
         }
 
         private void LateUpdate()
@@ -532,7 +416,7 @@ namespace FacilityEscape
             }
             double now = Time.realtimeSinceStartupAsDouble;
             if (!CanSend || now < nextSend) return;
-            nextSend = now + (online == null ? .05 : .08);
+            nextSend = now + .05;
             if (IsHost && Connected)
             {
                 ulong peer = manager.ConnectedClientsIds.First(id => id != NetworkManager.ServerClientId);
@@ -699,7 +583,7 @@ namespace FacilityEscape
 
         private void OnDestroy()
         {
-            CloseOnline();
+            invitation = null;
             CloseDiscovery();
             stopping = true;
             if (manager != null)

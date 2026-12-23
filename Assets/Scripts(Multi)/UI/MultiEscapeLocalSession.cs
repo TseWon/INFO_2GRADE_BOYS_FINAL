@@ -13,7 +13,7 @@ namespace FacilityEscape
         private VisualElement root, modal, crosshair;
         private Label roleLabel, timerLabel, heartsA, heartsB, statusLabel, hintLabel, noticeLabel, modalTitle, modalBody;
         private Button switchButton, restartButton, startButton;
-        private Button testButton, inviteButton, lanButton, hostButton, joinButton, leaveButton, lobbyLeaveButton;
+        private Button inviteButton, hostButton, joinButton, leaveButton, lobbyLeaveButton;
         private TextField addressField;
         private VisualElement connectionControls;
         private Label connectionLabel;
@@ -52,18 +52,14 @@ namespace FacilityEscape
             if (microphoneRefresh != null) microphoneRefresh.clicked += RefreshMicrophones;
             if (microphoneMute != null) microphoneMute.clicked += MuteMicrophone;
             RefreshMicrophones();
-            testButton = root.Q<Button>("testButton");
             inviteButton = root.Q<Button>("inviteButton");
-            lanButton = root.Q<Button>("lanButton");
             hostButton = root.Q<Button>("hostButton"); joinButton = root.Q<Button>("joinButton");
             leaveButton = root.Q<Button>("leaveButton"); lobbyLeaveButton = root.Q<Button>("lobbyLeaveButton");
             addressField = root.Q<TextField>("addressField");
             connectionControls = root.Q("connectionControls"); connectionLabel = root.Q<Label>("connectionLabel");
             if (lan != null)
             {
-                if (testButton != null) testButton.clicked += lan.HostNumberRoom;
                 if (inviteButton != null) inviteButton.clicked += lan.CopyInvite;
-                if (lanButton != null) lanButton.clicked += lan.CreateLanRoom;
                 hostButton.clicked += lan.Host; joinButton.clicked += Join;
                 leaveButton.clicked += lan.Leave; lobbyLeaveButton.clicked += lan.Leave;
                 lan.Changed += NetworkChanged;
@@ -93,9 +89,7 @@ namespace FacilityEscape
             if (microphoneMute != null) microphoneMute.clicked -= MuteMicrophone;
             if (lan != null)
             {
-                if (testButton != null) testButton.clicked -= lan.HostNumberRoom;
                 if (inviteButton != null) inviteButton.clicked -= lan.CopyInvite;
-                if (lanButton != null) lanButton.clicked -= lan.CreateLanRoom;
                 hostButton.clicked -= lan.Host; joinButton.clicked -= Join;
                 leaveButton.clicked -= lan.Leave; lobbyLeaveButton.clicked -= lan.Leave;
                 lan.Changed -= NetworkChanged;
@@ -275,8 +269,6 @@ namespace FacilityEscape
                 connectionControls.EnableInClassList("hidden", rules.Stage != EscapeStage.Ready);
                 connectionLabel.EnableInClassList("hidden", rules.Stage != EscapeStage.Ready);
                 inviteButton?.EnableInClassList("hidden",!lan.CanCopyInvite);
-                testButton?.SetEnabled(!lan.IsBusy);
-                lanButton?.SetEnabled(!lan.IsBusy);
                 hostButton.SetEnabled(!lan.IsBusy); joinButton.SetEnabled(!lan.IsBusy); addressField.SetEnabled(!lan.IsBusy);
                 leaveButton.EnableInClassList("hidden", !lan.IsBusy);
                 lobbyLeaveButton.EnableInClassList("hidden", !lan.IsBusy);
