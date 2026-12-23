@@ -12,12 +12,12 @@ namespace FacilityEscape
         {
             switch (symbol)
             {
-                case DialSymbol.Circle: return "O";
-                case DialSymbol.Triangle: return "TRI";
-                case DialSymbol.Square: return "[]";
-                case DialSymbol.Star: return "*";
-                case DialSymbol.Diamond: return "<>";
-                case DialSymbol.Cross: return "+";
+                case DialSymbol.Circle: return "●";
+                case DialSymbol.Triangle: return "▲";
+                case DialSymbol.Square: return "■";
+                case DialSymbol.Star: return "★";
+                case DialSymbol.Diamond: return "◆";
+                case DialSymbol.Cross: return "✚";
                 default: return "?";
             }
         }
