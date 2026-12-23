@@ -867,6 +867,7 @@ namespace HollowCreek
             }
             if (monster != null && Pinned==0) monster.gameObject.SetActive(false);
             hud.SetCinematicHidden(false);
+            FacilityEscape.ClearMonitor.SoloClear();
             Busy = false; hud.EndScreen(true, Retry, ReturnToStart);
         }
         IEnumerator Opening()

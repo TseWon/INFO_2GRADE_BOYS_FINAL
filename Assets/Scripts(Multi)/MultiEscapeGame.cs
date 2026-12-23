@@ -137,6 +137,7 @@ namespace FacilityEscape
 
         private void Finish(TeamResult result)
         {
+            if (result == TeamResult.Clear && HasAuthority) ClearMonitor.MultiClear();
             Result = result;
             TeamDeaths = 0;
             ResetToReady(RoundNumber + 1);
