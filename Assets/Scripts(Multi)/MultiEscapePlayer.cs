@@ -25,6 +25,7 @@ namespace FacilityEscape
         public System.Func<bool> IsPointerBlocked { get; set; }
         private bool[] originalMovementEnabled;
         private Quaternion initialCameraRotation;
+        private MultiEscapeWalk walk;
         private Vector2 look;
         private int originalCullingMask;
         private int ignoreMouseThroughFrame;
@@ -32,6 +33,7 @@ namespace FacilityEscape
 
         private void Awake()
         {
+            walk=GetComponent<MultiEscapeWalk>();
             originalMovementEnabled = new bool[movementWhileFree.Length];
             for (int i = 0; i < movementWhileFree.Length; i++)
                 originalMovementEnabled[i] = movementWhileFree[i] != null && movementWhileFree[i].enabled;
@@ -71,15 +73,15 @@ namespace FacilityEscape
 
         private void Update()
         {
-            if (!localInput || viewCamera == null || !viewCamera.isActiveAndEnabled ||
-                game == null || game.Rules == null ||
+            if ((walk && walk.OnRope) || !localInput || viewCamera == null || !viewCamera.isActiveAndEnabled ||
+                game == null || game.Unlocking || game.Rules == null ||
                 (!game.Rules.IsRunning && game.Rules.Stage != EscapeStage.Escaped)) return;
             // 커서를 고정한 상태에서 마우스로 시점을 돌리고 화면 중앙으로 조작합니다.
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (Cursor.lockState != CursorLockMode.Locked || Time.frameCount <= ignoreMouseThroughFrame) return;
             Look(new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")));
             if (game.Campaign != null && game.CanExplore)
-                game.Campaign.CheckInteraction(this, Input.GetKey(KeyCode.E), Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0));
+                game.Campaign.CheckInteraction(this, Input.GetKey(KeyCode.E) || Input.GetMouseButton(0), Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0));
             else if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.E)) TryInteract(InteractionRay);
 #endif
         }
@@ -93,7 +95,9 @@ namespace FacilityEscape
             if (viewCamera != null) viewCamera.transform.localRotation = initialCameraRotation;
         }
 
-        public void FaceBooth()
+        public void FaceBooth() => FaceForward();
+
+        public void FaceForward()
         {
             ResetView();
             var target = Quaternion.Inverse(viewCamera.transform.parent.rotation) * Quaternion.Euler(2,0,0);

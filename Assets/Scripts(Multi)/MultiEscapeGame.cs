@@ -49,7 +49,9 @@ namespace FacilityEscape
         public MultiEscapeLanSession Lan { get; set; }
         public int RoundNumber { get; private set; }
         public MultiEscapeCampaign Campaign { get; set; }
-        public bool CanExplore => Rules != null && Rules.Stage == EscapeStage.Escaped &&
+        internal MultiEscapeFeedback Feedback { get; set; }
+        public bool Unlocking => Feedback && Feedback.Showing;
+        public bool CanExplore => !Unlocking && Rules != null && Rules.Stage == EscapeStage.Escaped &&
             (Campaign == null || !Campaign.Rules.Terminal);
         private int wrongCount, shockCount;
         public bool HasAuthority => Lan == null || Lan.IsHost;

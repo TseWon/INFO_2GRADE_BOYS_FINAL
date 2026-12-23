@@ -95,6 +95,27 @@ namespace FacilityEscape
         private readonly System.Random random = new System.Random();
         private MultiEscapeAtmosphere atmosphere;
         private Transform rope;
+        private float payout;
+        private void AnimateWinch()
+        {
+            if(!rope)return;
+            float t=State.ropeDown?Mathf.Min(1,payout+Time.unscaledDeltaTime/.88f):0;
+            if(t==payout)return;
+            payout=t;
+            float length=.25f+2.25f*Mathf.SmoothStep(0,1,t);
+            var drum=rope.GetChild(1);
+            drum.localRotation=Quaternion.Euler(-(length-.25f)*Mathf.Rad2Deg/.159f,0,0);
+            for(int i=0;i<10;i++)
+            {
+                var segment=rope.GetChild(i+2);
+                float top=Mathf.Min(0,-length+(i+1)*.25f);
+                float exposed=Mathf.Clamp01((length-i*.25f)*4);
+                segment.gameObject.SetActive(exposed>0);
+                segment.localPosition=new Vector3(.145f,top,-.159f);
+                segment.localScale=new Vector3(1,exposed,1);
+            }
+            rope.GetChild(12).localPosition=new Vector3(.145f,-length,-.159f);
+        }
         private Transform shutter;
         private VisualElement upperLid, lowerLid;
         private float blinkStart = -1;
@@ -135,6 +156,8 @@ namespace FacilityEscape
         private float doorProgress, gateProgress;
         private AudioSource gateSound;
         private bool gateWasOpen;
+        private BoneWeight[] chaseWeights, grabWeights;
+        private readonly Vector3[] shoulderRest = new Vector3[2];
         private void RigRunner()
         {
             var model = killer.Find("Meshy_Killer_Visual");
@@ -168,7 +191,8 @@ namespace FacilityEscape
                 Bone(7+k,1,"Shoulder",side*.31f,1.47f);
             }
             var vertices=source.vertices;
-            var weights=new BoneWeight[vertices.Length];
+            var weights=chaseWeights=new BoneWeight[vertices.Length];
+            grabWeights=new BoneWeight[vertices.Length];
             for(int i=0;i<vertices.Length;i++)
             {
                 Vector3 p=model.InverseTransformPoint(body.TransformPoint(vertices[i]));
@@ -184,6 +208,14 @@ namespace FacilityEscape
                 else if(p.y<.68f){first=5+side;second=3+side;t=Mathf.InverseLerp(.39f,.6f,p.y);}
                 else if(p.y<1){first=3+side;second=0;t=Mathf.InverseLerp(.72f,.97f,p.y);}
                 weights[i]=new BoneWeight{boneIndex0=first,boneIndex1=second,weight0=1-t,weight1=t};
+                grabWeights[i]=weights[i];
+                // Raised arms need the lower sleeves to follow the shoulders instead of the hips.
+                float x=Mathf.Abs(p.x);
+                if(p.y<.68f || x<.20f || p.y>1.63f)continue;
+                float shoulder=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.224f,.324f,x))*Mathf.InverseLerp(1.63f,1.44f,p.y);
+                float cuff=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.253f,.294f,x));
+                float influence=Mathf.Lerp(shoulder,cuff,Mathf.InverseLerp(1.37f,1.05f,p.y));
+                grabWeights[i]=new BoneWeight{boneIndex0=1,boneIndex1=7+side,weight0=1-influence,weight1=influence};
             }
             runnerMesh.bindposes=bind;runnerMesh.boneWeights=weights;
             skin.sharedMesh=runnerMesh;skin.bones=joints;skin.rootBone=joints[0];
@@ -241,8 +273,10 @@ namespace FacilityEscape
                 if(mat && mat.name.StartsWith("WornSafetyPaint")) paint = mat;
                 if(Lower(r.bounds.center)) r.transform.position += Vector3.back*6;
             }
+            if(!concrete) concrete=Resources.Load<Material>(PursuitArchitecture.Folder+"OxideEnamel");
             foreach(var c in bend.GetComponentsInChildren<BoxCollider>())
-                if(c.transform != shutter && Lower(c.bounds.center)) c.transform.position += Vector3.back*6;
+                if(c.transform != shutter && !c.TryGetComponent<MeshRenderer>(out _) && Lower(c.bounds.center))
+                    c.transform.position += Vector3.back*6; // Shared renderer/collider transforms already moved above.
             foreach(var node in pursuitRoute)
                 if(Lower(node.position)) node.position += Vector3.back*6;
             foreach(Transform lamp in bend.parent)
@@ -256,6 +290,9 @@ namespace FacilityEscape
                 o.transform.localScale=new Vector3(w,h,d);
                 o.GetComponent<BoxCollider>().enabled=solid;
                 if(mat) o.GetComponent<Renderer>().sharedMaterial=mat;
+                if(d==6 && w==4) PursuitArchitecture.Fit(o,y>3?"RoofLong":"DeckLong");
+                else if(d==6 && h>3) PursuitArchitecture.Fit(o,"WallExtension");
+                else FacilityFixtures.Fit(o,FacilityFixtures.Panel(o.transform.localScale));
                 return o.GetComponent<MeshRenderer>();
             }
             foreach(float x in new[]{-12f,-20f})
@@ -277,12 +314,13 @@ namespace FacilityEscape
                 Block(x,1.8f,21.8f,.24f,3.6f,.35f,steel);
             Block(-12,3.46f,21.8f,4,.28f,.55f,steel);
             StretchPassage(bend,steel,concrete);
-            var pipe = Instantiate(Resources.Load<GameObject>("Foundry/Culvert"),bend,false);
+            var installed = bend.parent.Find("Round culvert");
+            var pipe = installed ? installed.gameObject : Instantiate(Resources.Load<GameObject>("Foundry/Culvert"),bend,false);
             pipe.transform.position = new Vector3(-16,.56f,24);
             foreach(var part in pipe.GetComponentsInChildren<MeshRenderer>())
             {
                 part.sharedMaterial = part.name.StartsWith("Face") ? concrete :
-                    part.name.StartsWith("Lip") ? paint : steel;
+                    part.name.StartsWith("Lip") ? (installed ? part.sharedMaterial : paint) : steel;
                 float x = part.bounds.center.x;
                 if(part.name.StartsWith("Liner"))
                 {
@@ -310,7 +348,7 @@ namespace FacilityEscape
             doorClosed = searchDoor.localPosition; gateClosed = teamGate.localPosition;
             atmosphere = gameObject.AddComponent<MultiEscapeAtmosphere>();
             atmosphere.campaign = this;
-            rope = transform.Find("03_Pursuit/RescueRope");
+            rope = transform.Find("03_Pursuit/RescueWinch");
             RigRunner();
             FitHardware();
             InstallEffects();
@@ -332,6 +370,7 @@ namespace FacilityEscape
         }
         private void OnDisable()
         {
+            EndBreach();
             game.onRoundStarted.RemoveListener(ResetCampaign);
             game.onEscaped.RemoveListener(BeginSearch);
             if (game.Campaign == this) game.Campaign = null;
@@ -372,13 +411,15 @@ namespace FacilityEscape
         }
         private void ResetCampaign()
         {
+            EndBreach();
+            frightAt=-1; frightening=false;
             if(booths)booths.gameObject.SetActive(false);
             inBooth=false;
             Rules = new MultiEscapeCampaignRules();
             previousDistance = motion = visualDistance = doorProgress = gateProgress = 0;
             gateWasOpen = false;
             if (gateSound) gateSound.Stop();
-            appliedLifted = 0; nextHold = messageUntil = 0; Message = "";
+            heldGate=null; appliedLifted = 0; nextHold = messageUntil = 0; Message = "";
             seenFeedback = 0;
             lastTick = Time.realtimeSinceStartupAsDouble;
             searchDoor.localPosition = doorClosed; teamGate.localPosition = gateClosed;
@@ -402,6 +443,8 @@ namespace FacilityEscape
         }
         private void Update()
         {
+            if(heldGate && (UnityEngine.Cursor.lockState!=CursorLockMode.Locked || !heldGate.LocalInput || !game.CanExplore))
+                ReleaseGate();
             double now = Time.realtimeSinceStartupAsDouble;
             double dt = Math.Max(0, now - lastTick); lastTick = now;
             #if ENABLE_LEGACY_INPUT_MANAGER
@@ -422,7 +465,7 @@ namespace FacilityEscape
                 }
             }
 #endif
-            if (!game.HasAuthority || State.chapter == EscapeChapter.Chair || Rules.Terminal) return;
+            if (game.Unlocking || !game.HasAuthority || State.chapter == EscapeChapter.Chair || Rules.Terminal) return;
             Rules.Advance(dt, gateRouteDistance);
             if (State.chapter == EscapeChapter.Chase)
             {
@@ -460,29 +503,69 @@ namespace FacilityEscape
             {
                 int bit = 1 << (int)player.Role;
                 if ((State.lifted & bit) == 0 || (appliedLifted & bit) != 0) continue;
-                player.GetComponent<MultiEscapeWalk>().BeginClimb(player.Role == EscapeRole.HostA ? landingA.position : landingB.position);
+                player.GetComponent<MultiEscapeWalk>().BeginClimb(player.Role == EscapeRole.HostA ? landingA.position : landingB.position,
+                    State.ropeClimber==(int)player.Role ? rope : null);
             }
             appliedLifted = State.lifted;
         }
+        private MultiEscapePlayer heldGate;
+        private void ReleaseGate()
+        {
+            if(!heldGate)return;
+            if(game.HasAuthority)Rules.Act(heldGate.Role,17);
+            else if(game.Lan!=null)game.Lan.SendCampaignAction(17);
+            heldGate=null;
+            nextHold=0;
+        }
+
+        private Vector3 ButtonFace(int id)
+        {
+            if(id<3)return scanKeys[id].TransformPoint(Vector3.back*.013f);
+            if(id<6)return counters[id].TransformPoint(Vector3.back*.005f);
+            return plungers[id].TransformPoint(Vector3.back*.052f);
+        }
+        private static bool HandButton(int id)=>id>=0 && id<=16 && id!=9 && id!=10;
+        private static bool WrongSide(EscapeRole role,int id)=>
+            (role==EscapeRole.HostA && (id==8 || id==14)) ||
+            (role==EscapeRole.ParticipantB && (id==7 || id==13));
+
         public void CheckInteraction(MultiEscapePlayer player, bool held, bool pressed)
         {
             if (Rules.Terminal || !game.CanExplore || !player.LocalInput) return;
-            if (!Physics.Raycast(player.InteractionRay, out var hit, 3.4f, ~0, QueryTriggerInteraction.Ignore)) return;
-            var target = hit.collider.GetComponentInParent<MultiEscapeCampaignTarget>();
-            if (target == null || !((target.hold && held && Time.unscaledTimeAsDouble >= nextHold) || pressed)) return;
-            nextHold = Time.unscaledTimeAsDouble + .12;
-            if (game.HasAuthority) Act(player.Role, target.action);
-            else game.Lan.SendCampaignAction(target.action);
+            MultiEscapeCampaignTarget target=null;
+            if(Physics.Raycast(player.InteractionRay,out var hit,3.4f,~0,QueryTriggerInteraction.Ignore))
+                target=hit.collider.GetComponentInParent<MultiEscapeCampaignTarget>();
+            int id=target?target.action:-1;
+            if(id>=0 && (id<=6 ? State.chapter!=EscapeChapter.Search : State.chapter!=EscapeChapter.Chase))id=-1;
+            bool gate=id==7 || id==8;
+            bool close=!HandButton(id) || Vector3.Distance(player.ViewCamera.transform.position,ButtonFace(id))<=1.12f;
+            if(heldGate && (!gate || !held || !close || heldGate!=player || WrongSide(player.Role,id))) ReleaseGate();
+            if(id<0 || !(pressed || ((target.hold || gate) && held && Time.unscaledTimeAsDouble>=nextHold)))return;
+            nextHold=Time.unscaledTimeAsDouble+.12;
+            if(WrongSide(player.Role,id)){if(pressed)Tell("동료 전용 장치입니다.");return;}
+            if(!close){Tell("장치에 더 가까이 다가가세요.");messageUntil=Time.realtimeSinceStartupAsDouble+.28;return;}
+            if(gate){
+                if(!held || State.gateOpen)return;
+                if(State.powerRelays!=3){Tell("A와 B의 배전반부터 복구하세요.");return;}
+                heldGate=player;
+            }
+            if(HandButton(id)){
+                var avatar=player.GetComponentInChildren<MultiEscapeAvatar>(true);
+                if(avatar)avatar.Reach(ButtonFace(id),id<3 ? HandAction.Scan : HandAction.Push);
+            }
+            if(game.HasAuthority)Act(player.Role,id);
+            else game.Lan.SendCampaignAction(id);
         }
         public bool Act(EscapeRole role, int action)
         {
-            if (game.HasAuthority && State.chapter == EscapeChapter.SafeRoom) return Rules.Act(role, action);
+            if (game.HasAuthority && (State.chapter == EscapeChapter.SafeRoom || action==17)) return Rules.Act(role, action);
             if (!game.HasAuthority || !game.CanExplore || action < 0 || action >= targets.Length ||
                 (role != EscapeRole.HostA && role != EscapeRole.ParticipantB)) return false;
             var player = role == EscapeRole.HostA ? playerA : playerB;
             if (player.GetComponent<MultiEscapeWalk>().IsClimbing) return false;
             var target = targets[action];
             if (target == null || Vector3.Distance(player.ViewCamera.transform.position, target.transform.position) > 4.2f) return false;
+            if(HandButton(action) && Vector3.Distance(player.ViewCamera.transform.position,ButtonFace(action))>1.45f)return false;
             if (action == 10 && Vector3.ProjectOnPlane(player.transform.position - target.transform.position, Vector3.up).magnitude > 1.7f)
             { Reply(role, "담장 가까이 다가온 뒤 E를 누르세요."); return false; }
             Vector3 origin = player.ViewCamera.transform.position;
@@ -534,9 +617,9 @@ namespace FacilityEscape
             }
             if (!State.gateOpen && State.gateBreach > 0)
                 teamGate.localPosition = gateClosed + Vector3.right * Mathf.Sin((float)State.chaseElapsed * 45) * .035f;
-            killer.gameObject.SetActive(State.chapter == EscapeChapter.Chase);
-            if (rope != null) rope.gameObject.SetActive(State.ropeDown);
-            if (killer.gameObject.activeSelf)
+            if(!breachCamera)killer.gameObject.SetActive(State.chapter == EscapeChapter.Chase);
+            AnimateWinch();
+            if (!breachCamera && killer.gameObject.activeSelf)
             {
                 float distance = State.killerDistance;
                 visualDistance = game.HasAuthority || Mathf.Abs(distance - visualDistance) > 1f
@@ -551,12 +634,7 @@ namespace FacilityEscape
             foreach (var light in alarmLights)
                 light.intensity = afterSearch ? 1.5f + Mathf.Sin(Time.unscaledTime * 5) * 1.1f :
                     State.chapter == EscapeChapter.Search && Rules.Remaining < 60 ? .25f + Mathf.PerlinNoise(Time.unscaledTime * 17, light.transform.position.z) * .7f : .7f;
-            for (int i = 0; i < targets.Length; i++)
-            {
-                if (targets[i].display == null) continue;
-                if (i < 3) targets[i].display.text = new[] { "HEART", "EYE", "HAND" }[i] + "\n" + State.code[i];
-                else if (i < 6) targets[i].display.text = State.entry[i - 3].ToString();
-            }
+            TickCounters();
             TickButtons();
             TickBooths();
             TickEffects();
@@ -566,6 +644,15 @@ namespace FacilityEscape
         {
             if (journal == null) return;
             var root = hud.rootVisualElement;
+            if(game.Unlocking || frightening)
+            {
+                root.Q("hudRoot").style.display=DisplayStyle.None;
+                root.Q("modal").EnableInClassList("hidden",true);
+                journal.style.display=stamina.style.display=prompt.style.display=DisplayStyle.None;
+                roomPanel.style.display=DisplayStyle.None;
+                root.Q("crosshair").EnableInClassList("hidden",true);
+                return;
+            }
             bool chair = State.chapter == EscapeChapter.Chair;
             bool room = State.chapter == EscapeChapter.SafeRoom;
             root.Q("hudRoot").style.display = room ? DisplayStyle.None : DisplayStyle.Flex;
@@ -630,7 +717,7 @@ namespace FacilityEscape
             stamina.text = walk.IsClimbing ? "담장을 넘는 중…" : walk.Exhausted ? "숨 고르는 중…  " + Mathf.RoundToInt(walk.Stamina * 100) + "%"
                 : "달리기 " + Mathf.RoundToInt(walk.Stamina * 100) + "%  ·  Shift";
             journal.text = "증거 수첩\n" + Evidence(0, "심장") + "\n" + Evidence(1, "눈") + "\n" + Evidence(2, "손") +
-                "\n문 옆 메모: 심장 → 눈 → 손";
+                "\n입력 순서: 심장 → 눈 → 손";
             if (State.chapter == EscapeChapter.Chase)
                 journal.text = "협동 탈출\n" +
                     ((State.powerRelays & 1) != 0 ? "✓ A 전원" : "□ A 전원: 첫 구역 왼쪽") + "\n" +
@@ -666,7 +753,8 @@ namespace FacilityEscape
             else if (!Rules.Terminal && Physics.Raycast(LocalPlayer.InteractionRay, out var hit, 3.4f, ~0, QueryTriggerInteraction.Ignore))
             {
                 var target = hit.collider.GetComponentInParent<MultiEscapeCampaignTarget>();
-                if (target != null) prompt.text = "[E" + (target.hold ? " 유지" : "") + "] " + target.prompt;
+                if (target != null && (target.action<=6 ? State.chapter==EscapeChapter.Search : State.chapter==EscapeChapter.Chase)) prompt.text = HandButton(target.action) && Vector3.Distance(LocalPlayer.ViewCamera.transform.position,ButtonFace(target.action))>1.12f ?
+                    "가까이 이동  ·  "+target.prompt : "[E" + (target.hold ? " 유지" : "") + "] " + target.prompt;
             }
             if(State.chapter==EscapeChapter.Chase && State.shutterAt>=0){
                 var pos=LocalPlayer.transform.position;
@@ -690,7 +778,7 @@ namespace FacilityEscape
         }
         private string Evidence(int index, string title) => title + ": " + ((State.evidence & 1 << index) != 0 ? State.code[index].ToString() : "미발견");
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
-        private readonly Transform[] relics = new Transform[3];
+
         private readonly Material[] pulses = new Material[6];
         private AudioSource score, sting;
         private Light scareLight;
@@ -731,6 +819,7 @@ namespace FacilityEscape
                 p.name=name;p.transform.SetParent(bend,false);p.transform.position=pos;
                 p.transform.localScale=size;p.GetComponent<Renderer>().sharedMaterial=mat;
                 p.GetComponent<Collider>().enabled=solid;
+                PursuitArchitecture.Fit(p,name=="Duct floor"?"DeckVent":"WallSide");
             }
 
             Panel("Duct floor",new Vector3(-21,-.12f,24),new Vector3(6,.24f,4),concrete,true);
@@ -750,14 +839,20 @@ namespace FacilityEscape
                 Vector3 a=pursuitRoute[i].position,b=pursuitRoute[i+1].position;
                 if(a.y+b.y>.1f)continue;
                 var dir=(b-a).normalized;
-                for(float d=.58f;d<(b-a).magnitude-.1f;d+=1.42f)
+                float length=Vector3.Distance(a,b);
+                int groups=Mathf.Max(1,Mathf.RoundToInt(length/1.6f));
+                for(int step=0;step<groups;step++)
                 {
+                    // Centre each pair between the two bends, leaving the junction free.
+                    float d=(step+.5f)*length/groups+.12f;
                     Vector3 p=a+dir*d;
                     bool vent=p.x<=-10 && p.x>=-27 && p.z<30;
                     for(int j=0;j<2;j++){
                         var go=new GameObject("Route chevron",typeof(MeshFilter),typeof(MeshRenderer));
                         go.transform.SetParent(bend,false);go.transform.position=p-dir*j*.31f+Vector3.up*.035f;
                         go.transform.rotation=Quaternion.LookRotation(dir);
+                        float scale=vent ? .63f : .83f;
+                        go.transform.localScale=Vector3.one*scale;
                         go.GetComponent<MeshFilter>().sharedMesh=arrow;
                         go.GetComponent<MeshRenderer>().sharedMaterial=pulses[(vent?3:0)+count%3];
                     }
@@ -775,12 +870,14 @@ namespace FacilityEscape
                 var f=Resources.Load<GameObject>(ids[i]); if(!f)continue;
                 var anchor=new GameObject(ids[i]+" pivot").transform;
                 anchor.SetParent(targets[i].transform,true);
-                anchor.position=targets[i].display.transform.position+Vector3.up*.57f+Vector3.back*.31f;
-                relics[i]=anchor;
+                anchor.position=targets[i].transform.position+new Vector3(0,.02f,.31f);
+                anchor.localRotation=Quaternion.Euler(0,i==1?180:0,0);
                 var obj=Instantiate(f,anchor,false);
                 var r=obj.GetComponentInChildren<Renderer>();
                 obj.transform.localScale*=.49f/Mathf.Max(.001f,r.bounds.size.magnitude);
                 obj.transform.position+=anchor.position-r.bounds.center;
+                var stand=targets[i].transform.Find("SpecimenCase");
+                anchor.position+=Vector3.up*(stand.position.y+.325f-r.bounds.min.y);
                 var m=Glow(Color.white);m.mainTexture=Resources.Load<Texture2D>(ids[i]);
                 m.SetTexture("_EmissionMap",m.mainTexture);m.SetColor("_EmissionColor",Color.white*.36f);
                 m.SetFloat("_Glossiness",.42f);r.sharedMaterial=m;
@@ -801,10 +898,154 @@ namespace FacilityEscape
             scareLight.range=3;scareLight.enabled=false;
         }
 
+        // Isolate the live rig during the breach so booth geometry cannot occlude it.
+        const int FrightLayer=28;
+        private Camera breachCamera;
+        private Transform previousParent;
+        private Vector3 previousPosition, previousScale;
+        private Quaternion previousRotation;
+        private int previousMask;
+        private float previousFov,previousNear;
+        private Color previousBackground;
+        private CameraClearFlags previousClear;
+        private Renderer[] breachParts;
+        private int[] previousLayers;
+        private Quaternion[] previousBones;
+        private Vector3[] previousBoneScales;
+        private Vector3 previousHip;
+
+        void EndBreach()
+        {
+            if(!breachCamera)return;
+            breachCamera.cullingMask=previousMask;
+            breachCamera.fieldOfView=previousFov;
+            breachCamera.nearClipPlane=previousNear;
+            breachCamera.clearFlags=previousClear;
+            breachCamera.backgroundColor=previousBackground;
+            breachCamera=null;
+            if(breachSaw)breachSaw.gameObject.SetActive(sawShown);
+            if(!killer)return;
+            killer.SetParent(previousParent,false);
+            killer.localPosition=previousPosition;
+            killer.localRotation=previousRotation;
+            killer.localScale=previousScale;
+            for(int i=0;i<breachParts.Length;i++)
+                if(breachParts[i])breachParts[i].gameObject.layer=previousLayers[i];
+            if(joints!=null){
+                joints[0].localPosition=previousHip;
+                for(int i=0;i<2;i++)joints[7+i].localPosition=shoulderRest[i];
+                runnerMesh.boneWeights=chaseWeights;
+                for(int i=0;i<joints.Length;i++){
+                    joints[i].localRotation=previousBones[i];
+                    joints[i].localScale=previousBoneScales[i];
+                }
+            }
+            killer.gameObject.SetActive(false);
+            scareLight.enabled=false;
+            scareLight.cullingMask=~0;
+        }
+
+        private Transform breachSaw;
+        private bool sawShown;
+
+        // The killer is parented to the lens. Shake the whole shot around its
+        // optical centre after posing, without disturbing the player's look input.
+        private static Quaternion BreachShake(float age)
+        {
+            if(age<=.105f || age>=.82f)return Quaternion.identity;
+            float catchTime=age-.105f;
+            float tugTime=Mathf.Max(0,age-.222f);
+            float tap=.52f*Mathf.Exp(-catchTime*17)*Mathf.Sin(catchTime*79);
+            float decay=Mathf.Exp(-tugTime*6.4f)*(1-Mathf.SmoothStep(0,1,(age-.64f)/.18f));
+            float vertical=decay*Mathf.Sin(tugTime*69);
+            float lateral=decay*Mathf.Sin(tugTime*51);
+            return Quaternion.Euler(2.25f*(vertical+tap),1.85f*(lateral-tap),
+                2.4f*decay*Mathf.Sin(tugTime*43)-tap);
+        }
+
+        void FrameBreach(Camera lens,float age)
+        {
+            if(breachCamera!=lens)
+            {
+                EndBreach();
+                breachCamera=lens;
+                previousMask=lens.cullingMask;
+                previousFov=lens.fieldOfView;
+                previousNear=lens.nearClipPlane;
+                previousClear=lens.clearFlags;
+                previousBackground=lens.backgroundColor;
+                previousParent=killer.parent;
+                previousPosition=killer.localPosition;
+                previousRotation=killer.localRotation;
+                previousScale=killer.localScale;
+                breachParts=killer.GetComponentsInChildren<Renderer>(true);
+                previousLayers=Array.ConvertAll(breachParts,r=>r.gameObject.layer);
+                foreach(var r in breachParts)r.gameObject.layer=FrightLayer;
+                if(joints!=null){
+                    previousHip=joints[0].localPosition;
+                    for(int i=0;i<2;i++)shoulderRest[i]=joints[7+i].localPosition;
+                    runnerMesh.boneWeights=grabWeights;
+                    previousBones=Array.ConvertAll(joints,j=>j.localRotation);
+                    previousBoneScales=Array.ConvertAll(joints,j=>j.localScale);
+
+                    joints[0].localPosition=Vector3.up*.92f;
+                    foreach(var joint in joints)joint.localRotation=Quaternion.identity;
+                }
+                if(joints!=null)breachSaw=joints[8].Find("Meshy_Chainsaw_In_Hand");
+                if(breachSaw){sawShown=breachSaw.gameObject.activeSelf;breachSaw.gameObject.SetActive(false);}
+                killer.SetParent(lens.transform,false);
+                lens.clearFlags=CameraClearFlags.SolidColor;
+                lens.backgroundColor=new Color(.034f,.005f,.008f);
+                lens.nearClipPlane=.026f;
+            }
+            lens.cullingMask=1<<FrightLayer;
+            scareLight.cullingMask=lens.cullingMask;
+            scareLight.enabled=true;
+            killer.gameObject.SetActive(true);
+            killer.localScale=killerScale;
+            // The palms land outside the lens at the temples. The impact drives the view.
+            float grab=Mathf.SmoothStep(0,1,age/.135f);
+            float pull=Mathf.SmoothStep(0,1,(age-.142f)/.105f);
+            float impact=Mathf.Max(0,age-.24f);
+            float shock=pull*Mathf.Exp(-impact*8);
+            float lockIn=Mathf.SmoothStep(0,1,(age-.25f)/.28f);
+            float roll=grab*8-13*pull+6*lockIn;
+            lens.fieldOfView=71-9*grab-10*pull+3*lockIn;
+            killer.localRotation=Quaternion.Euler(0,180,roll);
+            if(joints!=null){
+                joints[1].localRotation=Quaternion.Euler(-6+9*grab+5*pull,0,0);
+                joints[2].localRotation=Quaternion.Euler(2-6*grab-10*pull,3-4*grab,-4+5*grab);
+            }
+            var eye=joints!=null?joints[2].TransformPoint(0,.156f,.087f):killer.TransformPoint(0,1.78f,.09f);
+            var focus=new Vector3(.022f+.033f*pull,
+                .064f+.033f*grab-.066f*pull,
+                .91f-.23f*grab-.14f*pull+.014f*lockIn-.025f*Mathf.Sin(age*9)*lockIn);
+            killer.localPosition+=focus-lens.transform.InverseTransformPoint(eye);
+            if(joints!=null)for(int i=0;i<2;i++){
+                var shoulder=joints[7+i];
+                float side=i==0?-1:1;
+                shoulder.localPosition=shoulderRest[i]+Vector3.up*(.056f*grab+.045f*pull);
+                var rest=new Vector3(side*.063f,-.591f,i==0?.16f:.048f);
+                var ear=lens.transform.TransformPoint(-side*(.23f-.065f*pull),.106f+.02f*pull,.028f);
+                var target=shoulder.parent.InverseTransformPoint(ear)-shoulder.localPosition;
+                float reach=Mathf.Clamp(target.magnitude/rest.magnitude,.95f,1.24f);
+                shoulder.localScale=Vector3.Lerp(Vector3.one,new Vector3(1,reach,reach),grab);
+                shoulder.localRotation=Quaternion.Slerp(Quaternion.Euler(-64-side*8,0,side*4),
+                    Quaternion.FromToRotation(rest,target),Mathf.SmoothStep(0,1,(age-i*.014f)/.12f));
+            }
+            Quaternion shake=BreachShake(age);
+            killer.localPosition=shake*killer.localPosition;
+            killer.localRotation=shake*killer.localRotation;
+            scareLight.transform.position=lens.transform.TransformPoint(shake*new Vector3(-.19f,.12f,.015f));
+            scareLight.color=new Color(1,.39f,.26f);
+            scareLight.intensity=.95f-.425f*pull+.22f*shock;
+            if(age>.91f){lens.cullingMask=0;lens.backgroundColor=Color.black;}
+        }
+
         private void TickEffects()
         {
             float t=Time.unscaledTime;
-            for(int i=0;i<3;i++)if(relics[i])relics[i].rotation=Quaternion.Euler(0,t*33+120*i,0)*Quaternion.Euler(0,0,13);
+
             bool chase=State.chapter==EscapeChapter.Chase;
             if(chase && !score.isPlaying && score.clip)score.Play();
             score.volume=Mathf.MoveTowards(score.volume,chase ? .3f*(Rules.Rushing ? .47f : .33f):0,Time.unscaledDeltaTime*.42f);
@@ -816,9 +1057,13 @@ namespace FacilityEscape
             if(!timeout)frightAt=-1;
             if(timeout && frightAt<0){frightAt=t;sting.Play();}
             float age=t-frightAt;
-            frightening=timeout&&age<1.18f;
+            bool breach=timeout && State.roomTime>=180;
+            frightening=timeout&&age<(breach?1.06f:1.18f);
+            if(breach && frightening){FrameBreach(LocalPlayer.ViewCamera,age);return;}
+            EndBreach();
             scareLight.enabled=frightening;
             if(!frightening)return;
+            scareLight.color=new Color(1,.28f,.12f);
             var cam=LocalPlayer.ViewCamera.transform;
             var rot=Quaternion.LookRotation(-cam.forward,cam.up);
             killer.gameObject.SetActive(true);

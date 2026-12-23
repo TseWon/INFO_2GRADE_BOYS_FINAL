@@ -117,7 +117,7 @@ namespace FacilityEscape
                     name == "OuterWall" || name == "Wall_L" || name == "Wall_R" ||
                     name == "DoorWall" || name == "TurnWall_1" || name == "TurnWall_2" ||
                     name == "TurnWall_3" || name == "EndWall" || name == "05_ObserverWall" ||
-                    name == "BoostWall")
+                    name == "BoostWall" && wall.GetComponent<MeshFilter>()?.sharedMesh?.name!="WallClimb")
                     wall.sharedMaterial = brick;
             }
         }
@@ -216,6 +216,7 @@ namespace FacilityEscape
                 piece.transform.localPosition=new Vector3(.32f*x,.30f*y,.08f);
                 piece.transform.localScale=new Vector3(.32f,.30f,.17f);
                 piece.GetComponent<Renderer>().sharedMaterial=plaster;
+                FacilityFixtures.Fit(piece,"Plaster");
                 if(x*x+y*y<=5 && (x!=2 || y!=1)) tiles[index].Add(piece.transform);
             }
             var scar=GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -223,6 +224,7 @@ namespace FacilityEscape
             scar.transform.SetParent(face,false);
             scar.transform.localScale=new Vector3(1.59f,1.49f,.018f);
             scar.GetComponent<Renderer>().sharedMaterial=strap;
+            FacilityFixtures.Fit(scar,"Plate");
         }
         private void BreakFace(int index)
         {
@@ -306,6 +308,7 @@ namespace FacilityEscape
                     tube.transform.localPosition = pos;
                     tube.transform.localScale = new Vector3(width,height*.5f,width);
                     tube.GetComponent<Renderer>().sharedMaterial = mat;
+                    FacilityFixtures.Fit(tube,"Charge");
                 }
                 Tube(Vector3.zero,.12f,.58f,redPaper);
                 for(int j=0;j<6;j++)
@@ -411,6 +414,7 @@ namespace FacilityEscape
                 obj.transform.localScale=scale;
                 obj.transform.localRotation=Quaternion.Euler(0,0,roll);
                 obj.GetComponent<Renderer>().sharedMaterial=mat;
+                FacilityFixtures.Fit(obj,label);
             }
             Part("Smock",Vector3.zero,new Vector3(.38f,.5f,.3f),redPaper);
             Part("Porcelain",new Vector3(0,.38f,0),Vector3.one*.48f,plaster);
@@ -534,7 +538,7 @@ namespace FacilityEscape
             UpdateScare(chase,position,distance);
             if(call.isPlaying) saw.volume*=.45f;
             float delta = Vector3.Distance(position, previousPosition);
-            if ((search || chase) && delta < 1) footDistance += delta;
+            if ((search || chase) && !campaign.LocalPlayer.GetComponent<MultiEscapeWalk>().IsClimbing && delta < 1) footDistance += delta;
             previousPosition = position;
             // Approaching footsteps continue while the player is still during the final minute.
             bool sprint = campaign.LocalPlayer.GetComponent<MultiEscapeWalk>().Sprinting;
@@ -560,6 +564,8 @@ namespace FacilityEscape
                 }
                 player.ViewCamera.transform.localPosition = cameraRest[i] - Vector3.up * (1.25f * MultiEscapeCampaign.Prone(player.transform.position)) + new Vector3(
                     Mathf.Sin(Time.unscaledTime * 47) * trauma, Mathf.Cos(Time.unscaledTime * 39) * trauma, 0);
+                var walk=player.GetComponent<MultiEscapeWalk>();
+                if(walk.OnRope) walk.FrameClimb(player.ViewCamera);
             }
         }
         private void OnDestroy()

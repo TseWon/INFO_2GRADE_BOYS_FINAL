@@ -19,6 +19,23 @@ namespace FacilityEscape
         public void Interact(MultiEscapePlayer player)
         {
             if (!isActiveAndEnabled || game == null || !game.IsOperator(player)) return;
+            if (player.LocalInput && game.Rules.IsRunning)
+            {
+                var avatar=player.GetComponentInChildren<MultiEscapeAvatar>(true);
+                var surface=GetComponentInChildren<Collider>();
+                if(avatar && surface)
+                {
+                    var eye=player.ViewCamera.transform.position;
+                    var ray=new Ray(eye,(surface.bounds.center-eye).normalized);
+                    var action=control switch {
+                        EscapeControl.DialClockwise=>HandAction.Right,
+                        EscapeControl.DialCounterclockwise=>HandAction.Left,
+                        EscapeControl.ConfirmLever=>HandAction.Pull,
+                        _=>HandAction.Push
+                    };
+                    if(surface.Raycast(ray,out var hit,4f))avatar.Reach(hit.point,action);
+                }
+            }
             if (!game.HasAuthority)
             {
                 if (player.LocalInput && game.Rules.IsRunning)
