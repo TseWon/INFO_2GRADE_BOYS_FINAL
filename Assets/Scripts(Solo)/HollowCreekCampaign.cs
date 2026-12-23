@@ -232,17 +232,16 @@ namespace HollowCreek
         }
 
 
-        void KickSnow()
+        ParticleSystem PowderEmitter(string label,Vector3 origin,bool vapor)
         {
-            // Loose powder and heavier grains leave both footholds in the opposite direction to the leap.
-            var spray=new GameObject("Roof | snow kicked from eaves").AddComponent<ParticleSystem>();
+            var spray=new GameObject(label).AddComponent<ParticleSystem>();
             spray.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-            spray.transform.position=new Vector3(-4.5f,5.55f,-60.9f);
+            spray.transform.position=origin;
             var main=spray.main;
             main.loop=false;
             main.simulationSpace=ParticleSystemSimulationSpace.World;
             main.maxParticles=900;
-            main.gravityModifier=.82f;
+            main.gravityModifier=vapor?-.11f:.82f;
             var emission=spray.emission;emission.enabled=false;
             var shape=spray.shape;shape.enabled=false;
             var fade=spray.colorOverLifetime;
@@ -259,25 +258,68 @@ namespace HollowCreek
             texture.Apply(false,true);
             var material=new Material(Shader.Find("Sprites/Default")){mainTexture=texture};
             spray.GetComponent<ParticleSystemRenderer>().sharedMaterial=material;
+            if(vapor){
+                var grow=spray.sizeOverLifetime;
+                grow.enabled=true;
+                grow.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.EaseInOut(0,.13f,1,1));
+            }
+            spray.Play();
+            Destroy(spray.gameObject,2);Destroy(material,2);Destroy(texture,2);
+            return spray;
+        }
+
+        void KickSnow(Vector3? palm=null)
+        {
+            bool hand=palm.HasValue;
+            var spray=PowderEmitter(hand?"Hand impact powder":"Roof | snow kicked from eaves",
+                palm??new Vector3(-4.5f,5.55f,-60.9f),false);
             var rng=new System.Random(618);
             float R(float lo,float hi)=>Mathf.Lerp(lo,hi,(float)rng.NextDouble());
-            spray.Play();
-            for(int i=0;i<820;i++){
-                bool mist=i<115;
+            for(int i=0;i<(hand?390:820);i++){
+                bool mist=i<(hand?56:115);
                 var foot=i%2==0?new Vector3(-5.03f,5.29f,-60.96f):new Vector3(-3.94f,5.53f,-60.72f);
-                float speed=mist?.58f:1;
+                if(hand)foot=palm.Value;
+                float speed=(mist?.58f:1)*(hand?.78f:1);
                 spray.Emit(new ParticleSystem.EmitParams{
                     position=foot+new Vector3(R(-.34f,.34f),.06f,R(-.22f,.2f)),
-                    velocity=new Vector3(R(-5.8f,4.2f),R(1.4f,6.25f),R(-7.1f,-.5f))*speed,
+                    velocity=new Vector3(R(-5.8f,4.2f),R(1.4f,6.25f),hand?R(-4,4):R(-7.1f,-.5f))*speed,
                     startSize=mist?R(.62f,1.92f):R(.045f,.21f),
                     startLifetime=mist?R(.46f,.94f):R(.52f,1.56f),
                     startColor=new Color(.72f,.83f,1, mist?.16f:.94f)
                 },1);
             }
-            Destroy(spray.gameObject,2);Destroy(material,2);Destroy(texture,2);
         }
 
+        void PalmSnow(bool claw)
+        {
+            var root=new Vector3(-3.25f,0,-63.82f);
+            var f=Vector3.ProjectOnPlane(player.transform.position-root,Vector3.up).normalized;
+            KickSnow(root+f*(claw?1.55f:1.32f)+Vector3.Cross(f,Vector3.up)*(claw?1.33f:-1.27f));
+        }
 
+        IEnumerator FrostBreath()
+        {
+            if(!DuctMaw)yield break;
+            var vapor=PowderEmitter("Roar | condensation",DuctMaw.position,true);
+            var rng=new System.Random(306);
+            float R(float lo,float hi)=>Mathf.Lerp(lo,hi,(float)rng.NextDouble());
+            int emitted=0;
+            for(float t=0;t<.88f && DuctMaw;t+=Time.deltaTime){
+                // Fast initial jet breaks into two slower billows, clear of the eyes.
+                int count=Mathf.RoundToInt(56*Mathf.Min(1,t/.18f)+90*t);
+                while(emitted<count){
+                    float side=emitted++%2==0?1:-1;
+                    float force=1-.55f*t;
+                    vapor.Emit(new ParticleSystem.EmitParams{
+                        position=DuctMaw.position+DuctMaw.forward*.065f,
+                        velocity=(DuctMaw.forward*R(1.95f,3.15f)+DuctMaw.right*side*R(.2f,1.33f)+Vector3.up*R(-.67f,.21f))*force,
+                        startSize=R(.62f,1.48f),startLifetime=R(.51f,.94f),
+                        startColor=new Color(.78f,.88f,1,R(.045f,.105f)*force)
+                    },1);
+                }
+                yield return null;
+            }
+        }
         IEnumerator WindowScare()
         {
             startled = Busy = player.InputBlocked = true;
@@ -301,7 +343,9 @@ namespace HollowCreek
             var thud = Resources.Load<AudioClip>("D9/DuctFoot");
             var crash = Resources.Load<AudioClip>("D9/DuctCaveIn");
             var shatter = Resources.Load<AudioClip>("D9/DomeFracture");
-            var scratch = Resources.Load<AudioClip>("D9/CornerClaw");
+            var scratch = Resources.Load<AudioClip>("D9/CornerRake");
+            var steps=new[]{Resources.Load<AudioClip>("D9/SnowStamp0"),Resources.Load<AudioClip>("D9/SnowStamp1")};
+            float stepAge=1,stepStrength=0;
             var breached = Resources.Load<Mesh>("D9/BreachedDome");
             var peek = monster.position;
             var outside = new Vector3(-8.79f,.04f,-62.36f);
@@ -329,12 +373,16 @@ namespace HollowCreek
                     if(!scratching && t>=.42f){
                         scratching=true;
                         StartCoroutine(ScoreCorner());
-                        if(scratch)sound.PlayOneShot(scratch,.79f);
+                        if(scratch)sound.PlayOneShot(scratch,.54f);
                     }
-                    if(!firstPalm && t>=1.92f){firstPalm=true;if(thud)sound.PlayOneShot(thud,.71f);}
-                    if(!secondPalm && t>=1.97f){secondPalm=true;if(strike)sound.PlayOneShot(strike,.73f);}
-                    if(nextStep<8 && elapsed>=1.9f+.58f*nextStep){
-                        if(thud)sound.PlayOneShot(thud,.18f+.046f*nextStep);
+                    if(!firstPalm && t>=1.92f){firstPalm=true;PalmSnow(true);if(thud)sound.PlayOneShot(thud,.71f);}
+                    if(!secondPalm && t>=1.97f){secondPalm=true;PalmSnow(false);if(strike)sound.PlayOneShot(strike,.73f);}
+                    stepAge+=Time.deltaTime;
+                    if(nextStep<7 && elapsed>=2.18f+.58f*nextStep){
+                        stepAge=0;
+                        stepStrength=.32f+.102f*nextStep;
+                        var footstep=steps[nextStep%2];
+                        if(footstep)sound.PlayOneShot(footstep,stepStrength);
                         nextStep++;
                     }
                     float run = Mathf.InverseLerp(1.06f,1.91f,t);
@@ -360,6 +408,7 @@ namespace HollowCreek
                         FaceTravel(Vector3.Slerp(forward,Vector3.forward,turn),540);
                         if(!roaring && t>=2.01f){
                             roaring=true;
+                            StartCoroutine(FrostBreath());
                             if(driver)driver.PlayRoar();
                             if(howl){
                                 sound.PlayOneShot(howl,1.18f);
@@ -428,6 +477,9 @@ namespace HollowCreek
                     if(t>6.96f)focus=glass+Vector3.up*(1-2.1f*Ease(7.06f,8.30f,t));
                     if(t>=6.96f)rim.transform.position=glass+new Vector3(.3f,1,-3);
                     var look=Quaternion.LookRotation(focus-view.position);
+                    float pulse=stepStrength*Mathf.Exp(-12*stepAge)*Mathf.Sin(34*stepAge);
+                    view.position-=Vector3.up*(.048f*pulse);
+                    look*=Quaternion.Euler(.83f*pulse,0,(nextStep%2==0?1:-1)*.38f*pulse);
                     float shake=ArrivalRoar*(.52f+2.2f*Mathf.Exp(-8*Mathf.Max(0,t-2.07f)));
                     if(t>=5.96f)shake+=.94f*Mathf.Exp(-9*(t-5.96f));
                     if(t>=6.96f)shake+=2.65f*Mathf.Exp(-5.8f*(t-6.96f));
