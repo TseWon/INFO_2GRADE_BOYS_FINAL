@@ -7,6 +7,6 @@ namespace FacilityEscape
         public int action;
         public string prompt;
         public bool hold;
-        public TextMesh display;
+
     }
 }

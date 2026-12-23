@@ -3,7 +3,7 @@
     <ui:VisualElement name="hudRoot" class="escape-hud" picking-mode="Ignore">
         <ui:VisualElement class="header blocks-world">
             <ui:VisualElement>
-                <ui:Label text="HOLLOW CREEK" class="eyebrow" />
+
                 <ui:Label name="roleLabel" class="role" />
             </ui:VisualElement>
             <ui:Label name="timerLabel" text="60" class="timer" />
@@ -17,7 +17,7 @@
             <ui:Label name="statusLabel" class="status" />
             <ui:Label name="hintLabel" class="hint" />
             <ui:VisualElement class="toolbar">
-                <ui:Button name="switchButton" text="TAB  /  SWITCH ROLE" class="control" focusable="false" />
+                <ui:Button name="switchButton" text="역할 전환" class="control" focusable="false" />
                 <ui:Button name="restartButton" text="다시하기   R" class="control" focusable="false" />
                 <ui:Button name="leaveButton" text="나가기" class="control hidden" focusable="false" />
             </ui:VisualElement>
@@ -32,8 +32,8 @@
         </ui:VisualElement>
         <ui:VisualElement name="modal" class="modal blocks-world">
             <ui:VisualElement class="card">
-                <ui:Label text="CO-OP    /    02" class="eyebrow" />
-                <ui:Label name="modalTitle" text="RELEASE THE RESTRAINTS" class="title" />
+
+                <ui:Label name="modalTitle" text="연쇄살인마의 집" class="title" />
                 <ui:Label name="modalBody" class="body" />
                 <ui:VisualElement name="connectionControls" class="connection-controls">
                     <ui:Label name="wifiHeading" text="같은 Wi-Fi에서 빈 방을 찾는 중…" class="body wifi-heading" />
@@ -44,16 +44,16 @@
                     <ui:Button name="joinButton" text="직접 참가" class="control" focusable="false" />
                 </ui:VisualElement>
                 <ui:Label name="connectionLabel" class="body connection-status" />
-                <ui:Button name="startButton" text="SPACE  /  START" class="control" focusable="false" />
+                <ui:Button name="startButton" text="게임 시작" class="control" focusable="false" />
                 <ui:Button name="lobbyLeaveButton" text="취소" class="control hidden" focusable="false" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="voicePanel" class="voice-panel blocks-world">
-            <ui:Label name="voiceLabel" text="VOICE / Connect both players first" class="hint" />
+            <ui:Label name="voiceLabel" text="상대방 연결 대기 중" class="hint" />
             <ui:VisualElement class="voice-controls">
                 <ui:DropdownField name="microphoneField" label="마이크" class="microphone-field" />
                 <ui:Button name="microphoneRefresh" text="새로고침" class="control" focusable="false" />
-                <ui:Button name="microphoneMute" text="MUTE MIC" class="control" focusable="false" />
+                <ui:Button name="microphoneMute" text="음소거" class="control" focusable="false" />
                 <ui:Slider name="voiceInputGain" label="입력" low-value="0.5" high-value="3" value="1" class="voice-slider" />
                 <ui:Slider name="voiceOutputVolume" label="수신" low-value="0" high-value="1" value="1" class="voice-slider" />
             </ui:VisualElement>
