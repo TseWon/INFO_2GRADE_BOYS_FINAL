@@ -1,0 +1,6 @@
+host host=True connected=True inputs=True/False round=0 stage=0 elapsed=0 seq=0 command=1
+client host=False connected=True inputs=False/True round=0 stage=0 elapsed=0 seq=0 command=1
+host host=True connected=True inputs=True/False round=1 stage=1 elapsed=2.8984089 seq=0 command=2
+client host=False connected=True inputs=False/True round=1 stage=1 elapsed=2.8110385 seq=0 command=1
+host host=True connected=True inputs=True/False round=1 stage=1 elapsed=12.8311222 seq=0 command=2
+client host=False connected=True inputs=False/True round=1 stage=1 elapsed=12.9255722 seq=0 command=1

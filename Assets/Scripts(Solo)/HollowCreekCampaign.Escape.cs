@@ -85,6 +85,39 @@ namespace HollowCreek
         readonly List<(Light lamp, AudioSource horn, Renderer dome)> bendAlarms=new();
         Material warningOn,warningOff;
 
+        AudioSource score,surge;
+        bool sprinting;
+        void InitVentMusic()
+        {
+            AudioSource Track(string name){
+                var track=escape.gameObject.AddComponent<AudioSource>();
+                track.clip=Resources.Load<AudioClip>("D9/"+name);
+                track.loop=true;
+                track.playOnAwake=false;
+                track.spatialBlend=0;
+                track.volume=0;
+                return track;
+            }
+            score=Track("DuctPulse");
+            surge=Track("DuctSurge");
+        }
+        void MixVentMusic()
+        {
+            if(!score || !surge)return;
+            if(hud.Paused){score.Pause();surge.Pause();return;}
+            score.UnPause();surge.UnPause();
+            bool running=Rules.stage==Stage.Vent && !Busy;
+            float duck=1;
+            foreach(var alarm in bendAlarms)
+                if(alarm.lamp.enabled)duck=Mathf.Min(duck,1-.68f*alarm.horn.volume);
+            score.volume=Mathf.MoveTowards(score.volume,running&&!sprinting?.27f*duck:0,Time.deltaTime*(sprinting?2.2f:.85f));
+            surge.volume=Mathf.MoveTowards(surge.volume,running&&sprinting?.39f*duck:0,Time.deltaTime*(running?4f:1.3f));
+            if(!running && score.volume==0 && surge.volume==0){
+                if(score.isPlaying)score.Stop();
+                if(surge.isPlaying)surge.Stop();
+            }
+        }
+
         void InstallBendAlarms()
         {
             warningOn=Finish(new Color(1,.045f,.01f));
@@ -162,8 +195,8 @@ namespace HollowCreek
                 Chevron(40,-36,90,Signal,-4);Chevron(54,-36,180,Signal,-4);
                 Chevron(54,-49.6f,90,Signal,-4);
                 InstallBendAlarms();
-                firstTrip=BuildTrip(new Vector3(25.9f,.84f,.88f),180);
-                lastTrip=BuildTrip(new Vector3(54,.84f-4,-35.12f),180);
+                exitTrip=BuildTrip(new Vector3(58.31f,-3.17f,-50),-90);
+                InitVentMusic();
                 for(int i=0;i<2;i++){
                     float x=i==0?26:54,y=i==0?0:-4,z=i==0?0:-36;
                     Beacon(new Vector3(x+.7f,y+1.25f,z+.5f),Alarm,3.8f);
@@ -175,7 +208,8 @@ namespace HollowCreek
                 }
                 doorA=Equipment("BlastShutter",new Vector3(27.34f,2.5f,0),new Vector3(.21f,1.65f,2),90);
                 doorB=Equipment("BlastShutter",new Vector3(55.34f,-1.5f,-36),new Vector3(.21f,1.65f,2),90);
-                Target(new Vector3(58.6f,-3.15f,-50),Interaction.Exit,"출구 덮개 밀기");
+                Box("Exit bulkhead",new Vector3(58.6f,-3.15f,-50),new Vector3(.23f,1.67f,2),new Color(.13f,.18f,.2f));
+                Beacon(new Vector3(57.7f,-2.68f,-50),Signal,2.5f);
                 foreach(var p in new[]{new Vector3(26,1.3f,0),new Vector3(26,1.3f,-12),new Vector3(40,1.3f,-20),new Vector3(10,-2.7f,-12),new Vector3(10,-2.7f,-36),new Vector3(40,-2.7f,-36),new Vector3(54,-2.7f,-36),new Vector3(54,-2.7f,-48)})Beacon(p,Signal,5);
             }else{
                 Equipment("LabCabinet",new Vector3(12,1.72f,.88f),new Vector3(2.1f,3.44f,2.19f),-90);
@@ -263,7 +297,7 @@ namespace HollowCreek
             CoolingPhase.Hide => "보관실 · 초록 선반을 돌아 안쪽에 숨기",
             CoolingPhase.Search => "수색 중 · 녹색등이 켜질 때까지 몸을 숨기세요",
             CoolingPhase.Quiet => "비상 전원실 · 주황색 차단기 작동 [E]",
-            CoolingPhase.Alarm => crossed ? "격리문 안쪽 레버를 당기세요 [E]" : "경보 발생 · 녹색 화살표를 따라 냉각실 탈출",
+            CoolingPhase.Alarm => crossed ? "격리문 안쪽까지 달리세요!" : "경보 발생 · 녹색 화살표를 따라 냉각실 탈출",
             _ => "오른쪽으로 꺾어 보관실까지 달리세요"
         };
         void BuildStorageDust()
@@ -589,8 +623,7 @@ namespace HollowCreek
             DressStorage();
             BuildStorageDust();
             BuildColdAisle();
-            sealTrip=BuildTrip(new Vector3(51.1f,1.34f,-120),90);
-            Box("Switch stand",new Vector3(50.96f,.86f,-120),new Vector3(.18f,1.72f,.46f),Color.gray);
+            sealTime=0;
             isolation=Equipment("BlastShutter",new Vector3(55,6.2f,-120),new Vector3(.2f,4,4),90);
             Target(new Vector3(53.6f,.85f,-124),Interaction.Vent,"환풍구 진입");
         }
@@ -824,8 +857,12 @@ namespace HollowCreek
             slideUntil=0;
             if(vent){
                 ambushMask=0;shutterTime=secondTime=0;
-                firstTrip.elapsed=lastTrip.elapsed=0;
-                foreach(var trip in new[]{firstTrip,lastTrip})trip.pivot.localRotation=Quaternion.Euler(-57,0,0);
+                exitTrip.elapsed=0;
+                exitTrip.pivot.localRotation=Quaternion.Euler(-57,0,0);
+                sprinting=false;
+                score.volume=surge.volume=0;
+                surge.Stop();
+                score.Play();
                 doorA.transform.localPosition=new Vector3(27.34f,2.5f,0);
                 doorB.transform.localPosition=new Vector3(55.34f,-1.5f,-36);
                 RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
@@ -848,7 +885,7 @@ namespace HollowCreek
             var visual=monster.GetComponentInChildren<MarrowVisual>();
             if(visual)visual.pursuit=this;
             Busy=false;player.InputBlocked=false;hud.Capture(true);
-            Say(vent?"갈림길 레버 [E]로 셔터를 닫으세요. 초록 불빛이 출구입니다.":"달리세요! 무너진 통로 앞에서 Ctrl 또는 C로 슬라이딩",4);
+            Say(vent?"셔터가 닫히면 옆길로! 끝에서 철창 레버를 당기세요.":"달리세요! 무너진 통로 앞에서 Ctrl 또는 C로 슬라이딩",4);
         }
         sealed class TripSwitch
         {
@@ -856,12 +893,13 @@ namespace HollowCreek
             public float elapsed;
             public Vector3 point;
         }
-        TripSwitch firstTrip, lastTrip, sealTrip;
+        TripSwitch exitTrip;
+        float sealTime;
         GameObject isolation;
         TripSwitch BuildTrip(Vector3 point,float yaw)
         {
             var rot=Quaternion.Euler(0,yaw,0);
-            var root=new GameObject("Emergency shutter lever").transform;
+            var root=new GameObject("Emergency grille lever").transform;
             root.SetParent(escape,false);root.localPosition=point;root.localRotation=rot;
             var iron=new Color(.19f,.17f,.14f);
             Transform Part(Transform parent,string name,Vector3 pos,Vector3 size,Color finish){
@@ -892,25 +930,16 @@ namespace HollowCreek
             return new TripSwitch{pivot=hinge,point=point};
         }
         TripSwitch NearbyTrip(){
-            var p=player.transform.position-Origin;
-            TripSwitch s=duct?(p.y > -2?firstTrip:lastTrip):sealTrip;
-            if(s==null || s.elapsed>0 || (!duct && (!crossed || p.x>54)))return null;
-            return Vector3.Distance(player.viewCamera.transform.position,Origin+s.point)<2.25f?s:null;
+            if(!duct || Rules.stage!=Stage.Vent || exitTrip==null || exitTrip.elapsed>0)return null;
+            return Vector3.Distance(player.viewCamera.transform.position,Origin+exitTrip.point)<2.24f?exitTrip:null;
         }
         void PullTrip(TripSwitch trip){
-            if(trip==null || trip.elapsed>0)return;
-            trip.elapsed=.001f;Impact(.28f);
-            Say("셔터 작동!",1);
+            if(trip==null || trip!=NearbyTrip() || !Rules.Escape())return;
+            trip.elapsed=.001f;
+            Impact(.28f);
+            StartCoroutine(Ending());
         }
-        void TickTrip(TripSwitch trip,float dt){
-            if(trip==null || trip.elapsed<=0 || trip.elapsed>=.75f)return;
-            trip.elapsed+=dt;
-            trip.pivot.localRotation=Quaternion.Euler(Mathf.SmoothStep(-57,59,trip.elapsed/.29f),0,0);
-            if(trip==sealTrip){
-                float drop=Mathf.Clamp01((trip.elapsed-.18f)/.52f);
-                isolation.transform.localPosition=new Vector3(55,6.2f-4.2f*drop*drop,-120);
-            }
-        }
+
         void Shutter(GameObject panel,ref float time,bool trigger,float floor)
         {
             if(!trigger&&time==0)return;
@@ -933,14 +962,13 @@ namespace HollowCreek
             var p=player.transform.position-Origin;
             float dt=Time.deltaTime;
             if(duct){
-                TickTrip(firstTrip,dt);TickTrip(lastTrip,dt);
                 if((ambushMask&8)==0 && p.x>21 && Mathf.Abs(p.z)<1){
                     Surprise(8,true,new Vector3(31.6f,0,0));
                     FaceTravel(Vector3.left);
-                    Say("정면이다! 레버를 당기거나 오른쪽으로 꺾어!",2);
+                    Say("정면이다! 오른쪽으로 꺾어!",2);
                 }
-                Shutter(doorA,ref shutterTime,firstTrip.elapsed>.15f,0);
-                Shutter(doorB,ref secondTime,lastTrip.elapsed>.15f,-4);
+                Shutter(doorA,ref shutterTime,p.x>24.45f && Mathf.Abs(p.z)<1,0);
+                Shutter(doorB,ref secondTime,p.x>51.85f && Mathf.Abs(p.z+36)<1,-4);
                 Surprise(1,p.x>34&&Mathf.Abs(p.z+20)<1.2f,new Vector3(46,0,-20));
                 Surprise(2,p.x<15&&Mathf.Abs(p.z+12)<1.2f,new Vector3(10,-4,-8));
                 Surprise(4,p.x<16&&Mathf.Abs(p.z+36)<1.2f,new Vector3(6,-4,-36));
@@ -964,8 +992,12 @@ namespace HollowCreek
                 if(slidingUnder && (p.z<-24||p.z>-20) && Time.time>slideUntil){player.SetCrawling(false);slidingUnder=false;}
                 if(p.z< -60 || gateClock>0)PumpTick(p,dt);
                 if(finalRun && CoolingTick(p,dt))return;
-                TickTrip(sealTrip,dt);
-                if(sealTrip!=null && sealTrip.elapsed>=.70f){
+                if((crossed && p.x<53.6f && Mathf.Abs(p.z+120)<2.1f) || sealTime>0){
+                    sealTime+=dt;
+                    float drop=Mathf.Clamp01(sealTime/.48f);
+                    isolation.transform.localPosition=new Vector3(55,6.2f-4.2f*drop*drop,-120);
+                }
+                if(sealTime>=.48f){
                     Rules.Seal();ventReady=true;remaining=15;Impact();
                     FestivalView.EmergencyReserve();
                     foreach(var l in practicals)l.enabled=false;
@@ -1002,11 +1034,15 @@ namespace HollowCreek
             if(duct && p.y < -2 && p.x>25 && p.z<=-34){
                 float lead=Vector3.Distance(foot,monster.position);
                 speed=Mathf.Clamp(4.65f+(lead-2.25f)*1.25f,3.35f,8.2f);
+                if(!sprinting && speed>5.1f){
+                    sprinting=true;
+                    surge.Play();
+                }
             }
             if(duct && (ambushMask&8)!=0 && (ambushMask&19)==0 && monster.position.x>Origin.x+26){
                 trail.Clear();lastTrail=foot;trail.Enqueue(foot);
                 // Leave room for the forward reach of the skull and wrists at the grille.
-                bool shielded=firstTrip.elapsed>0;
+                bool shielded=shutterTime>0;
                 float stop=shielded?29.12f:27.98f;
                 var before=monster.position;
                 monster.position=Vector3.MoveTowards(before,Origin+new Vector3(stop,0,0),dt*2.48f);

@@ -287,7 +287,7 @@ namespace HollowCreek
             if (Input.GetKeyDown(KeyCode.Escape) && !Busy && Rules.stage != Stage.Ending && Rules.stage != Stage.Dead) hud.Pause();
             if (Input.GetKeyDown(KeyCode.J) && !hud.IsOpen && !Busy && !InPursuit && Rules.stage!=Stage.Sealed && Rules.stage!=Stage.Dead && Rules.stage!=Stage.Ending) hud.Journal(Rules);
             player.InputBlocked = Busy || hud.IsOpen || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending || Rules.stage == Stage.Rescue;
-            if(duct && escape)UpdateBendAlarms();
+            if(duct && escape){ UpdateBendAlarms(); MixVentMusic(); }
             if (hud.Paused) return;
             trauma = Mathf.MoveTowards(trauma, 0, Time.deltaTime * .65f); hud.Flash(trauma);
             if (Time.time > subtitleUntil) hud.Subtitle("");
@@ -312,7 +312,7 @@ namespace HollowCreek
             if (Busy || hud.IsOpen || Rules.stage == Stage.Rescue || Rules.stage == Stage.Dead || Rules.stage == Stage.Ending) return;
             var cam = player.viewCamera;
             if(escape && InPursuit && NearbyTrip() is TripSwitch trip){
-                hud.SetPrompt("E  셔터 레버 내리기");
+                hud.SetPrompt("E  비상 철창 내리기");
                 if(Input.GetKeyDown(KeyCode.E))PullTrip(trip);
                 return;
             }
@@ -384,7 +384,7 @@ namespace HollowCreek
                 case Interaction.Radio: return Rules.stage == Stage.Search || Rules.stage == Stage.Radio;
                 case Interaction.SealDoor: return Rules.stage == Stage.Chase;
                 case Interaction.Vent: return Rules.stage == Stage.Sealed && ventReady;
-                case Interaction.Exit: return Rules.stage == Stage.Vent;
+                case Interaction.Exit: return !duct && Rules.stage == Stage.Vent;
                 case Interaction.Cabinet: return sceneNumber == 3 && !Rules.cabinetOpened;
                 default: return sceneNumber == 3 || target.interaction == Interaction.Guide;
             }
@@ -430,7 +430,7 @@ namespace HollowCreek
                 case Interaction.Vent:
                     if(escape && Rules.EnterVent()){RestoreLighting();Load(4);break;}
                     if (Rules.EnterVent()) { player.Teleport(ventSpawn.position, ventSpawn.rotation); player.SetCrawling(true); BeginPursuit(true); Say("환풍구 안에서는 자동으로 몸을 낮춥니다. 빛이 보이는 출구로 이동하세요.", 7); } break;
-                case Interaction.Exit: if (Rules.Escape()) StartCoroutine(Ending()); break;
+                case Interaction.Exit: if (!duct && Rules.Escape()) StartCoroutine(Ending()); break;
                 case Interaction.Guide: Say(Rules.route == Route.Upper ? "리드: 문서부터 읽어. 숫자의 값이 아니라 표시기에 켜진 막대를 세는 거야." : "밀러: 통신 규정은 벽에 붙은 서약서에 있을 거야."); break;
                 default:
                     int index = (int)target.interaction - (int)Interaction.Note1;
@@ -633,7 +633,7 @@ namespace HollowCreek
             const int Segments=32, Sides=8;
             readonly Mesh mesh;
             readonly Vector3[] vertices=new Vector3[7*(Segments+1)*Sides];
-            readonly float[] spread={-.045f,-.19f,-.38f,.53f,.37f,.19f,.05f};
+            readonly float[] spread={0,.025f,.66f,.54f,.39f,.235f,.078f};
             readonly float[] gripHeight={0,.07f,.16f,.14f,.09f,.04f,0};
             readonly Vector2[] profile={
                 new Vector2(.042f,-.019f),new Vector2(.042f,.019f),
@@ -759,7 +759,6 @@ namespace HollowCreek
             slab.GetComponent<BoxCollider>().enabled=false;
             Beacon(new Vector3(55.64f,-2.75f,-49.6f),new Color(1,.47f,.24f),3.2f);
             var lamp=practicals[practicals.Count-1];
-            var driver=monster.GetComponentInChildren<ProjectNullAnimationDriver>();
             var strike=Origin+new Vector3(54.8f,-3.98f,-50);
             var steel=grate.gameObject.AddComponent<AudioSource>();
             steel.playOnAwake=false;
@@ -777,13 +776,15 @@ namespace HollowCreek
             int blows=0;
             Impact(.45f);
             for(float t=0;t<7.08f;t+=Time.deltaTime){
-                var turn=Mathf.SmoothStep(0,1,t/.63f);
+                exitTrip.elapsed=t+.001f;
+                exitTrip.pivot.localRotation=Quaternion.Euler(Mathf.SmoothStep(-57,59,t/.29f),0,0);
+                var turn=Mathf.SmoothStep(0,1,(t-.24f)/.58f);
                 if(t<.75f)player.transform.position=Vector3.Lerp(from,safe,turn);
                 var focus=Origin+end+Vector3.left*.7f;
                 cam.rotation=Quaternion.Slerp(look,Quaternion.LookRotation(focus-cam.position),turn);
-                float dropGate=Mathf.Clamp01(t/.58f);
+                float dropGate=Mathf.Clamp01((t-.24f)/.52f);
                 grate.localPosition=end+Vector3.up*(1-dropGate*dropGate)*1.7f;
-                if(t>=.58f&&!slammed){slammed=true;Impact(.65f);}
+                if(t>=.76f&&!slammed){slammed=true;Impact(.65f);}
                 if(t<1.1f){
                     var goal=monster.position.z>Origin.z-49.85f?Origin+new Vector3(54,-3.98f,-50):strike;
                     monster.position=Vector3.MoveTowards(monster.position,goal,7*Time.deltaTime);
@@ -794,7 +795,7 @@ namespace HollowCreek
                     if(blows<3 && cycle>=blows*.9f){
                         steel.pitch=blows==0?.91f:blows==1?1.09f:1;
                         steel.PlayOneShot(blows==2?rip:strain,.76f);
-                        if(driver)driver.PlayAttack();
+                        // The dedicated vent rig drives the working hand.
                         Impact(.7f+blows*.1f);blows++;
                     }
                     if(t>=3.84f&&!lunging){lunging=true;steel.PlayOneShot(rush,.86f);}
@@ -804,16 +805,18 @@ namespace HollowCreek
                     bars.Bend(cycle,heave);
                     grate.localRotation=Quaternion.Euler(0,heave*1.6f,0);
                     GrateGrip=Mathf.SmoothStep(0,1,cycle/.23f);
-                    var hand=grate.TransformPoint(bars.Centre(3,.14f));
-                    var opening=grate.TransformPoint(new Vector3(.06f,.02f,.08f));
-                    var grab=cam.position+cam.forward*.46f+cam.right*.08f-Vector3.up*.07f;
-                    ClawGrip=Vector3.Lerp(Vector3.Lerp(hand,opening,Mathf.Clamp01(ExitReach*2.8f)),
-                        grab,Mathf.InverseLerp(.32f,1,ExitReach));
-                    FlowerGrip=grate.TransformPoint(bars.Centre(2,.16f));
+                    // Brace with the bare claw on the positive-Z side. The flower
+                    // stays folded behind the bars until the last pull has settled.
+                    ClawGrip=grate.TransformPoint(bars.Centre(3,.14f));
+                    var folded=strike+new Vector3(-.46f,.46f,-.61f);
+                    var opening=grate.TransformPoint(new Vector3(-.17f,-.04f,-.135f));
+                    var grab=cam.position+cam.forward*1.03f-cam.right*.23f-Vector3.up*.12f;
+                    FlowerGrip=Vector3.Lerp(Vector3.Lerp(folded,opening,Mathf.SmoothStep(0,1,ExitReach*2.5f)),
+                        grab,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.4f,1,ExitReach)));
                     lamp.intensity=1.7f+heave+ExitReach*.6f;
                 }
                 PursuerDistance=Vector3.Distance(monster.position,player.transform.position);
-                // The leading edge contacts the shoulders just as the claw reaches the camera.
+                // The leading edge contacts the shoulders just as the flower reaches the camera.
                 float hit=t-4.41f;
                 float fall=Mathf.Clamp01((hit+.34f)/.55f);
                 float settle=Mathf.Max(0,hit-.21f);
@@ -1020,7 +1023,7 @@ namespace HollowCreek
                             gateClock<3.55f ? $"셔터 폐쇄 {3.55f-gateClock:0.0}초 · 오른쪽 우회 가능" : "오른쪽 정비 통로로 우회") :
                         "SHIFT 달리기 · CTRL / C 슬라이딩"; break;
                 case Stage.Sealed: text = $"정전 · 환풍구 진입 [E]   {Mathf.CeilToInt(remaining)}초"; break;
-                case Stage.Vent: text = "환풍구 탈출 · 출구의 빛을 따라 이동"; break;
+                case Stage.Vent: text = "환풍구 탈출 · 끝에서 비상 철창 레버 내리기 [E]"; break;
                 case Stage.Ending: text = "SIGNAL : ZERO · 지반 붕괴"; break;
                 default: text = "수색 신호 소실"; break;
             }

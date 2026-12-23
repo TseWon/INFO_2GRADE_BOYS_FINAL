@@ -1,0 +1,235 @@
+0.00 start Vent (0.00, 0.07, 0.00)
+0.04 score 0.03541667 surge 0
+0.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+0.04 frame 0 9.048819 grip=0 reach=0 pinned=0
+0.04 record True 48000 Stereo
+0.54 score 0.27 surge 0
+0.54 Claw contact 0 0.00 Claw contact 1 0.14 Foot contact 2 0.00 Foot contact 3 0.00 
+0.54 frame 12 9.633802 grip=0 reach=0 pinned=0
+1.04 score 0.27 surge 0
+1.04 Claw contact 0 0.18 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.04 
+1.04 frame 24 10.21874 grip=0 reach=0 pinned=0
+1.54 score 0.27 surge 0
+1.54 Claw contact 0 0.00 Claw contact 1 0.31 Foot contact 2 0.12 Foot contact 3 0.00 
+1.54 frame 36 10.80368 grip=0 reach=0 pinned=0
+2.04 score 0.27 surge 0
+2.04 Claw contact 0 0.28 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.23 
+2.04 frame 48 11.38862 grip=0 reach=0 pinned=0
+2.54 score 0.27 surge 0
+2.54 Claw contact 0 0.00 Claw contact 1 0.43 Foot contact 2 0.25 Foot contact 3 0.00 
+2.54 frame 60 11.97358 grip=0 reach=0 pinned=0
+3.04 score 0.27 surge 0
+3.04 Claw contact 0 0.45 Claw contact 1 0.09 Foot contact 2 0.00 Foot contact 3 0.34 
+3.04 frame 72 12.56023 grip=0 reach=0 pinned=0
+3.54 score 0.2684886 surge 0
+3.54 Claw contact 0 0.16 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+3.54 frame 84 13.14517 grip=0 reach=0 pinned=0
+4.04 score 0.2341186 surge 0
+4.04 Claw contact 0 0.00 Claw contact 1 0.22 Foot contact 2 0.07 Foot contact 3 0.00 
+4.04 frame 96 13.73013 grip=0 reach=0 pinned=0
+4.29 0 (19.96, 0.02, 0.00) gap 14.0 Vent
+4.54 score 0.1954309 surge 0
+4.54 Claw contact 0 0.25 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.15 
+4.54 frame 108 10.37794 grip=0 reach=0 pinned=0
+5.04 score 0.191052 surge 0
+5.04 Claw contact 0 0.00 Claw contact 1 0.31 Foot contact 2 0.08 Foot contact 3 0.00 
+5.04 frame 120 6.812965 grip=0 reach=0 pinned=0
+5.54 score 0.191052 surge 0
+5.54 Claw contact 0 0.17 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+5.54 frame 132 3.351343 grip=0 reach=0 pinned=0
+5.58 1 (25.96, 0.02, 0.00) gap 3.2 Vent
+6.04 score 0.191052 surge 0
+6.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+6.04 frame 144 3.804025 grip=0 reach=0 pinned=0
+6.54 score 0.1925039 surge 0
+6.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+6.54 frame 156 5.453503 grip=0 reach=0 pinned=0
+7.04 score 0.1992019 surge 0
+7.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+7.04 frame 168 7.471411 grip=0 reach=0 pinned=0
+7.54 score 0.191052 surge 0
+7.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+7.54 frame 180 9.628834 grip=0 reach=0 pinned=0
+8.04 score 0.191052 surge 0
+8.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+8.04 frame 192 11.84983 grip=0 reach=0 pinned=0
+8.12 2 (26.00, 0.02, -11.82) gap 12.2 Vent
+8.54 score 0.191052 surge 0
+8.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+8.54 frame 204 12.87573 grip=0 reach=0 pinned=0
+9.04 score 0.1926188 surge 0
+9.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+9.04 frame 216 14.02936 grip=0 reach=0 pinned=0
+9.54 score 0.2425847 surge 0
+9.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+9.54 frame 228 15.77771 grip=0 reach=0 pinned=0
+10.04 score 0.2317886 surge 0
+10.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+10.04 frame 240 17.39713 grip=0 reach=0 pinned=0
+10.54 score 0.194354 surge 0
+10.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+10.54 frame 252 5.895089 grip=0 reach=0 pinned=0
+11.04 score 0.191052 surge 0
+11.04 Claw contact 0 0.00 Claw contact 1 0.23 Foot contact 2 0.07 Foot contact 3 0.00 
+11.04 frame 264 2.838467 grip=0 reach=0 pinned=0
+11.54 score 0.191052 surge 0
+11.54 Claw contact 0 0.27 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.13 
+11.54 frame 276 3.282698 grip=0 reach=0 pinned=0
+11.54 3 (10.11, -3.98, -12.00) gap 3.3 Vent
+12.04 score 0.191052 surge 0
+12.04 Claw contact 0 0.00 Claw contact 1 0.38 Foot contact 2 0.20 Foot contact 3 0.00 
+12.04 frame 288 5.107806 grip=0 reach=0 pinned=0
+12.54 score 0.1938333 surge 0
+12.54 Claw contact 0 0.39 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.30 
+12.54 frame 300 6.134751 grip=0 reach=0 pinned=0
+13.04 score 0.2305285 surge 0
+13.04 Claw contact 0 0.08 Claw contact 1 0.54 Foot contact 2 0.31 Foot contact 3 0.00 
+13.04 frame 312 7.343457 grip=0 reach=0 pinned=0
+13.54 score 0.2672245 surge 0
+13.54 Claw contact 0 0.00 Claw contact 1 0.16 Foot contact 2 0.00 Foot contact 3 0.00 
+13.54 frame 324 9.317947 grip=0 reach=0 pinned=0
+14.04 score 0.27 surge 0
+14.04 Claw contact 0 0.19 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.09 
+14.04 frame 336 10.17333 grip=0 reach=0 pinned=0
+14.54 score 0.27 surge 0
+14.54 Claw contact 0 0.00 Claw contact 1 0.28 Foot contact 2 0.12 Foot contact 3 0.00 
+14.54 frame 348 10.75827 grip=0 reach=0 pinned=0
+15.04 score 0.2441375 surge 0
+15.04 Claw contact 0 0.34 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.23 
+15.04 frame 360 11.34319 grip=0 reach=0 pinned=0
+15.54 score 0.2016303 surge 0
+15.54 Claw contact 0 0.04 Claw contact 1 0.46 Foot contact 2 0.28 Foot contact 3 0.00 
+15.54 frame 372 11.92813 grip=0 reach=0 pinned=0
+16.04 score 0.191052 surge 0
+16.04 Claw contact 0 0.52 Claw contact 1 0.09 Foot contact 2 0.00 Foot contact 3 0.00 
+16.04 frame 384 12.51305 grip=0 reach=0 pinned=0
+16.54 score 0.191052 surge 0
+16.54 Claw contact 0 0.16 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+16.54 frame 396 3.640588 grip=0 reach=0 pinned=0
+16.67 4 (10.00, -3.98, -35.83) gap 3.2 Vent
+17.04 score 0.191052 surge 0
+17.04 Claw contact 0 0.00 Claw contact 1 0.19 Foot contact 2 0.04 Foot contact 3 0.00 
+17.04 frame 408 3.677955 grip=0 reach=0 pinned=0
+17.54 score 0.191116 surge 0
+17.54 Claw contact 0 0.26 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.14 
+17.54 frame 420 4.400411 grip=0 reach=0 pinned=0
+18.04 score 0.2192643 surge 0
+18.04 Claw contact 0 0.00 Claw contact 1 0.34 Foot contact 2 0.20 Foot contact 3 0.00 
+18.04 frame 432 5.644543 grip=0 reach=0 pinned=0
+18.54 score 0.2611009 surge 0
+18.54 Claw contact 0 0.41 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.26 
+18.54 frame 444 6.229516 grip=0 reach=0 pinned=0
+19.04 score 0.27 surge 0
+19.04 Claw contact 0 0.08 Claw contact 1 0.53 Foot contact 2 0.28 Foot contact 3 0.00 
+19.04 frame 456 6.814542 grip=0 reach=0 pinned=0
+19.54 score 0.27 surge 0
+19.54 Claw contact 0 0.00 Claw contact 1 0.18 Foot contact 2 0.00 Foot contact 3 0.00 
+19.54 frame 468 7.399569 grip=0 reach=0 pinned=0
+20.04 score 0 surge 0.39
+20.04 Claw contact 0 0.19 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.09 
+20.04 frame 480 7.197907 grip=0 reach=0 pinned=0
+20.54 score 0 surge 0.39
+20.54 Claw contact 0 0.25 Claw contact 1 0.11 Foot contact 2 0.04 Foot contact 3 0.25 
+20.54 frame 492 5.422869 grip=0 reach=0 pinned=0
+21.04 score 0 surge 0.39
+21.04 Claw contact 0 0.07 Claw contact 1 0.27 Foot contact 2 0.20 Foot contact 3 0.00 
+21.04 frame 504 3.865149 grip=0 reach=0 pinned=0
+21.54 score 0 surge 0.39
+21.54 Claw contact 0 0.12 Claw contact 1 0.39 Foot contact 2 0.25 Foot contact 3 0.05 
+21.54 frame 516 3.008293 grip=0 reach=0 pinned=0
+22.04 score 0 surge 0.39
+22.04 Claw contact 0 0.12 Claw contact 1 0.38 Foot contact 2 0.27 Foot contact 3 0.04 
+22.04 frame 528 2.557316 grip=0 reach=0 pinned=0
+22.54 score 0 surge 0.39
+22.54 Claw contact 0 0.04 Claw contact 1 0.35 Foot contact 2 0.24 Foot contact 3 0.00 
+22.54 frame 540 2.319956 grip=0 reach=0 pinned=0
+23.04 score 0 surge 0.39
+23.04 Claw contact 0 0.51 Claw contact 1 0.25 Foot contact 2 0.16 Foot contact 3 0.00 
+23.04 frame 552 2.195039 grip=0 reach=0 pinned=0
+23.54 score 0 surge 0.39
+23.54 Claw contact 0 0.40 Claw contact 1 0.18 Foot contact 2 0.04 Foot contact 3 0.35 
+23.54 frame 564 2.129304 grip=0 reach=0 pinned=0
+24.04 score 0 surge 0.3890702
+24.04 Claw contact 0 0.33 Claw contact 1 0.04 Foot contact 2 0.00 Foot contact 3 0.22 
+24.04 frame 576 2.094689 grip=0 reach=0 pinned=0
+24.54 score 0 surge 0.3431047
+24.54 Claw contact 0 0.19 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.09 
+24.54 frame 588 2.076477 grip=0 reach=0 pinned=0
+25.04 score 0 surge 0.2849278
+25.04 Claw contact 0 0.08 Claw contact 1 0.40 Foot contact 2 0.26 Foot contact 3 0.00 
+25.04 frame 600 2.066895 grip=0 reach=0 pinned=0
+25.54 score 0 surge 0.275964
+25.54 Claw contact 0 0.53 Claw contact 1 0.26 Foot contact 2 0.15 Foot contact 3 0.00 
+25.54 frame 612 2.061844 grip=0 reach=0 pinned=0
+26.04 score 0 surge 0.275964
+26.04 Claw contact 0 0.43 Claw contact 1 0.14 Foot contact 2 0.00 Foot contact 3 0.32 
+26.04 frame 624 2.059197 grip=0 reach=0 pinned=0
+26.12 5 (53.98, -3.98, -36.00) gap 2.1 Vent
+26.54 score 0 surge 0.275964
+26.54 Claw contact 0 0.32 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.18 
+26.54 frame 636 1.969498 grip=0 reach=0 pinned=0
+27.04 score 0 surge 0.2767328
+27.04 Claw contact 0 0.12 Claw contact 1 0.47 Foot contact 2 0.30 Foot contact 3 0.05 
+27.04 frame 648 2.18825 grip=0 reach=0 pinned=0
+27.54 score 0 surge 0.3220244
+27.54 Claw contact 0 0.04 Claw contact 1 0.34 Foot contact 2 0.20 Foot contact 3 0.00 
+27.54 frame 660 2.125734 grip=0 reach=0 pinned=0
+28.04 score 0 surge 0.2854505
+28.04 Claw contact 0 0.49 Claw contact 1 0.23 Foot contact 2 0.07 Foot contact 3 0.00 
+28.04 frame 672 2.092821 grip=0 reach=0 pinned=0
+28.54 score 0 surge 0.275964
+28.54 Claw contact 0 0.39 Claw contact 1 0.07 Foot contact 2 0.00 Foot contact 3 0.28 
+28.54 frame 684 2.075502 grip=0 reach=0 pinned=0
+29.04 score 0 surge 0.275964
+29.04 Claw contact 0 0.24 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.19 
+29.04 frame 696 2.066377 grip=0 reach=0 pinned=0
+29.12 6 (54.00, -3.98, -49.95) gap 2.1 Vent
+29.54 score 0 surge 0.275964
+29.54 Claw contact 0 0.11 Claw contact 1 0.45 Foot contact 2 0.31 Foot contact 3 0.00 
+29.54 frame 708 1.97439 grip=0 reach=0 pinned=0
+29.71 7 (56.71, -3.98, -50.00) gap 2.3 Vent
+29.71 end lever True
+30.04 score 0 surge 0
+30.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+30.04 frame 720 1.912841 grip=0 reach=0 pinned=0
+30.54 score 0 surge 0
+30.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+30.54 frame 732 1.946318 grip=0 reach=0 pinned=0
+31.04 score 0 surge 0
+31.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+31.04 frame 744 2.295553 grip=0.9259253 reach=0 pinned=0
+31.54 score 0 surge 0
+31.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+31.54 frame 756 2.302686 grip=1 reach=0 pinned=0
+32.04 score 0 surge 0
+32.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+32.04 frame 768 2.332494 grip=1 reach=0 pinned=0
+32.54 score 0 surge 0
+32.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+32.54 frame 780 2.255392 grip=1 reach=0 pinned=0
+33.04 score 0 surge 0
+33.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+33.04 frame 792 2.35301 grip=1 reach=0 pinned=0
+33.54 score 0 surge 0
+33.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+33.54 frame 804 2.200972 grip=1 reach=0 pinned=0
+34.04 score 0 surge 0
+34.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+34.04 frame 816 1.772666 grip=1 reach=0.9209874 pinned=0
+34.54 score 0 surge 0
+34.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+34.54 frame 828 2.076315 grip=1 reach=1 pinned=1
+35.04 score 0 surge 0
+35.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+35.04 frame 840 2.076315 grip=1 reach=1 pinned=1
+35.54 score 0 surge 0
+35.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+35.54 frame 852 2.076315 grip=1 reach=1 pinned=1
+36.04 score 0 surge 0
+36.04 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+36.04 frame 864 2.076315 grip=1 reach=1 pinned=1
+36.54 score 0 surge 0
+36.54 Claw contact 0 0.00 Claw contact 1 0.00 Foot contact 2 0.00 Foot contact 3 0.00 
+36.54 frame 876 2.076315 grip=1 reach=1 pinned=1
+36.83 finished Ending
+36.83 end 884

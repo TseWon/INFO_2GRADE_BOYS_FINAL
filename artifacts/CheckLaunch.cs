@@ -1,0 +1,1 @@
+using UnityEditor;using UnityEngine;using UnityEditor.SceneManagement;public class CheckLaunch{public static string Main(){var scene=EditorSceneManager.playModeStartScene;return "override="+AssetDatabase.GetAssetPath(scene)+" active="+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name+" playing="+Application.isPlaying;}}

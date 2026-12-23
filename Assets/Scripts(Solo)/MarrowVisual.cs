@@ -327,7 +327,7 @@ namespace HollowCreek
             VentEyes(body,headBind);
             if(flower){
                 if(flowerSize==Vector3.zero)flowerSize=flower.localScale;
-                flower.localScale=flowerSize*Mathf.Lerp(.62f,1,Mathf.Max(pursuit.GrateGrip,pinned));
+                flower.localScale=flowerSize*Mathf.Lerp(.62f,.54f,pursuit.GrateGrip);
             }
             추격전_따라오기(legA,1,.32f,false);
             추격전_따라오기(legB,-1,.82f,false);

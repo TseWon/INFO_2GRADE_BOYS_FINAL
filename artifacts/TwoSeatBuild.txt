@@ -1,0 +1,1 @@
+Succeeded errors=2 Assets/Scene/MultiScene1.unity,Assets/Scene/Menu.unity,Assets/Scene/SoloScene1.unity,Assets/Scene/SoloScene2.unity,Assets/Scene/SoloScene3.unity,Assets/Scene/SoloScene4.unity,Assets/Scene/SoloScene5.unity
