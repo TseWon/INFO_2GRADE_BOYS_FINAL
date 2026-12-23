@@ -31,6 +31,15 @@ namespace HollowCreek
 
             var instance = Instantiate(model, parent, false);
             var skin = instance.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            // Preserve the horizontal rest pose before retargeting the ground locomotion.
+            if(gameObject.scene.name=="SoloScene3"){
+                foreach(var bone in instance.GetComponentsInChildren<Transform>(true)){
+                    if(bone.name=="Leg.Massive.Foot")roofFootA=bone;
+                    if(bone.name=="Leg.Thin.Foot")roofFootB=bone;
+                    if(bone!=instance.transform)
+                        roofPose.Add((bone,Quaternion.Inverse(instance.transform.rotation)*bone.rotation));
+                }
+            }
             foreach (var target in instance.GetComponentsInChildren<Transform>(true))
             {
                 if (!bones.TryGetValue(target.name, out var source)) continue;
@@ -59,7 +68,7 @@ namespace HollowCreek
                 return;
             }
 
-            if(gameObject.scene.name=="SoloScene5"){
+            if(gameObject.scene.name is "SoloScene4" or "SoloScene5"){
                 var split=Resources.Load<Mesh>("D9/Marrow/ArticulatedMarrow");
                 if(split)skin.sharedMesh=split;
                 var rig=skin.bones;
@@ -68,6 +77,9 @@ namespace HollowCreek
                 var meshFromModel=skin.transform.worldToLocalMatrix*instance.transform.localToWorldMatrix;
                 upperToBone=skin.sharedMesh.bindposes[hi]*meshFromModel;
                 lowerToBone=skin.sharedMesh.bindposes[ji]*meshFromModel;
+                jaw=rig[ji];
+            }
+            if(gameObject.scene.name=="SoloScene5"){
                 BindVent(instance.transform);
                 PrepareContacts();
                 clawRest=Quaternion.Inverse(instance.transform.rotation)*claw.rotation;
@@ -154,7 +166,7 @@ namespace HollowCreek
                 }
                 cavity.SetTriangles(tris,0);
                 inside.AddComponent<MeshFilter>().sharedMesh=cavity;
-                lining=new Material(pupil){color=new Color(.048f,.009f,.012f)};
+                lining=new Material(pupil ? pupil : surface){mainTexture=null,color=new Color(.048f,.009f,.012f)};
                 lining.SetFloat("_Glossiness",0);
                 inside.AddComponent<MeshRenderer>().sharedMaterial=lining;
             }
@@ -394,6 +406,33 @@ namespace HollowCreek
             if(jaw)jaw.rotation=Quaternion.AngleAxis(Mathf.Lerp(-10-6*breath-17*reach,-9,pursuit.DuctGrab),axis)*jaw.rotation;
         }
 
+        internal Transform liftCar;
+        internal Vector3 liftHead,liftHand;
+        internal float liftRelease, liftTime;
+        readonly List<(Transform bone,Quaternion bind)> roofPose=new();
+        Transform roofFootA,roofFootB;
+
+        void ClingToRoof()
+        {
+            float t=liftTime;
+            float Step(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            // Brace opposite feet in succession. Knees and elbows fold down into the cabin.
+            Vector3 Plant(float x,float z,float start){
+                float u=Step(start,start+.47f);
+                return liftCar.TransformPoint(new Vector3(x,4.82f-.22f*Mathf.Sin(u*Mathf.PI),z-.46f*u));
+            }
+            var body=GetComponentInParent<ProjectNullAnimationDriver>().transform;
+            foreach(var joint in roofPose)joint.bone.rotation=body.rotation*joint.bind;
+            float pull=Step(2.05f,2.96f)-Step(3.16f,3.43f);
+            float weight=1-liftRelease;
+            chest.rotation=Quaternion.AngleAxis(7*pull-3*Mathf.Sin(t*4),body.right)*chest.rotation;
+            head.rotation=Quaternion.AngleAxis(-18-9*pull,Vector3.right)*head.rotation;
+            targetRoot.position+=liftCar.TransformPoint(liftHead)-head.position;
+            PullBar(roofFootA,Plant(-.96f,-19.68f,.15f),weight,new Vector3(-1,-1,0));
+            PullBar(roofFootB,Plant(1.25f,-19.62f,.64f),weight,new Vector3(1,-1,0));
+            PullBar(flower,liftCar.TransformPoint(new Vector3(1.17f,4.72f,-21.22f)),weight,new Vector3(1,-1,0));
+            PullBar(claw,liftCar.TransformPoint(liftHand),weight,new Vector3(-1,-1,0));
+        }
         void LateUpdate()
         {
             if (!targetRoot) return;
@@ -401,6 +440,21 @@ namespace HollowCreek
                 sourceRoot.parent.TransformVector(sourceRoot.localPosition - restRoot));
             foreach (var joint in joints)
                 joint.target.rotation = joint.source.rotation * joint.offset;
+            if(liftCar && head){
+                ClingToRoof();
+                return;
+            }
+            if(pursuit && pursuit.shelterCaught && pursuit.DuctGrab>0 && jaw && head){
+                var body=pursuit.monster;
+                float reach=pursuit.DuctGrab;
+                chest.rotation=Quaternion.AngleAxis(-14*reach,body.forward)*chest.rotation;
+                jaw.rotation=Quaternion.AngleAxis(-30*pursuit.DuctBite,body.forward)*jaw.rotation;
+                ArticulateJaw(body.rotation,Vector3.Distance(head.position,jaw.position)/.164f);
+                var grip=pursuit.player.transform.position+Vector3.up*1.47f-body.right*.32f;
+                PullBar(claw,grip+body.forward*.43f,reach);
+                PullBar(flower,grip-body.forward*.43f,reach);
+                return;
+            }
             if(pelvis && pursuit && (pursuit.Rules.stage==Stage.Vent || pursuit.ExitStruggle || pursuit.Pinned>0 || pursuit.DuctGrab>0)){
                 CrawlInVent();
                 return;

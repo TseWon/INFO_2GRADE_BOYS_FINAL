@@ -269,7 +269,7 @@ namespace HollowCreek
         bool warned, crossed;
         float shelterSide;
         Light shelfLight;
-        public bool SearchingShelf => cooling==CoolingPhase.Search && Rules.stage==Stage.Chase;
+        public bool SearchingShelf => !shelterCaught && cooling==CoolingPhase.Search && Rules.stage==Stage.Chase;
         public float InspectionWeight => SearchingShelf ?
             Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.6f,3.65f,searchTime))*
             (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.8f,7.65f,searchTime))) : 0;
@@ -298,7 +298,7 @@ namespace HollowCreek
         const float SweepDuration=11f;
         static readonly Vector3 RelayPoint=new Vector3(99.2f,1.4f,-176);
         string CoolingObjective => cooling switch {
-            CoolingPhase.Hide => "보관실 · 초록 선반을 돌아 안쪽에 숨기",
+            CoolingPhase.Hide => "보관실 · 양쪽 선반 뒤 초록색 구역에 숨기",
             CoolingPhase.Search => "수색 중 · 녹색등이 켜질 때까지 몸을 숨기세요",
             CoolingPhase.Quiet => "비상 전원실 · 주황색 차단기 작동 [E]",
             CoolingPhase.Alarm => crossed ? "격리문 안쪽까지 달리세요!" : "경보 발생 · 녹색 화살표를 따라 냉각실 탈출",
@@ -405,7 +405,7 @@ namespace HollowCreek
                 float edge = 64 + side*1.62f;
                 Box("Traffic line",new Vector3(edge,.009f,-144.75f),new Vector3(.09f,.008f,11.5f),ochre,false);
                 Box("Exit line",new Vector3(edge,.009f,-155.38f),new Vector3(.09f,.008f,4.22f),ochre,false);
-                foreach (float depth in new[]{150.55f,153.2f})
+                foreach (float depth in new[]{153.32f})
                     Box("Loading boundary",new Vector3(64+side*4.62f,.009f,-depth),new Vector3(6,.008f,.085f),ochre,false);
                 foreach (float height in new[]{.2f,1,2.2f,3.2f})
                     Box("Load beam",new Vector3(64+side*5,height,-144.48f),new Vector3(5.7f,.13f,.09f),beam,false);
@@ -455,9 +455,16 @@ namespace HollowCreek
                     new Vector3(.5f, .07f, 1.12f), new Color(.16f,.18f,.17f), false);
                 Place("PartsBin", slot, 148.89f, 1, .2f, .44f, side * 90, 2.38f);
 
-                Place("PalletWrap", X(7.27f), 149.26f, 2.26f, 3.2f, 2.28f, side * 5);
+                // Stagger the loads along the outside and leave the turn at depth 152 clear.
+                Place(left ? "PalletWrap" : "DrumCradle", X(7.21f), 148.85f, 2.15f, left ? 2.55f : 1.68f, 2.05f, side * 4);
+                Place(left ? "WireCart" : "PalletPile", X(7.16f), 151.15f, 2.1f, left ? 2.05f : 1.26f, 2.03f, -side * 6);
+                Place("CanvasBundle", X(7.33f), 153.02f, 1.84f, .83f, 1.11f, side * 5);
+                Place("ToolChest", X(4.72f), 153.22f, 2.03f, .92f, .92f, 0);
+                Place(left ? "PartsBin" : "ArchiveStack", X(4.26f), 153.21f, .78f, .48f, .71f, side * 8, .92f);
+                Place("CanvasBundle", X(5.19f), 153.2f, .87f, .41f, .74f, -side * 4, .92f);
+                Place("ArchiveStack", X(4.74f), 147.88f, 1.86f, 1.12f, .86f, 0);
+                Place(left ? "ToolChest" : "PartsBin", X(4.93f), 147.88f, 1.36f, .52f, .72f, side * 3, 1.12f);
                 Place("SwitchRack", X(9.16f), 148, 2.6f, 3.55f, 1.12f, side * 90);
-                Place("WireCart", X(8.83f), 151.12f, 1.72f, 2.6f, 1.74f, side * 7);
                 Place("CargoRack", X(5), 154.63f, 5.4f, 3.82f, 1.82f, 180);
                 Place(left ? "PalletPile" : "TimberFreight", X(8.65f), 154.58f, 1.53f, 1.6f, 1.85f, 178);
                 Place("TimberFreight", X(5.45f), 156.79f, 2.56f, 1.65f, 1.78f, 180);
@@ -465,6 +472,49 @@ namespace HollowCreek
                 Place("SpillKit", X(3), 156.83f, 1, 1.3f, 1, side * 72);
             }
         }
+
+        // Distances from the centre aisle and from the pump wing entrance.
+        const float BayInner=2.7f, BayOuter=5.72f, BayFront=148.63f, BayBack=152.43f;
+        static bool InsideBay(Vector3 p)
+        {
+            float x=Mathf.Abs(p.x-64);
+            const float edge=.026f; // Include the painted border.
+            return x>=BayInner-edge && x<=BayOuter+edge && -p.z>=BayFront-edge && -p.z<=BayBack+edge;
+        }
+
+        internal string ShelterHint()
+        {
+            if(!escape || duct || !finalRun || Rules.stage!=Stage.Chase || Busy)return null;
+            var p=player.transform.position-Origin;
+            if(cooling==CoolingPhase.Search)
+                return $"은신 중   ·   발사 금지   {Mathf.CeilToInt(SweepDuration-searchTime)}초";
+            if(cooling==CoolingPhase.Quiet && p.z>-158)return "수색 종료   ·   열린 셔터로 이동하세요";
+            if(cooling!=CoolingPhase.Hide)return null;
+            if(InsideBay(p))return "은신 완료   ·   총소리를 내지 마세요";
+            if(p.z> -150.8f)return "중앙 통로 끝까지 달린 뒤 좌우로 꺾으세요";
+            if(p.z< -BayBack)return "뒤쪽의 초록색 바닥 구역으로 돌아가세요";
+            return "◀   양쪽 초록색 구역 중 한 곳에 숨으세요   ▶";
+        }
+
+        void MarkBay(int side)
+        {
+            float x=64+side*(BayInner+BayOuter)*.5f;
+            float z=-(BayFront+BayBack)*.5f;
+            Beacon(new Vector3(x,2.9f,z),new Color(.46f,.73f,.59f),3.8f);
+            practicals[practicals.Count-1].intensity=.64f;
+            // Faded floor paint, with a small luminous tab at the opening.
+            foreach(float depth in new[]{BayFront,BayBack})
+                Box("Shelter paint",new Vector3(x,.019f,-depth),new Vector3(BayOuter-BayInner,.008f,.05f),BayPaint,false);
+            foreach(float offset in new[]{BayInner,BayOuter})
+                Box("Shelter paint",new Vector3(64+side*offset,.019f,z),new Vector3(.05f,.008f,BayBack-BayFront),BayPaint,false);
+            foreach(float depth in new[]{BayFront,BayBack})
+                Box("Shelter tab",new Vector3(64+side*(BayInner+.18f),.026f,-depth),
+                    new Vector3(.36f,.008f,.07f),new Color(.18f,.86f,.52f),false);
+            Box("Shelf marker",new Vector3(64+side*2.1f,.85f,-150.57f),
+                new Vector3(.36f,.12f,.05f),new Color(.18f,.86f,.52f),false);
+        }
+
+        static readonly Color BayPaint=new Color(.14f,.57f,.35f);
 
         void BuildCooling()
         {
@@ -474,10 +524,8 @@ namespace HollowCreek
             var blue=new Color(.38f,.61f,.87f);
             var steel=new Color(.18f,.24f,.26f);
             foreach(int z in new[]{128,138,166,175})Beacon(new Vector3(64,3,-z),blue,10);
-            foreach(int x in new[]{57,71}){
-                Beacon(new Vector3(x,2,-149),Signal,5);
-                for(int i=0;i<3;i++)Box("Guide shelter",new Vector3(x,1.1f+i*.25f,-147.22f),new Vector3(1.5f,.065f,.06f),Signal,false);
-            }
+            MarkBay(-1);
+            MarkBay(1);
             Beacon(new Vector3(64,3,-151),Alarm,9);storeLamp=practicals[practicals.Count-1];
             Beacon(new Vector3(64,2,-148),new Color(.98f,.61f,.41f),3.7f);
             shelfLight=practicals[practicals.Count-1];shelfLight.intensity=0;
@@ -501,8 +549,8 @@ namespace HollowCreek
             Equipment("LabAnalyzer",new Vector3(32,1.25f,-151),new Vector3(2,2.5f,1.95f));
             Chevron(70,-120,-90,Signal);Chevron(64,-120,180,Signal);
             Chevron(64,-137,180,Signal);Chevron(64,-146,180,Signal);
-            Chevron(62.5f,-152,-90,Signal);Chevron(65.5f,-152,90,Signal);
-            Chevron(59,-151,0,Signal);Chevron(69,-151,0,Signal);
+            Chevron(62.5f,-152,-90,BayPaint);Chevron(65.5f,-152,90,BayPaint);
+
             Chevron(64,-156,180,Signal);Chevron(64,-168,180,Signal);
             Chevron(64,-176,90,Signal);Chevron(79,-176,90,Signal);
             Chevron(91,-176,90,Signal);Chevron(96,-180,180,Signal);
@@ -532,26 +580,20 @@ namespace HollowCreek
             if(cooling==CoolingPhase.Approach){
                 if(p.z> -132)return false;
                 cooling=CoolingPhase.Hide;
-                Say("선반 끝을 돌아서 녹색등 아래 숨어!",3);
+                Say("선반 끝에서 좌우로 꺾어 초록색 바닥 안으로!",3);
             }
             var m=monster.position-Origin;
-            bool behind=Mathf.Abs(p.x-64)>2.52f && p.z< -147.15f && p.z> -150.6f;
+            bool behind=InsideBay(p);
             if(cooling==CoolingPhase.Hide){
-                if(!behind || m.z> -139 || m.z< -150.7f)return false;
-                // The lower panel hides the body even when the player can see through the shelf.
-                var eyes=monster.position+Vector3.up*.85f;
-                var line=player.transform.position+Vector3.up*.85f-eyes;
-                bool occluded=false;
-                foreach(var hit in Physics.RaycastAll(eyes,line,line.magnitude,~0,QueryTriggerInteraction.Ignore))
-                    if(hit.collider is MeshCollider && hit.transform.IsChildOf(escape)){occluded=true;break;}
-                if(!occluded)return false;
+                // The outlined bay is authoritative, including its open entrance.
+                if(!behind || m.z> -139)return false;
                 cooling=CoolingPhase.Search;searchTime=0;
                 shelterSide=Mathf.Sign(p.x-64);
                 shelfLight.transform.localPosition=new Vector3(64+shelterSide*1.62f,2.25f,-147.8f);
                 trail.Clear();Impact(.3f);
             }
             if(cooling==CoolingPhase.Search){
-                if(!behind){
+                if(!behind || Mathf.Sign(p.x-64)!=shelterSide){
                     shelfLight.intensity=0;
                     cooling=CoolingPhase.Hide;
                     trail.Enqueue(Origin+new Vector3(64,0,-152));lastTrail=player.transform.position;

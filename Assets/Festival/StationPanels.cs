@@ -64,13 +64,15 @@ namespace HollowCreek
             }
             return car;
         }
+        // Keep the landing door and controls at their authored heights.
+        internal const float RoofRise=1.5f;
         static BoxCollider Cabin(Transform car){
             var model=ReviewedProps.Create("Cabin",car);
             if(model){
                 // Preserve the FBX axis conversion. Local Y is depth, Z is height.
                 var r=model.GetComponentInChildren<Renderer>();
                 var b=r.bounds.size;
-                model.transform.localScale=Vector3.Scale(model.transform.localScale,new Vector3(3.86f/b.x,6.65f/b.z,4.35f/b.y));
+                model.transform.localScale=Vector3.Scale(model.transform.localScale,new Vector3(3.86f/b.x,6.65f/b.z,(4.35f+RoofRise)/b.y));
                 var box=r.bounds;
                 model.transform.position+=new Vector3(-box.center.x,.04f-box.min.y,-19.16f-box.max.z);
             }
@@ -83,11 +85,11 @@ namespace HollowCreek
                 c.transform.SetParent(car,false);c.transform.position=p;c.size=size;return c;
             }
             foreach(int side in new[]{-1,1}){
-                Block(new Vector3(side*1.8f,2,-22.37f),new Vector3(.2f,4,6.78f));
+                Block(new Vector3(side*1.8f,2+RoofRise/2,-22.37f),new Vector3(.2f,4+RoofRise,6.78f));
                 var trim=Piece(car,PrimitiveType.Cube,new Vector3(side*3.14f,2.15f,-18.45f),new Vector3(3.04f,4.42f,.37f),steel,true);
                 trim.GetComponent<BoxCollider>().enabled=true;
             }
-            Block(new Vector3(0,2,-25.52f),new Vector3(4,4,.2f));
+            Block(new Vector3(0,2+RoofRise/2,-25.52f),new Vector3(4,4+RoofRise,.2f));
             Block(new Vector3(0,.025f,-22.37f),new Vector3(3.6f,.15f,6.78f));
             Piece(car,PrimitiveType.Cube,new Vector3(0,4,-18.45f),new Vector3(3.24f,.7f,.37f),steel,true);
             foreach(int side in new[]{-1,1})
@@ -96,6 +98,8 @@ namespace HollowCreek
                 var cover=Piece(car,PrimitiveType.Cube,new Vector3(side*4.46f,2.12f,-22.1f),new Vector3(.4f,4.36f,7.4f),steel,true);
                 cover.GetComponent<Collider>().enabled=true;
             }
+            Piece(car,PrimitiveType.Cube,new Vector3(0,4.12f+RoofRise/2,-19.39f),
+                new Vector3(3.85f,RoofRise+.32f,.21f),steel,true);
             return Block(new Vector3(0,2,-19.05f),new Vector3(3.6f,4,.32f));
         }
         static TextMesh Lift(Transform car,float height){

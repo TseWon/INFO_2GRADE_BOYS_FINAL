@@ -455,6 +455,165 @@ namespace HollowCreek
         bool radioEntered;
         void SetLabDoor() { if (labLeaves != null) foreach (var leaf in labLeaves) if (leaf != null) leaf.SetActive(!Rules.puzzleSolved); }
         // Prefab children cannot be reparented persistently in the editor.
+        // The car and its suspension share one coordinate frame during the fall.
+        IEnumerator CableBreak(Transform car, TextMesh display, Action<Vector3> moveCab)
+        {
+            var cam=player.viewCamera;
+            var eye=cam.transform;
+            var sound=cam.gameObject.AddComponent<AudioSource>();
+            sound.playOnAwake=false;
+            sound.spatialBlend=0;
+            var strain=Resources.Load<AudioClip>("D9/GrilleStrain");
+            var tear=Resources.Load<AudioClip>("D9/GrilleTear");
+            var rush=Resources.Load<AudioClip>("D9/GraspRush");
+            var crash=Resources.Load<AudioClip>("D9/DuctCaveIn");
+            Transform Part(string label,PrimitiveType type,Vector3 at,Vector3 size,Color tint)
+            {
+                var o=GameObject.CreatePrimitive(type);
+                o.name=label;
+                o.GetComponent<Collider>().enabled=false;
+                o.transform.SetParent(car,false);
+                o.transform.localPosition=at;
+                o.transform.localScale=size;
+                var mat=o.GetComponent<Renderer>().material;
+                mat.color=tint;
+                mat.SetFloat("_Metallic",.48f);
+                o.AddComponent<PropMaterialLifetime>().owned=mat;
+                return o.transform;
+            }
+            var steel=new Color(.43f,.48f,.52f);
+            var amber=new Color(1,.55f,.075f);
+            var iron=new Color(.12f,.15f,.18f);
+            const float rise=StationPanels.RoofRise;
+            var high=new Vector3(-.69f,3.43f+rise,-20.79f);
+            var low=new Vector3(-.69f,.25f,-20.79f);
+            var cut=new Vector3(-.69f,2.57f+rise,-20.79f);
+            Part("Ceiling cross member",PrimitiveType.Cube,new Vector3(0,3.44f+rise,-20.79f),new Vector3(3.6f,.19f,.3f),iron);
+            Part("Grip rail",PrimitiveType.Cube,new Vector3(.92f,3.22f+rise,-21.22f),new Vector3(1.46f,.09f,.11f),steel);
+            foreach(float x in new[]{1.55f,.31f})
+                Part("Rail fixing",PrimitiveType.Cube,new Vector3(x,3.37f+rise,-21.22f),new Vector3(.09f,.39f,.11f),iron);
+            foreach(var anchor in new[]{high,low}){
+                Part("Cable shoe",PrimitiveType.Cylinder,anchor,new Vector3(.38f,.16f,.38f),iron);
+                Part("Lock ring",PrimitiveType.Cylinder,anchor+Vector3.up*(anchor==high?-.16f:.16f),new Vector3(.24f,.05f,.24f),amber);
+            }
+            var strands=new Transform[2,9];
+            for(int k=0;k<2;k++)
+            for(int i=0;i<9;i++)
+                strands[k,i]=Part("Hoist cable",PrimitiveType.Cylinder,Vector3.zero,Vector3.one,i==0?steel:iron);
+            void Segment(int k,Vector3 a,Vector3 b){
+                var v=b-a;
+                var rot=Quaternion.FromToRotation(Vector3.up,v.normalized);
+                for(int i=0;i<9;i++){
+                    var t=strands[k,i];
+                    float offset=i==0?0:.062f;
+                    float angle=i*Mathf.PI*.25f;
+                    t.localPosition=(a+b)*.5f+rot*new Vector3(offset*Mathf.Cos(angle),0,offset*Mathf.Sin(angle));
+                    t.localRotation=rot;
+                    float w=i==0?.129f:.024f;
+                    t.localScale=new Vector3(w,v.magnitude*.5f,w);
+                }
+            }
+            var spark=new GameObject("Cable arc").AddComponent<Light>();
+            spark.transform.SetParent(car,false);spark.transform.localPosition=cut+Vector3.back*.42f;
+            spark.range=4;spark.color=new Color(1,.63f,.22f);spark.intensity=0;
+            var fill=new GameObject("Inspection light").AddComponent<Light>();
+            fill.transform.SetParent(car,false);fill.transform.localPosition=new Vector3(-.25f,2.9f+rise,-22.3f);
+            fill.range=4.3f;fill.color=new Color(.7f,.83f,1);fill.intensity=2;
+            var sparks=new Transform[22];
+            for(int i=0;i<sparks.Length;i++){
+                var shard=Part("Wire spark",PrimitiveType.Cube,cut,new Vector3(.008f,.043f+.017f*(i%5),.008f),amber);
+                var mat=shard.GetComponent<Renderer>().sharedMaterial;
+                mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",amber*4);
+                sparks[i]=shard;shard.gameObject.SetActive(false);
+            }
+            Segment(0,high,cut);
+            Segment(1,low,cut);
+            fill.intensity=0;
+            for(float elapsed=0;elapsed<3;elapsed+=Time.deltaTime){
+                moveCab(Vector3.down*Mathf.SmoothStep(0,1.2f,elapsed/2));
+                yield return null;
+            }
+            var initial=eye.position-car.position;
+            var facing=eye.rotation;
+            float fov=cam.fieldOfView;
+            player.DuctCameraLocked=true;
+            var start=car.position;
+            var actorStart=monster.position;
+            var actorRotation=monster.rotation;
+            var actorScale=monster.localScale;
+            monster.localScale=actorScale*1.15f;
+            monster.SetPositionAndRotation(start+new Vector3(-.55f,5.18f+rise,-19.72f),Quaternion.Euler(0,-87,180));
+            monster.gameObject.SetActive(true);
+            var rig=monster.GetComponentInChildren<MarrowVisual>(true);
+            if(rig)rig.liftCar=car;
+            const float snap=3.15f,fall=3.74f,land=4.76f;
+            bool creak=false,rip=false,wind=false,landed=false;
+            float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            for(float t=0;t<land+.82f;t+=Time.deltaTime){
+                if(!creak && t>=1.62f){creak=true;if(strain)sound.PlayOneShot(strain,.64f);}
+                if(!rip && t>=2.7f){rip=true;if(tear)sound.PlayOneShot(tear,.79f);}
+                if(!wind && t>=fall){wind=true;if(rush)sound.PlayOneShot(rush,.77f);}
+                if(!landed && t>=land){landed=true;if(crash)sound.PlayOneShot(crash,.95f);trauma=.75f;}
+                float free=Mathf.Clamp01((t-fall)/(land-fall));
+                float hit=Mathf.Max(0,t-land);
+                float recoil=Mathf.Max(0,t-snap);
+                float jolt=landed?Mathf.Exp(-hit*5.3f):0;
+                car.position=start+Vector3.down*(5.1f*free*free-.13f*jolt*Mathf.Sin(hit*24));
+                float reach=Ease(1.15f,1.94f,t);
+                float yank=Ease(2.05f,2.94f,t);
+                var grip=cut+new Vector3(.46f,.16f,-.31f)*yank;
+                var split=Ease(snap,snap+.23f,t);
+                var top=Vector3.Lerp(grip,cut+new Vector3(.42f*Mathf.Sin(18*recoil)*Mathf.Exp(-2*recoil),.77f,0),split);
+                var tail=Vector3.Lerp(grip,low+new Vector3(.61f,.08f,-.62f),Ease(snap,snap+.74f,t));
+                Segment(0,high,top);Segment(1,low,tail);
+                // Release both wrists before the leap. Bank the entire body through the arc.
+                float push=Ease(snap+.12f,snap+.32f,t);
+                float leap=Mathf.Clamp01((recoil-.32f)/.65f);
+                float bank=Ease(.01f,.65f,leap);
+                monster.rotation=Quaternion.AngleAxis(65*bank-9*push*(1-bank),Vector3.forward)*
+                    Quaternion.Euler(0,-87+30*bank,180);
+                if(rig){
+                    rig.liftTime=t;
+                    float creep=Ease(0,1.26f,t);
+                    rig.liftHead=new Vector3(.45f-.19f*yank+.06f*Mathf.Sin(t*5),
+                        4.19f-.23f*creep+.045f*Mathf.Sin(t*4)-.12f*yank+.14f*split,-21.37f-.62f*creep);
+                    rig.liftHead+=new Vector3(-.13f*push+1.25f*(1-Mathf.Pow(1-leap,3)),
+                        -.27f*push+.33f*Mathf.Sin(Mathf.PI*leap)-.84f*leap*leap,-3.75f*leap);
+                    rig.liftRelease=Ease(snap+.20f,snap+.38f,t);
+                    rig.liftHand=Vector3.Lerp(new Vector3(-.72f,3.22f+rise,-21.55f),grip,reach)+new Vector3(.96f,.17f,0)*split;
+                }
+                if(leap>=1 && monster.gameObject.activeSelf)monster.gameObject.SetActive(false);
+                if(t>=snap)display.text="!";
+                spark.intensity= t>=snap?11*Mathf.Exp(-recoil*17):0;
+                fill.intensity=landed?.45f:2*Ease(0,.55f,t)-free*1.3f;
+                for(int i=0;i<sparks.Length;i++){
+                    var shard=sparks[i];
+                    bool on=t>=snap && recoil<.22f+i%6*.042f;
+                    if(shard.gameObject.activeSelf!=on)shard.gameObject.SetActive(on);
+                    if(!on)continue;
+                    var velocity=new Vector3(Mathf.Cos(i*2.4f)*(1.1f+i%5*.63f),Mathf.Sin(i*2.4f)*(1.4f+i%7*.4f),-.35f-i%4*.39f);
+                    shard.localPosition=grip+velocity*recoil+Vector3.down*(6*recoil*recoil);
+                    shard.localRotation=Quaternion.FromToRotation(Vector3.up,velocity+Vector3.down*12*recoil);
+                }
+                float sway=landed?jolt:free*.31f+(t>=snap?.18f*Mathf.Exp(-recoil*8):0);
+                float pan=Ease(0,1.07f,t);
+                var focus=new Vector3(.02f+.48f*Mathf.Sin(leap*Mathf.PI),2.94f+rise-.14f*yank-(1.24f+rise)*Ease(snap+.46f,land,t),-20.74f);
+                var pos=Vector3.Lerp(initial,new Vector3(.04f,1.67f,-24.58f),pan);
+                pos+=new Vector3(.105f*Mathf.Sin(49*t),.15f*Mathf.Sin(67*t)-.26f*jolt,.09f*Mathf.Cos(51*t))*sway;
+                eye.position=car.position+pos;
+                eye.rotation=Quaternion.Slerp(facing,Quaternion.LookRotation(focus-pos),pan)*
+                    Quaternion.Euler(7*sway*Mathf.Sin(t*43)+10*jolt,3*sway*Mathf.Sin(t*64),sway*8*Mathf.Cos(t*35)-4*free);
+                cam.fieldOfView=Mathf.Lerp(fov,53,pan)+free*14-6*jolt;
+                yield return null;
+            }
+            if(rig)rig.liftCar=null;
+            monster.gameObject.SetActive(false);
+            monster.SetPositionAndRotation(actorStart,actorRotation);monster.localScale=actorScale;
+            cam.fieldOfView=fov;
+            player.DuctCameraLocked=false;
+            Destroy(sound,2.6f);
+        }
+
         IEnumerator LiftSequence()
         {
             if (!Rules.StartLift()) yield break;
@@ -479,22 +638,7 @@ namespace HollowCreek
                 player.Teleport(car.position+boarding.position,facing);
                 player.RestorePitch(Mathf.DeltaAngle(0,boarding.rotation.eulerAngles.x));
             }
-            for (float t = 0; t < 3; t += Time.deltaTime)
-            {
-                var drop = Vector3.down * Mathf.SmoothStep(0,1.2f,t/2);
-                MoveCab(drop);
-                yield return null;
-            }
-            if (monster != null) { monster.position = car.TransformPoint(new Vector3(0,1.05f,-20.15f)); monster.gameObject.SetActive(true); }
-            if (monster != null) player.viewCamera.transform.LookAt(monster.position + Vector3.up * 1.5f);
-            Say("천장에서 케이블이 끊어지는 소리가 난다.", 3); Impact();
-            yield return new WaitForSeconds(1);
-            display.text="!";
-            for(float t=0;t<.5f;t+=Time.deltaTime){
-                var drop=Vector3.down*(1.2f+9*t*t);
-                MoveCab(drop);
-                yield return null;
-            }
+            yield return CableBreak(car,display,MoveCab);
             // Hide the change between the two authored shaft levels during impact.
             var cam=player.viewCamera;
             var mask=cam.cullingMask;
@@ -503,8 +647,7 @@ namespace HollowCreek
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.backgroundColor=Color.black;
             cam.cullingMask=0;
-            Impact();
-            yield return new WaitForSeconds(.65f);
+            yield return new WaitForSeconds(.32f);
 
 
             Busy = false;
@@ -882,6 +1025,49 @@ namespace HollowCreek
         public float DuctBite { get; private set; }
         internal Transform DuctMaw;
 
+        internal bool shelterCaught { get; private set; }
+
+        internal void OnCarbineShot()
+        {
+            if(!escape || duct || !finalRun || Busy || deathShown || Rules.stage!=Stage.Chase)return;
+            if(cooling!=CoolingPhase.Hide && cooling!=CoolingPhase.Search)return;
+            var pos=player.transform.position-Origin;
+            if(!InsideBay(pos))return;
+            shelterCaught=deathShown=Busy=player.InputBlocked=true;
+            shelfLight.intensity=0;
+            storeLamp.color=Alarm;
+            storeLamp.intensity=3;
+            trail.Clear();
+            StartCoroutine(RushShelter(Mathf.Sign(pos.x-64)));
+        }
+
+        IEnumerator RushShelter(float side)
+        {
+            var cam=player.viewCamera.transform;
+            player.DuctCameraLocked=true;
+            var cry=Resources.Load<AudioClip>("D9/MarrowShriek");
+            if(cry)AudioSource.PlayClipAtPoint(cry,monster.position,.75f);
+            // Round the shelf guard before turning into the bay.
+            var corner=Origin+new Vector3(64+side*1.15f,0,-151.67f);
+            var entry=Origin+new Vector3(64+side*3.44f,0,-151.78f);
+            var target=player.transform.position;
+            target.y=Origin.y;
+            float speed=5;
+            foreach(var goal in new[]{corner,entry,target}){
+                while(Vector3.Distance(monster.position,goal)>.025f &&
+                      Vector3.Distance(monster.position,target)>1.7f){
+                    float dt=Time.deltaTime;
+                    speed=Mathf.MoveTowards(speed,12,dt*16);
+                    FaceTravel(goal-monster.position,640);
+                    monster.position=Vector3.MoveTowards(monster.position,goal,speed*dt);
+                    var aim=monster.position+Vector3.up*2.29f-cam.position;
+                    cam.rotation=Quaternion.RotateTowards(cam.rotation,Quaternion.LookRotation(aim),290*dt);
+                    yield return null;
+                }
+            }
+            yield return CaughtInDuct();
+        }
+
         IEnumerator CaughtInDuct()
         {
             Busy=true;
@@ -922,6 +1108,11 @@ namespace HollowCreek
                 float roll=-13*Mathf.Sin(DuctGrab*Mathf.PI)+9*DuctBite-17*drag;
                 cam.rotation=Quaternion.Slerp(look,eyes,Mathf.SmoothStep(0,1,t/.33f))
                     *Quaternion.Euler(3+10*drag+shake*5*Mathf.Sin(t*51),shake*3*Mathf.Sin(t*37),roll+shake*7*Mathf.Cos(t*42));
+                if(shelterCaught){
+                    var focus=DuctMaw ? DuctMaw.position : monster.position+Vector3.up*2.36f;
+                    cam.position+=Vector3.up*(.48f*DuctGrab)-toward*(.88f*DuctGrab);
+                    cam.rotation=Quaternion.LookRotation(focus-cam.position)*Quaternion.Euler(0,0,roll);
+                }
                 if(DuctMaw && drag>0){
                     var mouth=DuctMaw.position;
                     var close=mouth+DuctMaw.forward*.094f;
@@ -966,6 +1157,7 @@ namespace HollowCreek
         void Retry() {
             if(sceneNumber==3 && escape){
                 StopAllCoroutines();RestoreLighting();Destroy(escape.gameObject);escape=null;coatings.Clear();practicals.Clear();
+                shelterCaught=false;DuctBite=DuctGrab=0;
                 deathShown=falling=burst=sealedRoom=slidingUnder=ventReady=false;
                 Time.timeScale=1;
                 StartEscape(false);

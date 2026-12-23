@@ -110,6 +110,11 @@ namespace HollowCreek
                 return;
             }
             if(!trigger || !Input.GetMouseButton(0) || rounds==0 || Time.time<nextShot)return;
+            ShootRound();
+        }
+
+        void ShootRound()
+        {
             rounds--;
             nextShot=Time.time+.115f;
             kick=1;
@@ -118,6 +123,7 @@ namespace HollowCreek
             flame.Emit(11);
             switchSound.PlayOneShot(report,.64f);
             Impact(player.viewCamera.ViewportPointToRay(new Vector3(.5f,.5f,0)));
+            if(story)story.OnCarbineShot();
         }
 
         // Cosmetic only. Never send damage, movement or physics impulses.

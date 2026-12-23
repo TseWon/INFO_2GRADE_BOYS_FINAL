@@ -24,6 +24,14 @@ namespace HollowCreek
         {
             if (root != null) root.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
         }
+        Label shelter;
+        void LateUpdate()
+        {
+            if(shelter==null)return;
+            string hint=campaign && !IsOpen ? campaign.ShelterHint() : null;
+            shelter.style.display=hint==null ? DisplayStyle.None : DisplayStyle.Flex;
+            if(hint!=null && shelter.text!=hint)shelter.text=hint;
+        }
         void OnEnable()
         {
             var document = GetComponent<UIDocument>();
@@ -43,6 +51,18 @@ namespace HollowCreek
             Label(top, "◆   현재 임무", "eyebrow");
             objective = Label(top, "", "objective");
             Label(root, "+", "reticle");
+            shelter = new Label { pickingMode = PickingMode.Ignore };
+            root.Add(shelter);
+            shelter.style.position=Position.Absolute;
+            shelter.style.top=Length.Percent(19);
+            shelter.style.alignSelf=Align.Center;
+            shelter.style.unityTextAlign=TextAnchor.MiddleCenter;
+            shelter.style.fontSize=21;
+            shelter.style.color=new Color(.58f,1,.84f);
+            shelter.style.backgroundColor=new Color(.015f,.08f,.067f,.94f);
+            shelter.style.paddingLeft=shelter.style.paddingRight=20;
+            shelter.style.paddingTop=shelter.style.paddingBottom=9;
+            shelter.style.display=DisplayStyle.None;
             prompt = Label(root, "", "prompt");
             subtitle = Label(root, "", "subtitle");
             qteBox = Element(root, "qte-box"); qte = Label(qteBox, "X  손을 잡으세요!", "qte");
@@ -423,7 +443,7 @@ namespace HollowCreek
         }
         public void EndScreen(bool escaped, Action retry, Action home)
         {
-            if(!escaped && campaign && campaign.sceneNumber==4){ DuctLoss(); return; }
+            if(!escaped && campaign && (campaign.sceneNumber==4 || campaign.shelterCaught)){ DuctLoss(); return; }
             Open(escaped ? "단 한 명의 생존자" : "수색 신호 소실", escaped ?
                 "지반이 내려앉고 연구시설이 눈 아래로 사라졌다.\n\n회수한 PROJECT NULL 기록은 기밀로 봉인됐다.\n연구원 N의 생사는 끝내 확인되지 않았다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— SIGNAL : ZERO RESEARCH COMPLEX / END —" :
                 "N에게 붙잡혔습니다.\nSHIFT로 달리고 CTRL 또는 C로 잔해 아래를 통과하세요.\n닫힌 방에서는 환풍구를 찾아야 합니다.", false);
