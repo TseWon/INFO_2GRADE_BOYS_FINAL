@@ -95,12 +95,12 @@ namespace FacilityEscape
             if (viewCamera != null) viewCamera.transform.localRotation = initialCameraRotation;
         }
 
-        public void FaceBooth() => FaceForward();
+        public void FaceForward() => FaceBooth(Quaternion.Euler(2, 0, 0));
 
-        public void FaceForward()
+        public void FaceBooth(Quaternion orientation)
         {
             ResetView();
-            var target = Quaternion.Inverse(viewCamera.transform.parent.rotation) * Quaternion.Euler(2,0,0);
+            var target = Quaternion.Inverse(viewCamera.transform.parent.rotation) * orientation;
             look.x = Mathf.DeltaAngle(initialCameraRotation.eulerAngles.y,target.eulerAngles.y);
             look.y = Mathf.DeltaAngle(target.eulerAngles.x,initialCameraRotation.eulerAngles.x);
             Look(Vector2.zero);

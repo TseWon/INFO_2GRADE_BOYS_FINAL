@@ -19,7 +19,7 @@ namespace FacilityEscape
         public CampaignState State => Rules.State;
         public MultiEscapePlayer LocalPlayer => playerA.LocalInput ? playerA : playerB;
         public string Message { get; private set; }
-        private Label roomPanel, roomTitle, roomHint, roomEntry;
+        private Label roomPanel, roomTitle, roomHint, roomEntry, clearHint;
         private readonly Label[] cells = new Label[16];
         private static readonly Color[] keyColors = {new Color(.12f,.35f,.82f),new Color(1,.78f,.16f),
             new Color(.78f,.16f,.15f),new Color(.05f,.46f,.29f),Color.white};
@@ -45,6 +45,8 @@ namespace FacilityEscape
             float font = Mathf.Min(width/28f,height/36f);
             roomPanel.style.fontSize = font;
             roomTitle.style.fontSize = width/34f;
+            clearHint.style.display = !folded && State.FinalBoard && game.HasAuthority
+                ? DisplayStyle.Flex : DisplayStyle.None;
             if (folded) return;
             roomHint.text = !open ? (a ? "숫자 다이얼 상자   /   4자리" : "색깔 버튼 상자   /   5개") +
                 "\n종이 매뉴얼에서 맞는 줄을 찾으세요." :
@@ -233,28 +235,35 @@ namespace FacilityEscape
             previousDistance=d;
             motion=Mathf.Lerp(motion,rate,1-Mathf.Exp(-9*dt));
             float phase=d*3.54f, swing=Mathf.Sin(phase)*motion;
-            float breath=Mathf.Sin((float)State.chaseElapsed*4);
-            float rush=Rules.Rushing?1:0;
-            float wind=Rules.WindingUp?1:0;
-            float blend=1-Mathf.Exp(-14*dt);
+            float clock = (float)State.chaseElapsed;
+            float breath = Mathf.Sin(clock * 4);
+            float rush = Rules.Rushing ? 1 : 0;
+            float wind = Rules.WindingUp ? Mathf.SmoothStep(0, 1, ((float)Rules.PursuitPhase - 4) / 1.5f) : 0;
+            float lunge = rush * Mathf.Exp(-4 * Mathf.Max(0, (float)Rules.PursuitPhase - 5.5f));
+            float scan = Rules.Distracted ? Mathf.Sin(clock * 4.5f) : 0;
+            Vector3 ahead = RoutePosition(d + 1.6f) - RoutePosition(d);
+            float bank = Mathf.Clamp(Vector3.SignedAngle(killer.forward, ahead, Vector3.up) / 60, -1, 1) * motion;
+            float blend = 1 - Mathf.Exp(-22 * dt);
             void Turn(int n,float pitch,float yaw,float roll)
             {
                 joints[n].localRotation=Quaternion.Slerp(joints[n].localRotation,Quaternion.Euler(pitch,yaw,roll),blend);
             }
-            joints[0].localPosition=new Vector3(.025f*swing,.92f+.022f*motion*(1+Mathf.Cos(2*phase))+.005f*breath,0);
-            Turn(0,0,7*swing,2*swing);
-            Turn(1,6+7*motion+9*rush-4*wind+breath,-15*swing,3*swing);
-            Turn(2,-6-7*motion-6*rush,7*swing,-3*swing);
+            float lift = .92f + .032f * motion * Mathf.Cos(2 * phase) + .007f * breath - .085f * wind - .045f * lunge;
+            joints[0].localPosition = Vector3.Lerp(joints[0].localPosition,
+                new Vector3(.038f * swing, lift, .06f * lunge), blend);
+            Turn(0, 0, 9*swing, 3*swing);
+            Turn(1, 6+9*motion+10*rush+7*lunge-8*wind+breath, -20*swing-14*wind+9*scan, 4*swing-12*bank);
+            Turn(2, -5-9*motion-8*rush+4*wind, 10*swing+19*scan+15*bank, -5*swing+6*bank);
             for(int k=0;k<2;k++)
             {
                 float sign=k==0?1:-1;
-                Turn(3+k,-sign*swing*(30+9*rush)-7*motion,0,0);
-                Turn(5+k,Mathf.Pow(Mathf.Max(0,sign*Mathf.Cos(phase+.32f)),2)*(48+13*rush)+5*motion,0,0);
+                float recovery = Mathf.Max(0, sign*Mathf.Cos(phase+.32f));
+                Turn(3+k,-sign*swing*(34+11*rush)-9*motion-24*wind,0,0);
+                Turn(5+k,recovery*recovery*motion*(56+17*rush)+6*motion+42*wind,0,0);
             }
-            Turn(7,31*Mathf.Sin(phase-.21f)*motion-8*motion-10*rush,4*swing,-6*motion);
-            Turn(8,-12-8*swing-27*wind-19*rush+1.6f*Mathf.Sin(Time.time*42),-9-7*rush,5*motion);
+            Turn(7,39*Mathf.Sin(phase-.21f)*motion-10*motion-15*rush+20*wind,6*swing,-8*motion);
+            Turn(8,-14-11*swing-52*wind-23*rush+27*lunge+1.7f*Mathf.Sin(clock*42),-9-8*rush+12*wind,7*motion);
         }
-
         private Vector3 shutterBase;
         private void ExtendBend()
         {
@@ -335,6 +344,7 @@ namespace FacilityEscape
         private void Awake()
         {
             game.Campaign = this;
+            InitializeBooths();
             shutter = transform.Find("03_Pursuit/Switchback/DropShutter");
             if(shutter) ExtendBend();
             foreach(var part in FindObjectsByType<Transform>(FindObjectsInactive.Include))
@@ -386,6 +396,10 @@ namespace FacilityEscape
             roomPanel.style.display = DisplayStyle.None;
             root.Add(roomPanel);
             roomTitle=RoomLabel(1,11); roomHint=RoomLabel(12,10); roomEntry=RoomLabel(80,17);
+            clearHint = RoomLabel(79, 14);
+            clearHint.text = "자물쇠를 풀 수 있다면 R키를 눌러주세요";
+            clearHint.style.color = new Color(.59f, .88f, .82f);
+            clearHint.style.display = DisplayStyle.None;
             for(int i=0;i<cells.Length;i++){cells[i]=RoomLabel(0,1);cells[i].style.right=StyleKeyword.Auto;}
             journal = new Label { name = "campaignJournal", pickingMode = PickingMode.Ignore };
             journal.AddToClassList("campaign-journal"); root.Add(journal);
@@ -575,7 +589,8 @@ namespace FacilityEscape
             resultPanel.style.display = DisplayStyle.Flex;
             resultPanel.BringToFront();
             retry.text = canRetry ? "다시하기" : "다시하기 · 호스트 대기";
-            retry.SetEnabled(canRetry);
+            if (game.TeamDeaths >= 2) retry.text = "게임 오버";
+            retry.SetEnabled(canRetry && game.TeamDeaths < 2);
         }
 
         private Vector3 ButtonFace(int id)
@@ -745,7 +760,7 @@ namespace FacilityEscape
                 roomTitle.style.color = cutting ? new Color(1,.47f,.36f) : new Color(.59f,.88f,.82f);
                 bool a = LocalPlayer.Role == EscapeRole.HostA;
                 roomTitle.text = State.FinalBoard
-                    ? $"{(a ? "A" : "B")} 부스    ·    4 × 4 단서판        Tab  {(folded ? "펼치기" : "접기")}"
+                    ? $"{(a ? "A" : "B")}  ·  4 × 4 단서   Tab {(folded ? "펼치기" : "접기")}"
                     : $"{(a ? "A" : "B")} 부스      {roomSeconds/60:00}:{roomSeconds%60:00}        Tab  {(folded ? "펼치기" : "접기")}";
                 ShowPuzzle(a,pw,ph);
                 return;
@@ -773,13 +788,15 @@ namespace FacilityEscape
                 chairTimer.style.translate = new Translate(0, 0); chairTimer.style.color = Color.white;
                 if (game.Rules.Stage == EscapeStage.Ready)
                 {
-                    root.Q<Label>("modalTitle").text = "연쇄살인마의 집";
+                    root.Q<Label>("modalTitle").text = game.Result == TeamResult.GameOver ? "게임 오버" :
+                        game.Result == TeamResult.Clear ? "탈출 성공" :
+                        game.TeamDeaths == 1 ? "마지막 기회" : "연쇄살인마의 집";
                     root.Q<Label>("modalBody").text = "A는 매뉴얼을 읽고 B는 장치를 조작합니다. 서로 대화하며 함께 탈출하세요.\nWASD 이동    Shift 달리기    E / 클릭 조작    Esc 커서";
                     root.Q<Label>("statusLabel").text = "게임 시작 전 역할과 조작법을 확인하세요";
                 }
                 else if (game.Rules.Stage == EscapeStage.Failed)
                 {
-                    root.Q<Label>("modalTitle").text = "전기의자에서 사망했습니다";
+                    root.Q<Label>("modalTitle").text = game.TeamDeaths >= 2 ? "게임 오버" : "전기의자에서 사망했습니다";
                     root.Q<Label>("modalBody").text = "오답 세 번 또는 제한 시간 초과입니다. A가 종이 매뉴얼로 안내하고 B가 입력하세요.";
                 }
                 root.Q<Label>("hintLabel").text = "E / 왼쪽 클릭: 조작  |  마우스: 시점  |  Esc: 커서  |  R: 재시작";

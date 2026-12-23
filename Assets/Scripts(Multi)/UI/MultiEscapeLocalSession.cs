@@ -368,7 +368,7 @@ namespace FacilityEscape
                     statusLabel.text = "TEAM FAILED / CONTROLS DISABLED";
                     modalTitle.text = "TIME RAN OUT";
                     modalBody.text = "The team did not release both locks in time.\nUse the printed manual.";
-                    startButton.text = "다시하기    Space";
+                    startButton.text = game.TeamDeaths >= 2 ? "시작 화면으로 돌아가는 중" : "다시하기    Space";
                     break;
             }
             if (lan != null)
@@ -384,7 +384,8 @@ namespace FacilityEscape
                 leaveButton.EnableInClassList("hidden", !lan.IsBusy);
                 lobbyLeaveButton.text = lan.Connected ? "방 나가기" : "취소";
                 lobbyLeaveButton.EnableInClassList("hidden", !lan.IsBusy);
-                startButton.SetEnabled(lan.CanStartRound); restartButton.SetEnabled(lan.CanStartRound);
+                startButton.SetEnabled(lan.CanStartRound && game.TeamDeaths < 2);
+                restartButton.SetEnabled(lan.CanStartRound && game.TeamDeaths < 2);
                 startButton.EnableInClassList("hidden", rules.Stage == EscapeStage.Ready && !lan.CanStartRound);
                 timerLabel.EnableInClassList("hidden", rules.Stage == EscapeStage.Escaped || rules.Stage == EscapeStage.Ready);
                 hintLabel.text = (rules.Stage == EscapeStage.Escaped ? "WASD: walk  |  " : "Aim + left-click: operate  |  ")
