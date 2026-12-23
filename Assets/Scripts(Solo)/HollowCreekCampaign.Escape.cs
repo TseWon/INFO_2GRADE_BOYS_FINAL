@@ -186,7 +186,11 @@ namespace HollowCreek
                     "Guide" when vent=>new Color(.1f,.47f,.33f),"Deck"=>new Color(.31f,.34f,.34f),"Shell"=>vent?new Color(.26f,.265f,.28f):new Color(.48f,.53f,.47f),
                     "Rails"=>new Color(.12f,.15f,.16f),"Guide"=>Signal,"Lamp"=>new Color(.91f,.95f,1),
                     _=>new Color(.21f,.25f,.25f)});
-                if(key=="Deck"||key=="Shell"||key=="Lid")r.gameObject.AddComponent<MeshCollider>();
+                if(key=="Deck"||key=="Shell"||key=="Lid"){
+                    var collider=r.GetComponent<MeshCollider>();
+                    if(!collider)collider=r.gameObject.AddComponent<MeshCollider>();
+                    collider.sharedMesh=r.GetComponent<MeshFilter>().sharedMesh;
+                }
             }
             if(vent){
                 Chevron(25.8f,0,180,Signal);Chevron(26,-11.9f,-90,Signal);
@@ -851,6 +855,28 @@ namespace HollowCreek
             leak.AddComponent<PropMaterialLifetime>().ownedMesh=mesh;
         }
 
+        Vector3 lastDeckPosition;
+
+        // Query only this chase map. Other scene floors can overlap it in world space.
+        static Vector3 EscapeEntry(Transform map, bool vent)
+        {
+            Physics.SyncTransforms();
+            var expected=map.position+Vector3.up*(vent?0f:-2f);
+            var ray=new Ray(expected+Vector3.up*1.4f,Vector3.down);
+            foreach(var floor in map.GetComponentsInChildren<MeshCollider>()){
+                if(!floor.name.StartsWith("Deck"))continue;
+                if(floor.Raycast(ray,out var hit,2f) && hit.normal.y>.7f)
+                    return hit.point+Vector3.up*.07f;
+            }
+            // Keep the entry supported even if a platform fails to cook the deck.
+            var pad=new GameObject("Entry support").AddComponent<BoxCollider>();
+            pad.transform.SetParent(map,false);
+            pad.transform.position=expected-Vector3.up*.1f;
+            pad.size=new Vector3(3,.2f,3);
+            Physics.SyncTransforms();
+            return expected+Vector3.up*.07f;
+        }
+
         void StartEscape(bool vent)
         {
             if(!escape)BuildEscape(vent);
@@ -875,7 +901,9 @@ namespace HollowCreek
             player.SetCrawling(vent);
             player.GetComponent<CharacterController>().stepOffset=.27f;
             player.GetComponent<CharacterController>().slopeLimit=42;
-            player.Teleport(Origin+new Vector3(0,vent?.07f:-1.94f,0),Quaternion.Euler(0,90,0));
+            lastDeckPosition=EscapeEntry(escape,vent);
+            player.Teleport(lastDeckPosition,Quaternion.Euler(0,90,0));
+            Physics.SyncTransforms();
             lastTrail=player.transform.position;trail.Clear();trail.Enqueue(lastTrail);
             monster.localScale=monsterRestScale*(vent?.69f:1);
             monster.position=lastTrail+Vector3.left*9;monster.gameObject.SetActive(true);
@@ -959,6 +987,17 @@ namespace HollowCreek
         }
         void EscapeTick()
         {
+            var feet=player.transform.position;
+            if(feet.y<Origin.y+(duct?-4.6f:-2.6f)){
+                player.Teleport(lastDeckPosition,player.transform.rotation);
+                return;
+            }
+            if(player.GetComponent<CharacterController>().isGrounded &&
+               Physics.Raycast(feet+Vector3.up*.25f,Vector3.down,out var ground,.5f,
+                   Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) &&
+               ground.transform.IsChildOf(escape) && ground.collider.name.StartsWith("Deck") &&
+               ground.normal.y>.7f)
+                lastDeckPosition=ground.point+Vector3.up*.07f;
             var p=player.transform.position-Origin;
             float dt=Time.deltaTime;
             if(duct){

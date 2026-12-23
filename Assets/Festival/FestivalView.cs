@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace HollowCreek
 {
-    public sealed class FestivalView : MonoBehaviour
+    public sealed partial class FestivalView : MonoBehaviour
     {
         SnowFirstPerson player;
         Camera view;
@@ -28,7 +28,7 @@ namespace HollowCreek
         CharacterController motor;
         bool allowClick;
         static void ResetLamp(){
-            selected=powered=false;
+            selected=powered=false; rounds=Magazine;
             remaining=Capacity;
         }
         internal static float Lighting(Scene scene) =>
@@ -127,7 +127,7 @@ namespace HollowCreek
                 Mathf.Max(.0001f,field.transform.lossyScale.x);
             field.transform.position+=pivot.position-renderer.bounds.center;
             pivot.localPosition=new Vector3(.078f,-.155f,.48f);
-            field=pivot.gameObject;
+            field=pivot.gameObject; SetupFire(renderer);
             torch=Child("Inspection lamp",root).gameObject;
             torch.transform.localPosition=new Vector3(.124f,-.118f,.35f);
             for(int i=0;i<5;i++){
@@ -157,7 +157,7 @@ namespace HollowCreek
             beam.enabled=false;
             root.localScale=new Vector3(1.08f,1,1);
         }
-        void OnDestroy(){if(click)Destroy(click);}
+        void OnDestroy(){if(click)Destroy(click); if(report)Destroy(report); if(glow)Destroy(glow); foreach(var h in holes)if(h)Destroy(h.gameObject);}
         static void Drain(float dt){
             if(!powered)return;
             remaining=Mathf.Max(0,remaining-dt);
@@ -168,7 +168,7 @@ namespace HollowCreek
             powered=!powered && remaining>0;
             switchTime=.32f;
         }
-        void OnGUI(){
+        void OnGUI(){ DrawAmmo();
             if(!beam || !selected || !shown || player.InputBlocked || player.thirdPerson || Time.timeScale<=0)return;
             if(!powered)return;
             float u=Mathf.Clamp(Screen.height/900f,.7f,2.5f);
@@ -195,7 +195,7 @@ namespace HollowCreek
                 powered=false;
                 switchTime=0;
             }else if(control && allowClick && selected && Input.GetMouseButtonDown(0))Switch();
-            allowClick=control;
+            FireControl(visible && control && !selected && !shown && swap==0); allowClick=control;
             // Only the switch requires mouse focus. Charge follows the actual beam.
             bool emitting=shown && selected && powered && !player.thirdPerson && !player.InputBlocked;
             if(emitting) Drain(Time.deltaTime);
@@ -220,7 +220,7 @@ namespace HollowCreek
             if(airborne && motor.isGrounded){landing=.018f;airborne=false;}
             landing=Mathf.MoveTowards(landing,0,.105f*Time.deltaTime);
             float movement=Vector3.ProjectOnPlane(motor.velocity,Vector3.up).magnitude;
-            float run=selected||shown ? 0 : Mathf.InverseLerp(player.walkSpeed+.15f,player.runSpeed,movement);
+            float run=selected||shown||trigger||reload>0 ? 0 : Mathf.InverseLerp(player.walkSpeed+.15f,player.runSpeed,movement);
             sprint=Mathf.MoveTowards(sprint,run,Time.deltaTime*4);
             speed=Mathf.Lerp(speed,Mathf.Clamp01(movement/4.5f),Time.deltaTime*9);
             phase+=Time.deltaTime*(1.9f+speed*9);
@@ -233,6 +233,9 @@ namespace HollowCreek
             root.localRotation*=Quaternion.Euler((3+1.5f*Mathf.Sin(phase*2))*tuck,-27*tuck,(12+3*Mathf.Sin(phase))*tuck);
             root.localPosition+=before*grip-root.localRotation*grip+
                 tuck*new Vector3(.008f+.017f*Mathf.Sin(phase),.073f+.006f*Mathf.Sin(phase*2),-.082f);
+            float dip=Mathf.Sin(Mathf.PI*reload/ReloadTime);
+            root.localPosition+=new Vector3(0,-.17f*dip,-.04f*kick);
+            root.localRotation*=Quaternion.Euler(-3.6f*kick+16*dip,0,-22*dip);
             for(int i=0;i<joints.Length;i++){
                 var joint=joints[i];
                 var n=joint.name;
