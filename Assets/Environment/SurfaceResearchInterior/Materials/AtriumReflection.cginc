@@ -21,7 +21,7 @@ sampler2D _SoloActors;
 float4 _SoloCenters[2],_SoloAxes[2],_SoloUps[2];
 float _SoloCount;
 // Intersect the reflected ray with each live, camera-oriented character image.
-half4 actorReflection(float3 p,float3 ray) {
+half4 actorReflection(float3 p,float3 ray,float roughness) {
  half4 result=0;
  float best=9;
  [loop] for(int i=0;i<_SoloCount;i++){
@@ -38,10 +38,15 @@ half4 actorReflection(float3 p,float3 ray) {
   if(max(abs(uv.x),abs(uv.y))>.989) continue;
   uv=uv*.5+.5;
   uv.x=(uv.x+i)*.5;
-  half4 a=tex2Dlod(_SoloActors,float4(uv,0,0));
+  // Optical path to the virtual image. Keep both trilinear taps inside this actor's tile.
+  float path=distance(_WorldSpaceCameraPos,p)+t;
+  float lod=clamp(log2(max(1.0,(path-2.5)*.51))+roughness,0,3.5);
+  float pad=exp2(ceil(lod))*(.51/512.0);
+  uv.x=clamp(uv.x,i*.5+pad,(i+1)*.5-pad);
+  half4 a=tex2Dlod(_SoloActors,float4(uv,0,lod));
   if(a.a>.02) {
    best=t;
-   result=half4(a.rgb,a.a*(1-smoothstep(6,9,t)));
+   result=half4(a.rgb/max(a.a,.08),a.a*(1-smoothstep(6,9,t)));
   }
  }
  return result;
@@ -56,7 +61,7 @@ half3 steelLight(float3 p,float3 normal,float rust,float stain) {
  float3 env=texCUBElod(_Atrium,float4(ray,2.1+rust*3)).rgb;
  float led=atriumLED(p,ray,.046+.18*rust);
  float3 shine=env*(.26+.39*grazing)+float3(.72,.88,1)*led*.71;
- half4 actor=actorReflection(p,ray);
+ half4 actor=actorReflection(p,ray,.1+rust*1.15);
  shine=lerp(shine,actor.rgb*.84,actor.a);
  return shine*lerp(float3(1,1,1),float3(.16,.105,.068),rust)*(1-.95*stain);
 }

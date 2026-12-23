@@ -263,6 +263,17 @@ namespace FacilityEscape
             {
                 var anchor=targets[i].transform;
                 var station=anchor.Find("Station/Housing/Plunger");
+                // The foot switch cap sits above the original pedestal collider.
+                if (i == 9)
+                {
+                    var surface = anchor.Find("Station/Housing/Plunger");
+                    if (!surface) surface = anchor.Find("Hoist/Plunger");
+                    if (surface && !surface.GetComponent<Collider>())
+                    {
+                        var pad = surface.gameObject.AddComponent<BoxCollider>();
+                        pad.size = new Vector3(.29f,.29f,.1f);
+                    }
+                }
                 if(station)
                 {
                     plungers[i]=station;

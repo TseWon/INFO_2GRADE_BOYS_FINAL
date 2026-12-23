@@ -204,10 +204,20 @@ namespace FacilityEscape
             PublishTerminalEvent();
         }
 
-        public void ReturnToLobby()
+        public void ReturnToLobby() => ResetToReady(0);
+
+        internal void RetryInRoom()
         {
-            CreateRules();
-            RoundNumber = wrongCount = shockCount = 0;
+            if (!HasAuthority || (Lan != null && !Lan.CanStartRound) || Rules.Stage == EscapeStage.Ready) return;
+            // A fresh snapshot generation invalidates delayed actions and resets both players.
+            ResetToReady(RoundNumber + 1);
+        }
+
+        private void ResetToReady(int generation)
+        {
+            if (!CreateRules()) return;
+            RoundNumber = generation;
+            wrongCount = shockCount = 0;
             terminalEventSent = false;
             onRoundStarted.Invoke();
             PublishState();

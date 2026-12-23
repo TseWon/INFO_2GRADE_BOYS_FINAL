@@ -10,7 +10,8 @@ namespace FacilityEscape
         public EscapeChapter chapter;
         public double roomTime;
         public string inputA = "", inputB = "";
-        public int mistakesA, mistakesB, openedCases, solvedLocks;
+        public int mistakesA, mistakesB, openedCases;
+        public bool FinalBoard => chapter == EscapeChapter.SafeRoom && openedCases == 3;
         public double elapsed, chaseElapsed, holdAUntil, holdBUntil, braceUntil, gateProgress;
         public int heartsA = 3, heartsB = 3, evidence, lifted, exited, braceRole = -1;
         public int[] code = { 4, 7, 2 }, entry = { 0, 0, 0 };
@@ -54,6 +55,7 @@ namespace FacilityEscape
             if (dt < 0 || double.IsNaN(dt) || double.IsInfinity(dt)) throw new ArgumentOutOfRangeException(nameof(dt));
             if (State.chapter == EscapeChapter.SafeRoom)
             {
+                if (State.FinalBoard) return;
                 State.roomTime += dt;
                 if (State.roomTime >= 180) Fail("전기톱이 문을 뚫었습니다.");
                 return;
@@ -86,17 +88,13 @@ namespace FacilityEscape
         }
         // Row 2 from column 1 and column 3 from row 1 share the same 1.
         public const string Grid = "8572" + "1316" + "6248" + "3795";
-        public const string Horizontal = "1316", Vertical = "7149";
         public static readonly string[] ButtonLabels = { "파랑", "노랑", "빨강", "초록", "하양" };
 
         private bool EnterRoomCode(int bit, int action)
         {
             bool a = bit == 1;
-            bool note = (State.openedCases & bit) != 0;
-            if ((State.solvedLocks & bit) != 0 || (note && State.openedCases != 3)) return false;
+            if ((State.openedCases & bit) != 0) return false;
             string input = a ? State.inputA : State.inputB;
-            // Separate the case and exit commands so delayed key presses cannot cross stages.
-            int first = note ? 40 : 30;
             if (action == 22)
             {
                 if (input.Length == 0) return false;
@@ -104,22 +102,17 @@ namespace FacilityEscape
             }
             else
             {
-                int key = action - first;
-                if (key < 0 || key > 9 || (!note && !a && (key < 1 || key > 5))) return false;
+                int key = action - 30;
+                if (key < 0 || key > 9 || (!a && (key < 1 || key > 5))) return false;
                 input += (char)('0' + key);
-                string answer = note ? (a ? Horizontal : Vertical) : (a ? "1664" : "43152");
+                string answer = a ? "1664" : "43152";
                 if (input.Length == answer.Length)
                 {
                     if (input != answer)
                     {
                         if (a) State.mistakesA++; else State.mistakesB++;
                     }
-                    else if (!note) State.openedCases |= bit;
-                    else
-                    {
-                        State.solvedLocks |= bit;
-                        if (State.solvedLocks == 3) State.chapter = EscapeChapter.Won;
-                    }
+                    else State.openedCases |= bit;
                     input = "";
                 }
             }

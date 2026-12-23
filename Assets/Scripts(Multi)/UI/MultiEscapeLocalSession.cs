@@ -66,7 +66,7 @@ namespace FacilityEscape
                 lan.Changed += NetworkChanged;
                 game.onRoundStarted.AddListener(RoundStarted);
             }
-            switchButton.clicked += SwitchRole; restartButton.clicked += StartRound; startButton.clicked += StartRound;
+            switchButton.clicked += SwitchRole; restartButton.clicked += Retry; startButton.clicked += StartOrRetry;
             game.StateChanged += Refresh;
             game.onWrongAnswer.AddListener(Wrong);
             game.onElectricShock.AddListener(Shock);
@@ -98,8 +98,8 @@ namespace FacilityEscape
                 game.onRoundStarted.RemoveListener(RoundStarted);
             }
             if (switchButton != null) switchButton.clicked -= SwitchRole;
-            if (restartButton != null) restartButton.clicked -= StartRound;
-            if (startButton != null) startButton.clicked -= StartRound;
+            if (restartButton != null) restartButton.clicked -= Retry;
+            if (startButton != null) startButton.clicked -= StartOrRetry;
             if (game != null)
             {
                 game.StateChanged -= Refresh;
@@ -214,10 +214,10 @@ namespace FacilityEscape
                 SetMouseCaptured(true);
             if (Input.GetKeyDown(KeyCode.Tab) && game.Campaign?.State.chapter != EscapeChapter.SafeRoom) SwitchRole();
             bool typing = addressField != null && addressField.Contains(root.focusController.focusedElement as VisualElement);
-            if (!typing && (Input.GetKeyDown(KeyCode.R) ||
-                (Input.GetKeyDown(KeyCode.Space) && game.Rules != null &&
+            if (!typing && Input.GetKeyDown(KeyCode.R)) Retry();
+            else if (!typing && Input.GetKeyDown(KeyCode.Space) && game.Rules != null &&
                 (game.Rules.Stage == EscapeStage.Ready || game.Rules.Stage == EscapeStage.Failed ||
-                (game.Campaign != null && game.Campaign.Rules.Terminal))))) StartRound();
+                 (game.Campaign != null && game.Campaign.Rules.Terminal))) StartOrRetry();
 #endif
             if (noticeLabel != null) noticeLabel.text = Time.realtimeSinceStartupAsDouble < noticeUntil ? notice : "";
             crosshair?.EnableInClassList("hidden", !CanLook());
@@ -227,7 +227,7 @@ namespace FacilityEscape
                 // A can prepare a headset and mute preference before the escape unlocks its microphone.
                 microphoneField?.SetEnabled(true);
                 microphoneMute?.SetEnabled(lan.IsBusy);
-                if (microphoneMute != null) microphoneMute.text = lan.Voice.Muted ? "UNMUTE MIC" : "MUTE MIC";
+                if (microphoneMute != null) microphoneMute.text = lan.Voice.Muted ? "마이크 켜기" : "음소거";
             }
         }
 
@@ -261,9 +261,21 @@ namespace FacilityEscape
             crosshair?.EnableInClassList("hidden", !CanLook());
         }
 
+        internal void Retry()
+        {
+            if (!Application.isPlaying || (game.Campaign != null && game.Campaign.PlayingScare)) return;
+            game.RetryInRoom();
+        }
+
+        private void StartOrRetry()
+        {
+            if (game.Rules.Stage == EscapeStage.Ready) StartRound();
+            else Retry();
+        }
+
         public void StartRound()
         {
-            if (!Application.isPlaying || (lan != null && !lan.CanStartRound)) return;
+            if (!Application.isPlaying || (game.Campaign != null && game.Campaign.PlayingScare) || (lan != null && !lan.CanStartRound)) return;
             noticeUntil = 0;
             SelectRole(EscapeRole.HostA);
             playerA.ResetView(); playerB.ResetView();
@@ -338,7 +350,7 @@ namespace FacilityEscape
                     statusLabel.text = "WAITING / TWO LOCKS";
                     modalTitle.text = "RELEASE THE RESTRAINTS";
                     modalBody.text = "A reads the printed manual. B describes and operates the controls.\n\nMove the mouse to look. Aim at a control and left-click. Esc releases the cursor; click the room to resume. Tab switches roles.";
-                    startButton.text = "SPACE / START";
+                    startButton.text = "게임 시작    Space";
                     break;
                 case EscapeStage.ColorLock:
                     statusLabel.text = rules.ColorLockoutSeconds > 0 ? $"PANEL LOCKED / {rules.ColorLockoutSeconds:0.0}s"
@@ -356,18 +368,21 @@ namespace FacilityEscape
                     statusLabel.text = "TEAM FAILED / CONTROLS DISABLED";
                     modalTitle.text = "TIME RAN OUT";
                     modalBody.text = "The team did not release both locks in time.\nUse the printed manual.";
-                    startButton.text = "SPACE / TRY AGAIN";
+                    startButton.text = "다시하기    Space";
                     break;
             }
             if (lan != null)
             {
                 switchButton.AddToClassList("hidden");
-                connectionLabel.text = lan.Status;
-                connectionControls.EnableInClassList("hidden", rules.Stage != EscapeStage.Ready);
+                connectionLabel.text = lan.Connected && rules.Stage == EscapeStage.Ready
+                    ? (lan.IsHost ? "두 명 모두 연결됨  ·  준비되면 게임을 시작하세요." : "두 명 모두 연결됨  ·  호스트의 시작을 기다리는 중")
+                    : lan.Status;
+                connectionControls.EnableInClassList("hidden", rules.Stage != EscapeStage.Ready || lan.Connected);
                 connectionLabel.EnableInClassList("hidden", rules.Stage != EscapeStage.Ready);
                 inviteButton?.EnableInClassList("hidden",!lan.CanCopyInvite);
                 hostButton.SetEnabled(!lan.IsBusy); joinButton.SetEnabled(!lan.IsBusy); addressField.SetEnabled(!lan.IsBusy);
                 leaveButton.EnableInClassList("hidden", !lan.IsBusy);
+                lobbyLeaveButton.text = lan.Connected ? "방 나가기" : "취소";
                 lobbyLeaveButton.EnableInClassList("hidden", !lan.IsBusy);
                 startButton.SetEnabled(lan.CanStartRound); restartButton.SetEnabled(lan.CanStartRound);
                 startButton.EnableInClassList("hidden", rules.Stage == EscapeStage.Ready && !lan.CanStartRound);

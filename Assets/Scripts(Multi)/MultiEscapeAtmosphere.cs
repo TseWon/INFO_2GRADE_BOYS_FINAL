@@ -512,7 +512,7 @@ namespace FacilityEscape
                     flashlight.intensity = 2.8f * flicker;
                 }
             }
-            saw.volume = .3f * (state.chapter == EscapeChapter.SafeRoom && state.roomTime >= 120 ? .65f : chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0);
+            saw.volume = .3f * (state.chapter == EscapeChapter.SafeRoom && !state.FinalBoard && state.roomTime >= 120 ? .65f : chase ? Mathf.Lerp(.55f, .05f, Mathf.Clamp01(distance / 25)) : 0);
             saw.transform.position = campaign.killer.position + Vector3.up;
             saw.spatialBlend = state.chapter == EscapeChapter.SafeRoom ? 0 : 1; saw.minDistance = 2; saw.maxDistance = 35;
             saw.pitch = chase ? campaign.Rules.WindingUp ? 1.5f : campaign.Rules.Rushing ? 1.8f : campaign.Rules.Distracted ? .75f : 1 + Mathf.Sin(Time.unscaledTime * 2) * .08f : 1;

@@ -1,0 +1,68 @@
+run1798029681
+PASS startup
+PASS connected
+PASS chair
+PASS colors
+PASS symbols
+PASS release to search
+PASS evidence 0
+PASS evidence 1
+PASS evidence 2
+PASS cipher
+PASS chase
+PASS shutter
+PASS relays
+PASS lure
+PASS gate
+PASS boost
+PASS lower rope
+PASS partner climbs
+PASS land
+PASS isolation
+PASS final board
+PASS stable 4x4
+PASS same room ready
+PASS chair
+PASS colors
+PASS symbols
+PASS release to search
+PASS second start
+PASS second evidence 0
+PASS second evidence 1
+PASS second evidence 2
+PASS second chase
+PASS killer catch
+PASS death retry
+A.log errors 0 []
+B.log errors 0 []
+A.log warnings/errors 0
+B.log warnings/errors 0
+run1798029774
+PASS startup
+PASS connected
+PASS chair
+PASS colors
+PASS symbols
+PASS release to search
+PASS evidence 0
+PASS evidence 1
+PASS evidence 2
+PASS cipher
+PASS chase
+PASS shutter
+PASS relays
+PASS lure
+PASS gate
+PASS boost
+PASS lower rope
+PASS partner climbs
+PASS land
+PASS isolation
+PASS incorrect case codes
+PASS final board
+PASS stable 4x4
+PASS same room ready
+A.log errors 0 []
+B.log errors 0 []
+A.log warnings/errors 0
+B.log warnings/errors 0

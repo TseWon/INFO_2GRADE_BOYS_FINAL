@@ -66,7 +66,7 @@ namespace FacilityEscape
                     player.FaceBooth();
                 }
             }
-            float progress = Mathf.Clamp01(((float)State.roomTime-120)/60);
+            float progress = State.FinalBoard ? 0 : Mathf.Clamp01(((float)State.roomTime-120)/60);
             for (int i=0;i<2;i++)
             {
                 if (notes[i])

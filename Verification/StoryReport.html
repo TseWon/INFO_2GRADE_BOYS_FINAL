@@ -1,0 +1,33 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIGNAL ZERO · 솔로 플레이 검증</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1100px;padding:4vw;background:#10171b;color:#e3e9ea;font:16px/1.75 "Malgun Gothic",sans-serif;word-break:keep-all}
+header{color:#72e1be;letter-spacing:.14em;font:bold 13px monospace}h1{font-size:clamp(24px,4vw,38px);line-height:1.25;margin:18px 0}
+video{width:100%;background:#000;border:1px solid #30434b}nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}button{background:#19272e;color:#d7e6e8;padding:10px 14px;border:1px solid #38505c;border-radius:5px;cursor:pointer}button:hover,button:focus{border-color:#73e4bf}time,a{color:#78e7c5}h2{margin:30px 0 10px;border-top:1px solid #36505c;padding-top:16px;font-size:21px}p{margin:.5em 0;color:#c6d3d9}b{color:#fff}small{color:#aec0c9}li{margin-bottom:9px}
+</style>
+<header>SIGNAL ZERO &nbsp; / &nbsp; SOLO CAMPAIGN</header>
+<h1>추격전부터 마지막 무전까지</h1>
+<video id="run" controls preload="metadata" src="SignalZero-Chase.mp4"></video>
+<nav><button onclick="const v=document.getElementById('run');v.currentTime=0;v.play()"><time>00:00</time> 추격 시작</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=16;v.play()"><time>00:16</time> 잔해 아래 통과</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=29;v.play()"><time>00:29</time> 방화 셔터</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=55;v.play()"><time>00:55</time> 보관실 수색</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=83;v.play()"><time>01:23</time> 비상 전원</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=96;v.play()"><time>01:36</time> 냉각관 폭발</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=134;v.play()"><time>02:14</time> 격리문과 정전</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=136;v.play()"><time>02:16</time> 환풍구 추격</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=162;v.play()"><time>02:42</time> 두 번째 레버</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=166;v.play()"><time>02:46</time> 출구 붕괴</button>
+<button onclick="const v=document.getElementById('run');v.currentTime=173.5;v.play()"><time>02:53</time> 단 한 명의 생존자</button></nav>
+<p>환풍구의 두 번째 레버를 당겨도 N의 추격이 계속돼 방향을 바꾸는 동안 잡혔다. 셔터가 작동하는 약 0.7초 동안 추격이 멈추도록 수정하고 같은 속도로 다시 통과했다. 영상은 환풍구 진입 시점에서 수정 후 녹화한 장면으로 이어진다.</p><h2>스토리 진행</h2>
+<ol>
+<li><b>12월 24일, 연구소 정문</b>　실종된 연구원 N을 찾고 PROJECT NULL 기록을 회수하는 임무를 받는다. 수첩에서 폐쇄 연도 1953년을 확인해 정문을 연다.</li>
+<li><b>승강기 추락</b>　보안 구역을 지나 승강기에 오른다. 천장에서 케이블이 끊어지는 소리가 들리고 승강기가 지하 2층으로 추락한다. 갈라진 벽을 밀고 격리실로 이동한다.</li>
+<li><b>연구실과 비상 무전</b>　실험 기록에는 N의 실종 이틀 뒤에 작성된 동의서와 투약 후의 폭력성, 빛을 피하는 반응이 적혀 있다. 성조기 조각을 복원하고 철수일 1224를 입력하자 격리실을 열지 말라는 N의 녹음이 재생된다. 녹음이 끝난 뒤 같은 목소리가 등 뒤에서 들린다.</li>
+<li><b>격리 실패</b>　무너지는 통로와 펌프실을 지나 선반 뒤에서 수색을 피한다. 비상 전원을 복구하자 경보가 울린다. 냉각관이 터진 곳을 우회해 격리문을 닫고 정전 속에서 환풍구로 탈출한다.</li>
+<li><b>단 한 명의 생존자</b>　N이 출구 철창을 뜯는 순간 구조물이 떨어진다. 시설은 눈 아래로 사라지고 회수한 기록은 기밀로 봉인된다. N의 생사는 확인되지 않는다. 무전기에서 뒤틀린 캐럴이 다시 흘러나온다.</li>
+</ol>
+<h2>검증 범위</h2>
+<p>메뉴에서 시작해 정문 오답과 정답, 승강기, 균열 벽, 일지 4개, 슬라이딩 퍼즐 24수, 무전, 추격 실패와 재시도, 탈출과 엔딩을 확인했다. 누락된 SoloScene4 참조를 복구하고 Windows 빌드 목록에 메뉴와 마지막 환풍구 챕터를 반영했다.</p>
+<p>Unity 에디터 플레이 모드에서 자동 조작했다. 추격 전의 긴 이동은 위치 이동과 상호작용 호출로 단축했다. 영상 구간은 캐릭터 충돌을 적용해 연속 이동했고 레버와 출구는 게임의 상호작용 함수를 호출했다. 멀티플레이는 규칙 검사 150개를 통과했다. 두 PC를 연결한 통신과 배포 빌드는 검증 범위에 포함되지 않는다.</p>
+<small>이 페이지와 SignalZero-Chase.mp4를 같은 폴더에 두면 영상을 재생할 수 있다.</small></html>

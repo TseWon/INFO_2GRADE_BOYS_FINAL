@@ -1,0 +1,3 @@
+SMOKE: 1013 True0 ScanSocket 1 000 1 ScanSocket 3 000 2 ScanSocket 7 000 3 Interact_3 7 100 4 Interact_4 7 110 5 Interact_5 7 111 6 Interact_6 7 111 두 사람이 문 앞에 모여야 합니다. 9 [E 유지]  동료 받쳐 주기 brace=1 lure=0 15 [E]  소음 버튼 누르기 · 5초 지연 brace=1 lure=1 16 소음 장치 작동 중 brace=1 lure=3 grab=True result=None after=Flex retry=다시하기 code=None grab=True result=None after=Flex retry=다시하기 code=None won=1 3 1 6 retry=Won Escaped
+RETRY BEFORE (x:210.38, y:508.15, width:228.18, height:58.26) True True Failed
+RETRY AFTER True Chair 2
