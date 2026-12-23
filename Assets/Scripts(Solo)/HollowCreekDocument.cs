@@ -22,8 +22,15 @@ namespace HollowCreek
             if (campaign == null) campaign = FindFirstObjectByType<HollowCreekCampaign>();
         }
 
+        Light halo;
+        bool read;
+        void Start()
+        {
+            if(campaign && (campaign.sceneNumber==2 || campaign.sceneNumber==3))halo=LabHint.Create(transform);
+        }
         void Update()
         {
+            if(halo)LabHint.Refresh(halo,campaign,marker,!read && Available);
             if (marker == null) return;
             marker.gameObject.SetActive(Available);
             marker.localScale = Vector3.one * (.055f + Mathf.Sin(Time.time * 3f) * .009f);
@@ -31,11 +38,12 @@ namespace HollowCreek
 
         public void Use()
         {
-            if (Available) campaign.ReadDocument(this);
+            if (Available) { read=true; campaign.ReadDocument(this); }
         }
 
         void OnDisable()
         {
+            if(halo)halo.enabled=false;
             if (marker != null) marker.gameObject.SetActive(false);
         }
     }

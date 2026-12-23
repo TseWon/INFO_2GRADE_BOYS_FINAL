@@ -60,7 +60,12 @@ namespace FacilityEscape
         private readonly System.Random puzzleRandom = new System.Random();
 
         private void Awake() => CreateRules();
-        private void Start() { if (startAutomatically) StartRound(); }
+        private void Start()
+        {
+            if (gameObject.scene.name == "MultiScene1")
+                HollowCreek.FestivalMenu.SetMaster(HollowCreek.FestivalMenu.Master, gameObject.scene.name);
+            if (startAutomatically) StartRound();
+        }
 
         private bool CreateRules(bool newRound = false)
         {

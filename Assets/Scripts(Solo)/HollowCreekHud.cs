@@ -25,9 +25,35 @@ namespace HollowCreek
             if (root != null) root.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
         }
         Label shelter;
+        readonly Label[] baySigns=new Label[2];
+        void UpdateShelterSigns()
+        {
+            for(int i=0;i<2;i++){
+                var sign=baySigns[i];
+                int side=i==0?-1:1;
+                if(!campaign || IsOpen || !campaign.ShelterDestination(side,out var goal)){
+                    sign.style.display=DisplayStyle.None;
+                    continue;
+                }
+                var camera=campaign.player.viewCamera;
+                var v=camera.WorldToViewportPoint(goal);
+                float x=v.z>0?v.x:(camera.transform.InverseTransformPoint(goal).x<0?0:1);
+                float distance=Vector3.Distance(camera.transform.position,goal);
+                string arrow=x<.1f?"◀":x>.9f?"▶":v.z<=0?"↶":"▼";
+                string text=arrow+"  은신처  "+Mathf.CeilToInt(distance)+" m";
+                if(sign.text!=text)sign.text=text;
+                sign.style.left=Length.Percent(100*Mathf.Clamp(x,.14f,.86f));
+                sign.style.top=Length.Percent(100*Mathf.Clamp(v.z>0?1-v.y:.5f,.33f,.74f));
+                sign.style.display=DisplayStyle.Flex;
+            }
+            if(baySigns[0].style.display.value==DisplayStyle.Flex &&
+               Mathf.Abs(baySigns[0].style.left.value.value-baySigns[1].style.left.value.value)*root.contentRect.width<17000)
+                baySigns[1].style.top=Length.Percent(baySigns[0].style.top.value.value+10);
+        }
         void LateUpdate()
         {
             if(shelter==null)return;
+            UpdateShelterSigns();
             string hint=campaign && !IsOpen ? campaign.ShelterHint() : null;
             shelter.style.display=hint==null ? DisplayStyle.None : DisplayStyle.Flex;
             if(hint!=null && shelter.text!=hint)shelter.text=hint;
@@ -63,6 +89,20 @@ namespace HollowCreek
             shelter.style.paddingLeft=shelter.style.paddingRight=20;
             shelter.style.paddingTop=shelter.style.paddingBottom=9;
             shelter.style.display=DisplayStyle.None;
+            for(int i=0;i<2;i++){
+                var sign=baySigns[i]=new Label { pickingMode=PickingMode.Ignore };
+                root.Add(sign);
+                sign.style.position=Position.Absolute;
+                sign.style.width=164;
+                sign.style.marginLeft=-82;
+                sign.style.height=40;
+                sign.style.fontSize=19;
+                sign.style.unityFontStyleAndWeight=FontStyle.Bold;
+                sign.style.unityTextAlign=TextAnchor.MiddleCenter;
+                sign.style.backgroundColor=new Color(.32f,1,.68f,.96f);
+                sign.style.color=new Color(.015f,.07f,.05f);
+                sign.style.display=DisplayStyle.None;
+            }
             prompt = Label(root, "", "prompt");
             subtitle = Label(root, "", "subtitle");
             qteBox = Element(root, "qte-box"); qte = Label(qteBox, "X  손을 잡으세요!", "qte");
@@ -329,8 +369,8 @@ namespace HollowCreek
                     apply(state);
                 };
             }
-            Range("전체 음량",0,1,AudioListener.volume,v => {
-                AudioListener.volume = v; PlayerPrefs.SetFloat("Festival.Master",v);
+            Range("전체 음량",0,1,FestivalMenu.Master,v => {
+                FestivalMenu.SetMaster(v,gameObject.scene.name); PlayerPrefs.SetFloat("Festival.Master",v);
             });
             Range("화면 밝기",.35f,1,PlayerPrefs.GetFloat("HC.Brightness",1),v => {
                 PlayerPrefs.SetFloat("HC.Brightness",v); Dim(v);
@@ -424,7 +464,7 @@ namespace HollowCreek
 
         static System.Collections.IEnumerator RevealLoss(VisualElement mark,Button menu)
         {
-            yield return new WaitForSeconds(2f);
+            yield return new WaitForSecondsRealtime(2f);
             for(float t=0;t<2.5f;t+=Time.unscaledDeltaTime){
                 mark.style.opacity=Mathf.SmoothStep(0,1,t/2.15f);
                 menu.style.opacity=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.7f,2.5f,t));
@@ -441,14 +481,21 @@ namespace HollowCreek
             HollowCreekSession.NewGame();
             UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
         }
-        public void EndScreen(bool escaped, Action retry, Action home)
+        public void EndScreen(bool escaped)
         {
-            if(!escaped && campaign && (campaign.sceneNumber==4 || campaign.shelterCaught)){ DuctLoss(); return; }
-            Open(escaped ? "단 한 명의 생존자" : "수색 신호 소실", escaped ?
-                "지반이 내려앉고 연구시설이 눈 아래로 사라졌다.\n\n회수한 PROJECT NULL 기록은 기밀로 봉인됐다.\n연구원 N의 생사는 끝내 확인되지 않았다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— SIGNAL : ZERO RESEARCH COMPLEX / END —" :
-                "N에게 붙잡혔습니다.\nSHIFT로 달리고 CTRL 또는 C로 잔해 아래를 통과하세요.\n닫힌 방에서는 환풍구를 찾아야 합니다.", false);
-            if (!escaped) Button(actions, "추격전 다시 시작", () => { canClose=true; Close(); retry(); });
-            Button(actions, "연구소 앞으로", home);
+            if(!escaped) DuctLoss();
+            else {
+                Open("단 한 명의 생존자",
+                    "지반이 내려앉고 연구시설이 눈 아래로 사라졌다.\n\n회수한 PROJECT NULL 기록은 기밀로 봉인됐다.\n연구원 N의 생사는 끝내 확인되지 않았다.\n\n무전기 너머로, 뒤틀린 캐럴이 한 번 더 흘렀다.\n— SIGNAL : ZERO RESEARCH COMPLEX / END —", false);
+                Button(actions,"메인 메뉴",GoToMenu);
+            }
+            StartCoroutine(ReturnAfterResult(escaped ? 15f : 10f));
+        }
+
+        static System.Collections.IEnumerator ReturnAfterResult(float delay)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            GoToMenu();
         }
         public void SetMission(string text) { if (objective.text != text) objective.text = text; }
         AudioSource dial;

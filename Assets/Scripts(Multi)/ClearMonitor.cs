@@ -13,7 +13,7 @@ namespace FacilityEscape
     public sealed class ClearMonitor : MonoBehaviour
     {
         static ClearMonitor current;
-        readonly Queue<string> events = new Queue<string>();
+
         const int Port = 8787;
         readonly string session = Guid.NewGuid().ToString("N");
         string key;
@@ -35,26 +35,199 @@ namespace FacilityEscape
             DontDestroyOnLoad(go);
             current = go.AddComponent<ClearMonitor>();
             current.page = Encoding.UTF8.GetBytes(Resources.Load<TextAsset>("ClearMonitorPage").text);
-            current.RefreshState();
+            Application.runInBackground=true;
         }
 #endif
         public static void SoloClear() { if (current) current.Add(false); }
         public static void MultiClear() { if (current) current.Add(true); }
 
+        readonly Queue<string> recent=new Queue<string>();
         void Add(bool isMulti)
         {
             if (isMulti) multi++; else solo++;
-            events.Enqueue("[" + (solo+multi) + "," + (isMulti ? 1 : 0) + "," +
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "]");
-            if (events.Count > 50) events.Dequeue();
-            RefreshState();
+            local.lastClear=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            local.lastMulti=isMulti;
+            recent.Enqueue((isMulti?"M":"S")+local.lastClear);
+            if(recent.Count>50)recent.Dequeue();
+            local.history=string.Join(",",recent);
+            if(!isMulti)finishedSolo=HollowCreek.HollowCreekSession.Rules;
+            nextReport=0;
         }
 
-        void RefreshState()
+        // No invitations, names, codes, or dashboard keys are sent in discovery packets.
+        [Serializable] sealed class Report
         {
-            state = Encoding.UTF8.GetBytes("{\"session\":\"" + session + "\",\"solo\":" + solo + ",\"multi\":" + multi +
-                ",\"events\":[" + string.Join(",", events) + "]}");
+            public string protocol, session, mode, stage, detail, role;
+            public int sequence, solo, multi, step, steps, round, volume;
+            public long lastClear;
+            public string history;
+            public bool lastMulti;
         }
+
+        [Serializable] sealed class Station
+        {
+            public Report game;
+            public string ip;
+            public int age;
+            [NonSerialized] public float seen;
+        }
+
+        [Serializable] sealed class Dashboard
+        {
+            public string session;
+            public int solo, multi;
+            public bool discovery;
+            public List<Station> stations=new List<Station>();
+        }
+
+        const int BeaconPort=8790;
+        readonly Dashboard dashboard=new Dashboard();
+        readonly Report local=new Report();
+        UdpClient receive, send;
+        WifiNetwork network;
+        MultiEscapeGame game;
+        float nextReport;
+        string previousStage;
+        int previousStep;
+        HollowCreek.HollowCreekRules finishedSolo;
+        static int CountBits(int bits)
+        {
+            int n=0;
+            while(bits>0){n+=bits&1;bits>>=1;}
+            return n;
+        }
+
+        void StageInfo(int index,string title,string detail="")
+        {
+            local.step=index;
+            local.stage=title;
+            local.detail=detail;
+        }
+
+        void Sample()
+        {
+            var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            local.volume=Mathf.RoundToInt(AudioListener.volume*100);
+            local.round=0; local.role="";
+            if(scene.StartsWith("SoloScene",StringComparison.Ordinal)){
+                local.mode="solo";local.steps=5;
+                var r=HollowCreek.HollowCreekSession.Rules;
+                if(finishedSolo==r){StageInfo(5,"탈출 성공");return;}
+                switch(r.stage){
+                    case HollowCreek.Stage.Arrival: StageInfo(1,"연구소 입구",r.profileRead?"수첩 확인 · 출입 인증":"임무 수첩 찾기");break;
+                    case HollowCreek.Stage.Entrance: StageInfo(1,"정문 해제");break;
+                    case HollowCreek.Stage.Lift: StageInfo(2,"승강기");break;
+                    case HollowCreek.Stage.Rescue: StageInfo(2,"추락 · 구조");break;
+                    case HollowCreek.Stage.Acrostic: StageInfo(2,"정비실",r.passageOpen?"통로 개방":"암호 해독");break;
+                    case HollowCreek.Stage.WeakWall: StageInfo(2,"지하 감옥",r.passageOpen?"통로 개방":"탈출구 찾기");break;
+                    case HollowCreek.Stage.Search: StageInfo(3,"연구소 수색","연구일지 "+CountBits(r.notes)+" / 4");break;
+                    case HollowCreek.Stage.Radio: StageInfo(3,"구조 무전","연구일지 "+CountBits(r.notes)+" / 4");break;
+                    case HollowCreek.Stage.Chase: StageInfo(4,"추격전");break;
+                    case HollowCreek.Stage.Sealed: StageInfo(4,"전력 차단 · 환풍구 찾기");break;
+                    case HollowCreek.Stage.Vent: StageInfo(5,"환풍구 추격");break;
+                    case HollowCreek.Stage.Ending: StageInfo(5,"최종 탈출 중");break;
+                    default: StageInfo(previousStep,"게임 오버",previousStage);return;
+                }
+            }else if(scene=="MultiScene1"){
+                local.mode="multi";local.steps=5;
+                if(!game)game=FindAnyObjectByType<MultiEscapeGame>();
+                if(!game||game.Rules==null){StageInfo(0,"준비 중");return;}
+                var lan=game.Lan;
+                local.role=lan&&lan.IsHost?"호스트":lan&&lan.Connected?"참가자":"";
+                local.round=game.RoundNumber;
+                var rules=game.Rules;
+                var c=game.Campaign?game.Campaign.State:null;
+                if(rules.Stage==EscapeStage.Ready){
+                    if(game.Result==TeamResult.Clear){StageInfo(5,"탈출 성공");return;}
+                    if(game.Result==TeamResult.GameOver){StageInfo(previousStep,"게임 오버",previousStage);return;}
+                    StageInfo(0,lan&&lan.Connected?"시작 대기":"접속 대기");
+                }else if(rules.Stage==EscapeStage.Failed || c?.chapter==EscapeChapter.Failed){
+                    StageInfo(previousStep,"탈출 실패",previousStage);return;
+                }else if(rules.Stage==EscapeStage.ColorLock)StageInfo(1,"색상 잠금",rules.ColorProgress+" / "+rules.ColorCount);
+                else if(rules.Stage==EscapeStage.SymbolLock)StageInfo(2,"기호 잠금");
+                else if(c==null||c.chapter==EscapeChapter.Chair)StageInfo(2,"구속 해제");
+                else if(c.chapter==EscapeChapter.Search)StageInfo(3,"단서 수색","단서 "+CountBits(c.evidence)+" / 3");
+                else if(c.chapter==EscapeChapter.Chase)StageInfo(4,"추격전",c.gateOpen?"게이트 개방":"전원 "+CountBits(c.powerRelays)+" / 2");
+                else if(c.chapter==EscapeChapter.SafeRoom)StageInfo(5,c.FinalBoard?"최종 보드":"안전실","상자 "+CountBits(c.openedCases)+" / 2");
+                else StageInfo(5,"탈출 성공");
+            }else{
+                local.mode="menu";local.steps=0;StageInfo(0,"메뉴 대기");
+                return;
+            }
+            previousStage=local.stage;previousStep=local.step;
+        }
+
+        void StartDiscovery()
+        {
+            try{
+                receive=new UdpClient(AddressFamily.InterNetwork);
+                receive.ExclusiveAddressUse=false;
+                receive.Client.SetSocketOption(SocketOptionLevel.Socket,SocketOptionName.ReuseAddress,true);
+                receive.Client.Bind(new IPEndPoint(IPAddress.Any,BeaconPort));
+                send=new UdpClient(new IPEndPoint(network.Address,0)){EnableBroadcast=true};
+                send.Ttl=1;
+            }catch(SocketException){StopDiscovery();}
+        }
+
+        void StopDiscovery()
+        {
+            receive?.Close();receive=null;
+            send?.Close();send=null;
+        }
+
+        void Record(Report report,string ip,float now)
+        {
+            var station=dashboard.stations.Find(x=>x.game.session==report.session);
+            if(station==null){
+                if(dashboard.stations.Count>=128){
+                    int stale=dashboard.stations.FindIndex(x=>x.game.session!=session && now-x.seen>60);
+                    if(stale<0)return;
+                    dashboard.stations.RemoveAt(stale);
+                }
+                station=new Station();
+                dashboard.stations.Add(station);
+            }else if(report!=local && (station.ip!=ip || report.sequence<=station.game.sequence ||
+                report.solo<station.game.solo || report.multi<station.game.multi))return;
+            station.ip=ip;station.seen=now;station.game=report;
+        }
+
+        void Publish(float now)
+        {
+            Sample();
+            local.protocol="Facility.Progress.1";local.session=session;local.sequence++;local.solo=solo;local.multi=multi;
+            Record(local,network.Address.ToString(),now);
+            dashboard.discovery=false;
+            if(receive!=null && send!=null){
+                try{
+                    var data=Encoding.UTF8.GetBytes(JsonUtility.ToJson(local));
+                    send.Send(data,data.Length,new IPEndPoint(network.Broadcast,BeaconPort));
+                    for(int i=0;i<128 && receive.Available>0;i++){
+                        IPEndPoint from=null;
+                        var packet=receive.Receive(ref from);
+                        if(!network.Contains(from.Address)||packet.Length>1400)continue;
+                        Report peer;
+                        try{peer=JsonUtility.FromJson<Report>(Encoding.UTF8.GetString(packet));}
+                        catch(ArgumentException){continue;}
+                        if(peer==null||peer.protocol!="Facility.Progress.1"||peer.session==session||
+                           !Guid.TryParseExact(peer.session,"N",out _)||peer.sequence<=0||
+                           peer.solo<0||peer.multi<0||peer.solo>100000||peer.multi>100000||
+                           peer.steps<0||peer.steps>5||peer.step<0||peer.step>peer.steps||
+                           (peer.mode!="solo"&&peer.mode!="multi"&&peer.mode!="menu"))continue;
+                        Record(peer,from.Address.ToString(),now);
+                    }
+                    dashboard.discovery=true;
+                }catch(SocketException){StopDiscovery();}
+            }
+            dashboard.session=session;
+            dashboard.solo=dashboard.multi=0;
+            foreach(var x in dashboard.stations){
+                x.age=(int)(now-x.seen);
+                dashboard.solo+=x.game.solo;
+                dashboard.multi+=x.game.multi;
+            }
+            state=Encoding.UTF8.GetBytes(JsonUtility.ToJson(dashboard));
+        }
+
 
         static string LoadKey()
         {
@@ -74,23 +247,38 @@ namespace FacilityEscape
         void Update()
         {
             if (Input.GetKeyDown(KeyCode.F8)) visible = !visible;
-            if (Time.realtimeSinceStartup < checkAt) return;
-            checkAt = Time.realtimeSinceStartup + 5;
-            try
-            {
-                var wifi = WifiNetwork.Current();
-                if (listener != null && wifi != null && ((IPEndPoint)listener.LocalEndpoint).Address.Equals(wifi.Address)) return;
-                StopServer();
-                if (wifi == null) return;
-                if (key == null) key = LoadKey();
-                var server = new TcpListener(wifi.Address, Port);
-                try { server.Start(12); }
-                catch (SocketException) { server.Stop(); return; }
-                listener = server;
-                address = "http://" + wifi.Address + ":" + Port + "/" + key;
-                new Thread(() => Listen(server, wifi)) { IsBackground = true, Name = "Clear monitor" }.Start();
+            float now=Time.realtimeSinceStartup;
+            if(now>=checkAt){
+                checkAt=now+5;
+                try{
+                    var wifi=WifiNetwork.Current();
+                    if(wifi==null || network==null || !wifi.Address.Equals(network.Address) || !wifi.Broadcast.Equals(network.Broadcast)){
+                        StopServer();
+                        network=wifi;
+                        dashboard.stations.Clear();
+                        if(wifi==null)return;
+                    }
+                    if(receive==null)StartDiscovery();
+                    if(listener==null){
+                        if(key==null)key=LoadKey();
+                        Publish(now);
+                        // Another game running on the same computer may already own the default port.
+                        for(int port=Port;port<Port+8;port++){
+                            var server=new TcpListener(wifi.Address,port);
+                            try{server.Start(12);}
+                            catch(SocketException){server.Stop();continue;}
+                            listener=server;
+                            address="http://"+wifi.Address+":"+port+"/"+key;
+                            new Thread(()=>Listen(server,wifi)){IsBackground=true,Name="Clear monitor"}.Start();
+                            break;
+                        }
+                    }
+                }catch(Exception e){StopServer();network=null;Debug.LogWarning("Clear monitor: "+e.Message);}
             }
-            catch (Exception e) { StopServer(); Debug.LogWarning("Clear monitor: " + e.Message); }
+            if(network!=null && now>=nextReport){
+                nextReport=now+1;
+                Publish(now);
+            }
         }
 
         void Listen(TcpListener server, WifiNetwork wifi)
@@ -150,6 +338,7 @@ namespace FacilityEscape
 
         void StopServer()
         {
+            StopDiscovery();
             listener?.Stop();
             listener = null;
             address = null;

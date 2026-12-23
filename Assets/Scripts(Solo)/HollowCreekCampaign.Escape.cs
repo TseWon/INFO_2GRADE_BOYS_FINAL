@@ -496,17 +496,23 @@ namespace HollowCreek
             return "◀   양쪽 초록색 구역 중 한 곳에 숨으세요   ▶";
         }
 
+        internal bool ShelterDestination(int side,out Vector3 point)
+        {
+            point=Origin+new Vector3(64+side*(BayInner+BayOuter)*.5f,1.15f,-151.45f);
+            return escape && finalRun && !duct && !Busy && Rules.stage==Stage.Chase &&
+                cooling==CoolingPhase.Hide && !InsideBay(player.transform.position-Origin);
+        }
+
         void MarkBay(int side)
         {
             float x=64+side*(BayInner+BayOuter)*.5f;
             float z=-(BayFront+BayBack)*.5f;
-            Beacon(new Vector3(x,2.9f,z),new Color(.46f,.73f,.59f),3.8f);
-            practicals[practicals.Count-1].intensity=.64f;
-            // Faded floor paint, with a small luminous tab at the opening.
+            Beacon(new Vector3(x,2.9f,z),new Color(.24f,1f,.63f),4.4f);
+            practicals[practicals.Count-1].intensity=1.6f;
             foreach(float depth in new[]{BayFront,BayBack})
-                Box("Shelter paint",new Vector3(x,.019f,-depth),new Vector3(BayOuter-BayInner,.008f,.05f),BayPaint,false);
+                Box("Shelter paint",new Vector3(x,.019f,-depth),new Vector3(BayOuter-BayInner,.008f,.16f),BayPaint,false);
             foreach(float offset in new[]{BayInner,BayOuter})
-                Box("Shelter paint",new Vector3(64+side*offset,.019f,z),new Vector3(.05f,.008f,BayBack-BayFront),BayPaint,false);
+                Box("Shelter paint",new Vector3(64+side*offset,.019f,z),new Vector3(.16f,.008f,BayBack-BayFront),BayPaint,false);
             foreach(float depth in new[]{BayFront,BayBack})
                 Box("Shelter tab",new Vector3(64+side*(BayInner+.18f),.026f,-depth),
                     new Vector3(.36f,.008f,.07f),new Color(.18f,.86f,.52f),false);
@@ -514,7 +520,7 @@ namespace HollowCreek
                 new Vector3(.36f,.12f,.05f),new Color(.18f,.86f,.52f),false);
         }
 
-        static readonly Color BayPaint=new Color(.14f,.57f,.35f);
+        static readonly Color BayPaint=new Color(.23f,1f,.57f);
 
         void BuildCooling()
         {

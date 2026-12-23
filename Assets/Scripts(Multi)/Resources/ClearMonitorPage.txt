@@ -1,17 +1,23 @@
 <!doctype html>
 <html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>탈출 알림실</title>
+<title>부스 진행 현황</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0e161c;color:#eff6f6;font:16px system-ui,sans-serif;word-break:keep-all}main{max-width:680px;margin:auto;padding:36px 20px}header,section,li,aside{display:flex;justify-content:space-between;align-items:center;gap:12px}small,footer,time{font-size:13px;color:#9daebc}h1{font-size:28px;letter-spacing:-1px;margin:6px 0 22px}#status{color:#ffd286;font-size:14px}#status.on,b{color:#6de7c6}article{flex:1;background:#192630;border:1px solid #2a3a44;border-radius:16px;padding:20px;color:#6de7c6}article+article,i{color:#aebaff}strong{display:block;font-size:42px;font-variant-numeric:tabular-nums}aside{padding:18px 0;flex-wrap:wrap}button{background:#64e2bf;border:0;color:#0e161c;font:inherit;font-weight:700;border-radius:12px;padding:13px 17px;cursor:pointer}button+button{background:#273743;color:#e9f2f5}h2{font-size:17px}ul{padding:0;list-style:none;margin:0}li{padding:16px 0;border-bottom:1px solid #263640}li span{flex:1}i{font-style:normal}footer{margin-top:30px;line-height:1.7}#alert{background:#72f3c9;color:#082a22;padding:22px;border-radius:14px;font-size:24px;font-weight:800;margin-bottom:16px}#alert.multi{background:#b9c3ff;color:#181d44}#alert button{float:right;font-size:14px;background:#101e29;color:white;padding:8px 12px}#empty{color:#aabcc7;padding:26px 0;text-align:center}
+
+#boards{display:grid;gap:10px;margin:12px 0 28px}.station{background:#16232c;border:1px solid #2b414c;padding:17px;border-radius:14px;min-width:0}.station.off{opacity:.56}.station h3{font-size:19px;margin:14px 0 5px}.station small{display:block;overflow-wrap:anywhere}.station header{flex-wrap:wrap}.tag{color:#6de7c6;font-weight:700}.multi .tag{color:#b9c3ff}.menu .tag{color:#d8e0e8}.bar{display:flex;gap:4px;margin:15px 0}.bar div{flex:1;background:#334550;height:6px;border-radius:3px}.bar .done{background:#6de7c6}.multi .bar .done{background:#aebaff}.bar .now{background:#ffca77}#warning{color:#ffd286}#list span{font-size:14px}footer{padding-bottom:24px}h2{margin:6px 0}#status{white-space:nowrap}@media(max-width:420px){main{padding:22px 14px}button{font-size:14px;padding:12px}article{padding:14px}li{gap:7px}li span{font-size:12px}}
 </style>
 <main><header><small>방탈출 · 운영 화면</small><span id="status">● 연결 중</span></header>
-<h1>클리어 알림</h1>
+<h1>부스 진행 현황</h1>
 <div id="alert" role="alert" hidden><button onclick="this.parentNode.hidden=true">확인</button><span id="message"></span></div>
-<section><article>솔로<strong id="solo">0</strong></article><article>멀티<strong id="multi">0</strong></article></section>
+<section><article>솔로 클리어<strong id="solo">0</strong></article><article>멀티 클리어<strong id="multi">0</strong></article></section>
 <aside><button id="sound">소리 알림 켜기</button><button id="test">알림 테스트</button></aside>
+<header><h2>게임별 진행 단계</h2><small id="count"></small></header>
+<small>초록·보라색은 통과한 단계, 노란색은 현재 단계입니다.</small>
+<div id="warning" hidden>다른 PC를 찾지 못하고 있습니다. 와이파이와 UDP 8790을 확인하세요.</div>
+<div id="boards"></div>
 <header><h2>최근 탈출 기록</h2><small>최근 50건</small></header>
 <div id="empty">첫 번째 탈출을 기다리고 있어요.</div><ul id="list"></ul>
-<footer>게임을 실행한 이후의 기록입니다. 알림을 받으려면 화면을 켜고 이 페이지를 열어 두세요. 게임을 다시 실행하면 자동으로 연결됩니다. Wi-Fi 주소가 바뀌면 F8로 확인하세요.</footer></main>
+<footer>같은 와이파이에서 감지한 실행 세션을 합산합니다. 멀티는 호스트에서만 집계합니다. 연결이 끊긴 게임은 마지막 상태로 표시됩니다. 이 화면을 제공하는 게임을 종료하면 연결과 집계가 초기화됩니다. 주소 변경 시 게임에서 F8을 누르세요.</footer></main>
 <script>
 const el=id=>document.getElementById(id);
 let ctx,enabled=false,last=0,busy=false;
@@ -26,26 +32,60 @@ el('sound').onclick=async()=>{try{ctx=ctx||new (window.AudioContext||window.webk
 function alertUser(txt,m){el('alert').hidden=false;el('alert').className=m?'multi':'';el('message').textContent=txt;ring();window.scrollTo(0,0)}
 el('test').onclick=()=>alertUser('테스트 알림',false);
 const storage='seen:'+location.pathname;
-let drawn=-1,session=null;
+let session,seen={};
+function add(parent,tag,txt,cls){
+ const node=document.createElement(tag);node.textContent=txt;if(cls)node.className=cls;parent.append(node);return node
+}
+function render(data){
+ const boards=el('boards'),list=el('list'),rows=[];
+ boards.replaceChildren();list.replaceChildren();
+ let online=0,delta=0,notice;
+ if(session!==data.session){
+   session=data.session;seen={};el('alert').hidden=true;
+   try{const saved=JSON.parse(sessionStorage.getItem(storage));if(saved?.session===session)seen=saved.seen||{}}catch{}
+ }
+ el('warning').hidden=data.discovery;
+ el('solo').textContent=data.solo;el('multi').textContent=data.multi;
+ for(const station of data.stations){
+   const g=station.game, live=station.age<9, label={solo:'솔로',multi:'멀티',menu:'대기'}[g.mode];
+   if(live)online++;
+   const id=station.ip+' · '+g.session.slice(0,4).toUpperCase();
+   const card=add(boards,'div','', 'station '+g.mode+(live?'':' off'));
+   const top=add(card,'header','');
+   add(top,'span',label+(g.role?' / '+g.role:''),'tag');add(top,'small',id);
+   const success=g.stage==='탈출 성공';
+   add(card,'h3',(g.step?g.step+' / '+g.steps+'　':'')+g.stage);
+   if(g.detail)add(card,'small',g.detail);
+   if(g.steps){
+     const bar=add(card,'div','','bar');
+     for(let i=1;i<=g.steps;i++)add(bar,'div','',i<g.step||success?'done':i===g.step?'now':'');
+   }
+   add(card,'small',(live?'연결됨':'연결 끊김 · '+station.age+'초 전')+
+    (g.round?'　라운드 '+g.round:'')+'　음량 '+g.volume+'%　클리어 '+(g.solo+g.multi)+'회');
+   const total=g.solo+g.multi, prior=seen[g.session]||0;
+   if(total>prior){delta+=total-prior;notice={id,m:g.lastMulti}}
+   seen[g.session]=total;
+   for(const event of (g.history||'').split(',')){
+     if(/^[SM]\d{13}$/.test(event))rows.push({id,m:event[0]==='M',ms:Number(event.slice(1))})
+   }
+ }
+ el('count').textContent=online+'대 연결 · '+(data.stations.length-online)+'대 오프라인';
+ el('empty').hidden=rows.length>0;
+ for(const row of rows.sort((a,b)=>b.ms-a.ms).slice(0,50)){
+   const item=add(list,'li','');add(item,row.m?'i':'b',row.m?'멀티':'솔로');
+   add(item,'span',row.id);add(item,'time',new Date(row.ms).toLocaleTimeString('ko-KR',{hour12:false}));
+ }
+ if(delta)alertUser((notice.m?'멀티':'솔로')+' 탈출 성공! '+notice.id+(delta>1?' 외 '+(delta-1)+'건':''),notice.m);
+ try{sessionStorage.setItem(storage,JSON.stringify({session,seen}))}catch{}
+}
 async function poll(){
  if(busy)return;busy=true;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);
  try{
  const res=await fetch(location.pathname+'/state',{cache:'no-store',signal:controller.signal});if(!res.ok)throw Error();
- const data=await res.json(),total=data.solo+data.multi;
- el('status').className='on';el('status').textContent='● 실시간 연결됨';
- if(session!==data.session){
-  session=data.session;drawn=-1;last=0;el('alert').hidden=true;
-  try{const saved=JSON.parse(sessionStorage.getItem(storage));if(saved&&saved.session===session)last=saved.total}catch{}
- }
- if(total===drawn)return;
- el('solo').textContent=data.solo;el('multi').textContent=data.multi;el('empty').hidden=!!total;el('list').textContent='';
- for(const [id,m,ms] of data.events.slice().reverse()){
- const row=document.createElement('li'),tag=document.createElement(m?'i':'b'),label=document.createElement('span'),time=document.createElement('time');
- tag.textContent=m?'멀티':'솔로';label.textContent='탈출 성공';time.textContent=new Date(ms).toLocaleTimeString('ko-KR',{hour12:false});row.append(tag,label,time);el('list').append(row)}
- if(total>last){const m=data.events[data.events.length-1][1];alertUser((m?'멀티':'솔로')+' 탈출 성공!'+(total-last>1?' 외 '+(total-last-1)+'건':''),m)}
- drawn=last=total;try{sessionStorage.setItem(storage,JSON.stringify({session,total}))}catch{}
- }catch{el('status').className='';el('status').textContent='● 연결 끊김 · 재시도 중'}finally{clearTimeout(timer);busy=false}
+ render(await res.json());el('status').className='on';el('status').textContent='● 실시간 연결됨';
+ }catch{el('status').className='';el('status').textContent='● 연결 끊김 · 재시도 중';el('count').textContent='마지막 수신 상태'}
+ finally{clearTimeout(timer);busy=false}
 }
 poll();setInterval(poll,1200);document.addEventListener('visibilitychange',poll)
 </script></html>

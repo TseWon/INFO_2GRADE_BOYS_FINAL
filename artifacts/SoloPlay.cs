@@ -1,0 +1,1 @@
+using UnityEditor;using UnityEngine;public class SoloPlay{public static string Main(){var s=UnityEngine.SceneManagement.SceneManager.GetActiveScene();if(s.name!="Menu"||s.isDirty||EditorApplication.isPlayingOrWillChangePlaymode||EditorUtility.scriptCompilationFailed)return "busy";EditorApplication.isPlaying=true;return "play";}}

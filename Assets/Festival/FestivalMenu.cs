@@ -108,7 +108,26 @@ namespace HollowCreek
                 if(!loading && GUI.Button(r,GUIContent.none,GUIStyle.none)){Click();Choose(i);}
             }
         }
-        float volume,sensitivity,brightness;
+        float volume,sensitivity,brightness,soloGain,multiGain;
+        const string SoloGain="Festival.SoloGain", MultiGain="Festival.MultiGain";
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void RegisterMix(){
+            SceneManager.sceneLoaded-=ApplyMix;
+            SceneManager.sceneLoaded+=ApplyMix;
+        }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void ApplyInitialMix(){
+            SetMaster(Master,SceneManager.GetActiveScene().name);
+        }
+        static void ApplyMix(Scene scene,LoadSceneMode mode){
+            if(mode==LoadSceneMode.Single)SetMaster(PlayerPrefs.GetFloat(Volume,.8f),scene.name);
+        }
+        public static float Master => PlayerPrefs.GetFloat(Volume,.8f);
+        public static void SetMaster(float value,string scene){
+            float gain=scene.StartsWith("SoloScene")?PlayerPrefs.GetFloat(SoloGain,.78f):
+                scene=="MultiScene1"?PlayerPrefs.GetFloat(MultiGain,.88f):1;
+            AudioListener.volume=Mathf.Clamp01(value*gain);
+        }
         bool sync,help,full;
         readonly string[] choices={"단독 잠입","멀티플레이","설정","종료"};
         readonly string[] tabs={"오디오","비디오","조작","게임플레이"};
@@ -148,7 +167,9 @@ namespace HollowCreek
         }
         void Read(){
             brightness=PlayerPrefs.GetFloat("HC.Brightness",1);
-            volume=AudioListener.volume;
+            volume=Master;
+            soloGain=PlayerPrefs.GetFloat(SoloGain,.78f);
+            multiGain=PlayerPrefs.GetFloat(MultiGain,.88f);
             sync=QualitySettings.vSyncCount>0;
             full=Screen.fullScreen;
             help=PlayerPrefs.GetInt("HC.Help",1)!=0;
@@ -157,6 +178,8 @@ namespace HollowCreek
         void Save(){
             PlayerPrefs.SetFloat("HC.Brightness",brightness);
             PlayerPrefs.SetFloat(Volume,volume);
+            PlayerPrefs.SetFloat(SoloGain,soloGain);
+            PlayerPrefs.SetFloat(MultiGain,multiGain);
             PlayerPrefs.SetFloat("HC.Look",sensitivity);
             PlayerPrefs.SetInt("HC.Help",help?1:0);
             PlayerPrefs.SetInt("HC.Sync",sync?1:0);
@@ -276,6 +299,15 @@ namespace HollowCreek
                 }
             }
             Fill(new Rect(335,323,610,1),edge);
+            if(tab==0){
+                for(int i=0;i<2;i++){
+                    int y=334+64*i;
+                    Text(new Rect(337,y,270,50),i==0?"솔로 음량":"멀티 음량",22,false,true);
+                    float gain=GUI.HorizontalSlider(new Rect(620,y+19,242,24),i==0?soloGain:multiGain,0,1);
+                    if(i==0)soloGain=gain;else multiGain=gain;
+                    Text(new Rect(876,y,80,50),Mathf.RoundToInt(gain*100)+"%",21);
+                }
+            }
             if(tab==1){
                 Text(new Rect(337,338,270,50),"전체 화면",22,false,true);
                 if(Btn(new Rect(745,343,200,40),full?"켜기":"끄기",full))full=!full;

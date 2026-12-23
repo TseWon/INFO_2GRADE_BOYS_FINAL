@@ -1368,7 +1368,7 @@ namespace HollowCreek
             if (monster != null && Pinned==0) monster.gameObject.SetActive(false);
             hud.SetCinematicHidden(false);
             FacilityEscape.ClearMonitor.SoloClear();
-            Busy = false; hud.EndScreen(true, Retry, ReturnToStart);
+            Busy = false; hud.EndScreen(true);
         }
         IEnumerator Opening()
         {
@@ -1499,7 +1499,15 @@ namespace HollowCreek
             if ((!InPursuit && Rules.stage!=Stage.Sealed) || deathShown) return;
             deathShown = true;
             player.InputBlocked = true;
-            if(duct && Rules.stage==Stage.Vent && monster){
+            if(monster){
+                shelterCaught=Rules.stage!=Stage.Vent;
+                if(shelterCaught){
+                    // A missed vent deadline leaves the pursuer behind the sealed door.
+                    if(Rules.stage==Stage.Sealed || !monster.gameObject.activeSelf ||
+                       Vector3.Distance(monster.position,player.transform.position)>4f)
+                        monster.position=player.transform.position+player.transform.forward*1.9f;
+                    monster.gameObject.SetActive(true);
+                }
                 StartCoroutine(CaughtInDuct());
                 return;
             }
@@ -1509,18 +1517,8 @@ namespace HollowCreek
         {
             Rules.stage=Stage.Dead;
             Impact();
-            hud.EndScreen(false, Retry, ReturnToStart);
+            hud.EndScreen(false);
         }
-        void Retry() {
-            if(sceneNumber==3 && escape){
-                StopAllCoroutines();RestoreLighting();Destroy(escape.gameObject);escape=null;coatings.Clear();practicals.Clear();
-                shelterCaught=false;DuctBite=DuctGrab=0;
-                deathShown=falling=burst=sealedRoom=slidingUnder=ventReady=false;
-                Time.timeScale=1;
-                StartEscape(false);
-            }else Load(4,false);
-        }
-        public void ReturnToStart() { HollowCreekSession.NewGame(); Load(1, false); }
         void LoadLaboratory()
         {
             if (loading) return;

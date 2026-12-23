@@ -1,0 +1,2 @@
+using UnityEditor;using UnityEditor.SceneManagement;using UnityEngine;
+public class MixStatus{public static string Main(){return "play "+EditorApplication.isPlayingOrWillChangePlaymode+" compiling "+EditorApplication.isCompiling+" failed "+EditorUtility.scriptCompilationFailed+" dirty "+UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty+" override "+EditorSceneManager.playModeStartScene;}}
